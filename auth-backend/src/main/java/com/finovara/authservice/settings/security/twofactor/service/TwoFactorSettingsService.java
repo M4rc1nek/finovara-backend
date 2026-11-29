@@ -4,6 +4,7 @@ import com.finovara.authservice.exception.unauthorized.InvalidCredentialsExcepti
 import com.finovara.authservice.settings.security.twofactor.dto.AuthenticatorSetupResponse;
 import com.finovara.authservice.settings.security.twofactor.dto.RecoveryCodesResponse;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -21,8 +22,8 @@ public class TwoFactorSettingsService {
         return settingsOperations.startAuthenticatorSetup(userId);
     }
 
-    public RecoveryCodesResponse enableTwoFactor(Long userId, String code) {
-        return settingsOperations.enableTwoFactor(userId, code)
+    public RecoveryCodesResponse enableTwoFactor(Long userId, String code, HttpServletRequest request) {
+        return settingsOperations.enableTwoFactor(userId, code, request)
                 .orElseThrow(this::invalidAuthenticatorCode);
     }
 
@@ -31,8 +32,8 @@ public class TwoFactorSettingsService {
                 .orElseThrow(this::invalidAuthenticatorCode);
     }
 
-    public void disableTwoFactor(Long userId, String code) {
-        if (!settingsOperations.disableTwoFactor(userId, code)) {
+    public void disableTwoFactor(Long userId, String code, HttpServletRequest request) {
+        if (!settingsOperations.disableTwoFactor(userId, code, request)) {
             throw invalidAuthenticatorCode();
         }
     }
