@@ -1,4 +1,4 @@
-package com.finovara.authservice.security;
+package com.finovara.authservice.security.oauth2.model;
 
-public record Oauth2PendingLogin() {
+public record OAuth2PendingLogin(Long userId, String sourceEventId) {
 }
