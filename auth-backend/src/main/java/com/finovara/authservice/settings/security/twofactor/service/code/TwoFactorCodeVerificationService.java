@@ -26,8 +26,7 @@ public class TwoFactorCodeVerificationService {
             return false;
         }
 
-        Long matchedStep = authenticatorCredentialService.findCodeTimeStep(
-                secret, code, System.currentTimeMillis() / 1000);
+        Long matchedStep = authenticatorCredentialService.findCodeTimeStep(secret, code, System.currentTimeMillis() / 1000);
         Long lastUsedStep = settings.getTwoFactorLastUsedStep();
         if (matchedStep == null || (lastUsedStep != null && matchedStep <= lastUsedStep)) {
             return false;
