@@ -113,6 +113,7 @@ application:
 oauth2:
   pending-login:
     secret: ${OAUTH2_PENDING_LOGIN_SECRET}
+    salt: ${OAUTH2_PENDING_LOGIN_SALT}
     ttl-seconds: 600
 
 mail:
