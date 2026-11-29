@@ -1,11 +1,12 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.service;
 
 import com.finovara.authservice.exception.unauthorized.InvalidCredentialsException;
 import com.finovara.authservice.riskverification.service.RiskGuardService;
 import com.finovara.authservice.security.jwt.AccessTokenCookie;
 import com.finovara.authservice.security.jwt.JwtService;
-import com.finovara.authservice.security.oauth2.OAuth2PendingLoginCookie.PendingLogin;
+import com.finovara.authservice.security.oauth2.cookie.OAuth2PendingLoginCookie;
 import com.finovara.authservice.security.oauth2.dto.OAuth2LoginResponseDto;
+import com.finovara.authservice.security.oauth2.model.OAuth2PendingLogin;
 import com.finovara.authservice.settings.security.SecuritySettings;
 import com.finovara.authservice.settings.security.twofactor.service.TwoFactorLoginService;
 import com.finovara.authservice.settings.security.twofactor.cookie.TokenDelivery;
@@ -77,7 +78,7 @@ class OAuth2LoginCompletionServiceTest {
     private static final String JWT_TOKEN = "mock-jwt-token";
 
     private User user;
-    private PendingLogin pendingLogin;
+    private OAuth2PendingLogin pendingLogin;
 
     @BeforeEach
     void setUp() {
@@ -88,7 +89,7 @@ class OAuth2LoginCompletionServiceTest {
                 .profileImagePath(null)
                 .passwordSet(true)
                 .build();
-        pendingLogin = new PendingLogin(USER_ID, SOURCE_EVENT_ID);
+        pendingLogin = new OAuth2PendingLogin(USER_ID, SOURCE_EVENT_ID);
     }
 
     private void stubValidRequest() {
