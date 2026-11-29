@@ -1,4 +1,4 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.encryption;
 
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,11 +12,14 @@ public class PendingLoginEncryptor {
     @Value("${oauth2.pending-login.secret}")
     private String secret;
 
+    @Value("${oauth2.pending-login.salt}")
+    private String salt;
+
     private TextEncryptor encryptor;
 
     @PostConstruct
     void initialize() {
-        encryptor = Encryptors.delux(secret, "5c0744940b5c369b");
+        encryptor = Encryptors.delux(secret, salt);
     }
 
     public String encrypt(String plaintext) {
