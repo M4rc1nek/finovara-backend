@@ -6,6 +6,7 @@ import com.finovara.authservice.settings.security.twofactor.dto.RecoveryCodesRes
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorCodeRequest;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusResponse;
 import com.finovara.authservice.settings.security.twofactor.service.TwoFactorSettingsService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -33,8 +34,8 @@ public class TwoFactorSettingsController {
     }
 
     @PostMapping("/confirm")
-    public ResponseEntity<RecoveryCodesResponse> enableTwoFactor(@Valid @RequestBody TwoFactorCodeRequest request) {
-        return ResponseEntity.ok(twoFactorSettingsService.enableTwoFactor(SecurityUtils.getCurrentUserId(), request.code()));
+    public ResponseEntity<RecoveryCodesResponse> enableTwoFactor(@Valid @RequestBody TwoFactorCodeRequest request, HttpServletRequest httpServletRequest) {
+        return ResponseEntity.ok(twoFactorSettingsService.enableTwoFactor(SecurityUtils.getCurrentUserId(), request.code(), httpServletRequest));
     }
 
     @PostMapping("/backup-codes/regenerate")
@@ -43,8 +44,8 @@ public class TwoFactorSettingsController {
     }
 
     @PostMapping("/disable")
-    public ResponseEntity<Void> disableTwoFactor(@Valid @RequestBody TwoFactorCodeRequest request) {
-        twoFactorSettingsService.disableTwoFactor(SecurityUtils.getCurrentUserId(), request.code());
+    public ResponseEntity<Void> disableTwoFactor(@Valid @RequestBody TwoFactorCodeRequest request, HttpServletRequest httpServletRequest) {
+        twoFactorSettingsService.disableTwoFactor(SecurityUtils.getCurrentUserId(), request.code(), httpServletRequest);
         return ResponseEntity.noContent().build();
     }
 }
