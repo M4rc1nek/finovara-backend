@@ -1,5 +1,7 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.cookie;
 
+import com.finovara.authservice.security.oauth2.encryption.PendingLoginEncryptor;
+import com.finovara.authservice.security.oauth2.model.OAuth2PendingLogin;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,16 +23,13 @@ public class OAuth2PendingLoginCookie {
     @Value("${oauth2.pending-login.ttl-seconds:600}")
     private long ttlSeconds;
 
-    public record PendingLogin(Long userId, String sourceEventId) {
-    }
-
     public void addOAuthPendingLogin(HttpServletResponse response, Long userId, String sourceEventId, boolean secure) {
         long expiresAt = Instant.now().getEpochSecond() + ttlSeconds;
         writeCookie(response, encryptor.encrypt(userId + ":" + sourceEventId + ":" + expiresAt),
                 (int) ttlSeconds, secure);
     }
 
-    public Optional<PendingLogin> readPendingLogin(HttpServletRequest request) {
+    public Optional<OAuth2PendingLogin> readPendingLogin(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
             return Optional.empty();
@@ -47,13 +46,13 @@ public class OAuth2PendingLoginCookie {
         writeCookie(response, "", 0, true);
     }
 
-    private Optional<PendingLogin> decryptPendingLogin(String value) {
+    private Optional<OAuth2PendingLogin> decryptPendingLogin(String value) {
         try {
             String[] parts = encryptor.decrypt(value).split(":");
             if (parts.length != 3 || Instant.now().getEpochSecond() > Long.parseLong(parts[2])) {
                 return Optional.empty();
             }
-            return Optional.of(new PendingLogin(Long.parseLong(parts[0]), parts[1]));
+            return Optional.of(new OAuth2PendingLogin(Long.parseLong(parts[0]), parts[1]));
         } catch (IllegalStateException | IllegalArgumentException exception) {
             return Optional.empty();
         }
