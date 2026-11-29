@@ -1,5 +1,6 @@
 package com.finovara.authservice.settings.security.twofactor.cookie;
 
+import com.finovara.authservice.settings.security.twofactor.TwoFactorPendingLogin;
 import com.finovara.authservice.settings.security.twofactor.service.code.TwoFactorSecretEncryption;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,9 +26,6 @@ public class TwoFactorPendingLoginCookie {
     @Value("${application.security.two-factor.pending-login-ttl-seconds}")
     private long ttlSeconds;
 
-    public record PendingLogin(Long userId, String sourceEventId, TokenDelivery tokenDelivery) {
-    }
-
     public void add(HttpServletResponse response, Long userId, String sourceEventId, TokenDelivery tokenDelivery, boolean secure) {
         long expiresAt = Instant.now().getEpochSecond() + ttlSeconds;
         String encodedSourceEventId = Base64.getUrlEncoder().withoutPadding()
@@ -36,7 +34,7 @@ public class TwoFactorPendingLoginCookie {
         writeCookie(response, encryption.encrypt(payload), (int) ttlSeconds, secure);
     }
 
-    public Optional<PendingLogin> read(HttpServletRequest request) {
+    public Optional<TwoFactorPendingLogin> read(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
             return Optional.empty();
@@ -53,13 +51,13 @@ public class TwoFactorPendingLoginCookie {
         writeCookie(response, "", 0, true);
     }
 
-    private Optional<PendingLogin> decryptPendingLogin(String value) {
+    private Optional<TwoFactorPendingLogin> decryptPendingLogin(String value) {
         try {
             String[] parts = encryption.decrypt(value).split(":");
             if (parts.length != 4 || Instant.now().getEpochSecond() > Long.parseLong(parts[2])) {
                 return Optional.empty();
             }
-            return Optional.of(new PendingLogin(
+            return Optional.of(new TwoFactorPendingLogin(
                     Long.parseLong(parts[0]),
                     new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8),
                     TokenDelivery.valueOf(parts[3])));
