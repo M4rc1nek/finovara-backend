@@ -1,4 +1,4 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.cookie;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
