@@ -2,6 +2,7 @@ package com.finovara.authservice.settings.security.twofactor.service;
 
 import com.finovara.authservice.settings.security.twofactor.cookie.TwoFactorPendingLoginCookie;
 import com.finovara.authservice.settings.security.twofactor.cookie.TokenDelivery;
+import com.finovara.authservice.settings.security.twofactor.TwoFactorPendingLogin;
 import com.finovara.authservice.settings.security.twofactor.service.code.TwoFactorSecretEncryption;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +46,7 @@ class TwoFactorPendingLoginCookieTest {
         request.setCookies(cookie);
 
         assertThat(pendingLoginCookie.read(request))
-                .contains(new TwoFactorPendingLoginCookie.PendingLogin(
+                .contains(new TwoFactorPendingLogin(
                         42L, SOURCE_EVENT_ID, TokenDelivery.COOKIE));
     }
 
@@ -57,7 +58,7 @@ class TwoFactorPendingLoginCookieTest {
         request.setCookies(response.getCookie(COOKIE_NAME));
 
         assertThat(pendingLoginCookie.read(request))
-                .contains(new TwoFactorPendingLoginCookie.PendingLogin(
+                .contains(new TwoFactorPendingLogin(
                         42L, SOURCE_EVENT_ID, TokenDelivery.RESPONSE));
     }
 
