@@ -1,4 +1,4 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.service;
 
 import static com.finovara.contracts.user.clientdata.browser.UserBrowser.getBrowser;
 import static com.finovara.contracts.user.clientdata.ip.ClientIp.getClientIpAddress;
@@ -8,7 +8,9 @@ import com.finovara.authservice.exception.unauthorized.InvalidCredentialsExcepti
 import com.finovara.authservice.riskverification.service.RiskGuardService;
 import com.finovara.authservice.security.jwt.AccessTokenCookie;
 import com.finovara.authservice.security.jwt.JwtService;
+import com.finovara.authservice.security.oauth2.cookie.OAuth2PendingLoginCookie;
 import com.finovara.authservice.security.oauth2.dto.OAuth2LoginResponseDto;
+import com.finovara.authservice.security.oauth2.model.OAuth2PendingLogin;
 import com.finovara.authservice.settings.security.twofactor.service.TwoFactorLoginService;
 import com.finovara.authservice.settings.security.twofactor.cookie.TokenDelivery;
 import com.finovara.authservice.user.model.User;
@@ -37,7 +39,7 @@ public class OAuth2LoginCompletionService {
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
     public OAuth2LoginResponseDto complete(HttpServletRequest request, HttpServletResponse response) {
-        OAuth2PendingLoginCookie.PendingLogin pending = pendingLoginCookie.readPendingLogin(request)
+        OAuth2PendingLogin pending = pendingLoginCookie.readPendingLogin(request)
                 .orElseThrow(() -> new InvalidCredentialsException("OAuth2 login session expired"));
 
         User user = userManagerService.getUserWithSecuritySettingsByIdOrThrow(pending.userId());
