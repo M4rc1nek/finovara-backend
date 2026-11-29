@@ -4,6 +4,7 @@ import com.finovara.authservice.exception.unauthorized.InvalidCredentialsExcepti
 import com.finovara.authservice.riskverification.service.RiskGuardService;
 import com.finovara.authservice.security.jwt.AccessTokenCookie;
 import com.finovara.authservice.security.jwt.JwtService;
+import com.finovara.authservice.settings.security.twofactor.TwoFactorPendingLogin;
 import com.finovara.authservice.settings.security.twofactor.cookie.TokenDelivery;
 import com.finovara.authservice.settings.security.twofactor.cookie.TwoFactorPendingLoginCookie;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginResponseDto;
@@ -70,7 +71,7 @@ public class TwoFactorLoginService {
     }
 
     public TwoFactorLoginResponseDto verifyLoginCode(String code, HttpServletRequest request, HttpServletResponse response) {
-        TwoFactorPendingLoginCookie.PendingLogin pending = pendingLoginCookie.read(request)
+        TwoFactorPendingLogin pending = pendingLoginCookie.read(request)
                 .orElseThrow(() -> new InvalidCredentialsException("Two-factor login session expired"));
         User user = userManagerService.getUserWithSecuritySettingsByIdOrThrow(pending.userId());
 
