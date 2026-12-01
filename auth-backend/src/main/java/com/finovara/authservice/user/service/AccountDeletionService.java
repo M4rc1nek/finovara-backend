@@ -6,7 +6,7 @@ import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepo
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
 import com.finovara.authservice.util.deletion.AccountRemovalTemplate;
-import com.finovara.authservice.util.user.UserDataProjection;
+import com.finovara.authservice.util.user.UserIdentityDto;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
@@ -36,10 +36,10 @@ public class AccountDeletionService {
 
     @Transactional
     public void deleteAccount(ConfirmPasswordDto confirmPasswordDto, Long userId) {
-        UserDataProjection userData = userRepository.findUserDataById(userId)
+        UserIdentityDto userData = userRepository.findUserDataById(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
-        String username = userData.getUsername();
-        String email = userData.getEmail();
+        String username = userData.username();
+        String email = userData.email();
 
         passwordValidator.validatePassword(userId, confirmPasswordDto);
 
