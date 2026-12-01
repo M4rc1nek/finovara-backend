@@ -1,7 +1,7 @@
 package com.finovara.authservice.security.oauth2.controller;
 
 import com.finovara.authservice.security.SecurityUtils;
-import com.finovara.authservice.security.oauth2.OAuth2LoginCompletionService;
+import com.finovara.authservice.security.oauth2.service.OAuth2LoginCompletionService;
 import com.finovara.authservice.security.oauth2.dto.OAuth2LoginResponseDto;
 import com.finovara.authservice.security.oauth2.dto.OAuth2PasswordDto;
 import com.finovara.authservice.security.oauth2.password.OAuth2PasswordSetter;

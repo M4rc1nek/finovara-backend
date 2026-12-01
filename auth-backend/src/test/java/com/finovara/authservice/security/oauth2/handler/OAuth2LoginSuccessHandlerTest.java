@@ -1,5 +1,8 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.handler;
 
+import com.finovara.authservice.security.oauth2.cookie.OAuth2AuthorizationRequestCookieStore;
+import com.finovara.authservice.security.oauth2.cookie.OAuth2PendingLoginCookie;
+import com.finovara.authservice.security.oauth2.service.GoogleOAuth2UserService;
 import com.finovara.authservice.user.model.User;
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
@@ -125,7 +128,8 @@ class OAuth2LoginSuccessHandlerTest {
 
             oAuth2LoginSuccessHandler.onAuthenticationSuccess(httpServletRequest, httpServletResponse, authentication);
 
-            verify(pendingLoginCookie).add(eq(httpServletResponse), eq(1L), anyString(), eq(true));
+            verify(pendingLoginCookie).addOAuthPendingLogin(
+                    eq(httpServletResponse), eq(1L), anyString(), eq(true));
         }
 
         @Test
@@ -138,7 +142,8 @@ class OAuth2LoginSuccessHandlerTest {
 
             oAuth2LoginSuccessHandler.onAuthenticationSuccess(httpServletRequest, httpServletResponse, authentication);
 
-            verify(pendingLoginCookie).add(eq(httpServletResponse), eq(1L), anyString(), eq(false));
+            verify(pendingLoginCookie).addOAuthPendingLogin(
+                    eq(httpServletResponse), eq(1L), anyString(), eq(false));
         }
 
         @Test

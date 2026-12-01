@@ -1,7 +1,8 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.handler;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.finovara.contracts.exception.ErrorResponseDto;
+import com.finovara.authservice.security.oauth2.cookie.OAuth2AuthorizationRequestCookieStore;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -56,4 +57,3 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
         response.flushBuffer();
     }
 }
-

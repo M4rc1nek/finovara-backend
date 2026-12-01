@@ -1,6 +1,7 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.cookie;
 
-import com.finovara.authservice.security.oauth2.OAuth2PendingLoginCookie.PendingLogin;
+import com.finovara.authservice.security.oauth2.encryption.PendingLoginEncryptor;
+import com.finovara.authservice.security.oauth2.model.OAuth2PendingLogin;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +27,7 @@ import static org.mockito.Mockito.when;
 class OAuth2PendingLoginCookieTest {
 
     private static final String SECRET = "test-secret-1234567890";
+    private static final String SALT = "5c0744940b5c369b";
     private static final Long USER_ID = 1L;
     private static final String SOURCE_EVENT_ID = "source-event-id";
     private static final long TTL_SECONDS = 600L;
@@ -39,11 +42,21 @@ class OAuth2PendingLoginCookieTest {
 
     @BeforeEach
     void setUp() {
-        pendingLoginCookie = new OAuth2PendingLoginCookie(SECRET, TTL_SECONDS);
+        pendingLoginCookie = createPendingLoginCookie(TTL_SECONDS);
+    }
+
+    private OAuth2PendingLoginCookie createPendingLoginCookie(long ttlSeconds) {
+        PendingLoginEncryptor encryptor = new PendingLoginEncryptor();
+        ReflectionTestUtils.setField(encryptor, "secret", SECRET);
+        ReflectionTestUtils.setField(encryptor, "salt", SALT);
+        ReflectionTestUtils.invokeMethod(encryptor, "initialize");
+        OAuth2PendingLoginCookie cookieService = new OAuth2PendingLoginCookie(encryptor);
+        ReflectionTestUtils.setField(cookieService, "ttlSeconds", ttlSeconds);
+        return cookieService;
     }
 
     private Cookie captureAddedCookie(boolean secure) {
-        pendingLoginCookie.add(response, USER_ID, SOURCE_EVENT_ID, secure);
+        pendingLoginCookie.addOAuthPendingLogin(response, USER_ID, SOURCE_EVENT_ID, secure);
 
         ArgumentCaptor<Cookie> captor = ArgumentCaptor.forClass(Cookie.class);
         verify(response).addCookie(captor.capture());
@@ -110,7 +123,7 @@ class OAuth2PendingLoginCookieTest {
         void shouldReturnEmptyWhenCookieArrayIsNull() {
             when(request.getCookies()).thenReturn(null);
 
-            Optional<PendingLogin> result = pendingLoginCookie.read(request);
+            Optional<OAuth2PendingLogin> result = pendingLoginCookie.readPendingLogin(request);
 
             assertThat(result).isEmpty();
         }
@@ -119,7 +132,7 @@ class OAuth2PendingLoginCookieTest {
         void shouldReturnEmptyWhenNoCookiesPresent() {
             when(request.getCookies()).thenReturn(new Cookie[0]);
 
-            Optional<PendingLogin> result = pendingLoginCookie.read(request);
+            Optional<OAuth2PendingLogin> result = pendingLoginCookie.readPendingLogin(request);
 
             assertThat(result).isEmpty();
         }
@@ -129,7 +142,7 @@ class OAuth2PendingLoginCookieTest {
             Cookie otherCookie = new Cookie("other_cookie", "value");
             when(request.getCookies()).thenReturn(new Cookie[]{otherCookie});
 
-            Optional<PendingLogin> result = pendingLoginCookie.read(request);
+            Optional<OAuth2PendingLogin> result = pendingLoginCookie.readPendingLogin(request);
 
             assertThat(result).isEmpty();
         }
@@ -139,7 +152,7 @@ class OAuth2PendingLoginCookieTest {
             Cookie addedCookie = captureAddedCookie(true);
             when(request.getCookies()).thenReturn(new Cookie[]{addedCookie});
 
-            Optional<PendingLogin> result = pendingLoginCookie.read(request);
+            Optional<OAuth2PendingLogin> result = pendingLoginCookie.readPendingLogin(request);
 
             assertThat(result).isPresent();
             assertThat(result.get().userId()).isEqualTo(USER_ID);
@@ -152,7 +165,7 @@ class OAuth2PendingLoginCookieTest {
             Cookie otherCookie = new Cookie("session_id", "abc123");
             when(request.getCookies()).thenReturn(new Cookie[]{otherCookie, addedCookie});
 
-            Optional<PendingLogin> result = pendingLoginCookie.read(request);
+            Optional<OAuth2PendingLogin> result = pendingLoginCookie.readPendingLogin(request);
 
             assertThat(result).isPresent();
             assertThat(result.get().userId()).isEqualTo(USER_ID);
@@ -163,15 +176,15 @@ class OAuth2PendingLoginCookieTest {
             Cookie corruptedCookie = new Cookie(OAuth2PendingLoginCookie.COOKIE_NAME, "garbage-value");
             when(request.getCookies()).thenReturn(new Cookie[]{corruptedCookie});
 
-            Optional<PendingLogin> result = pendingLoginCookie.read(request);
+            Optional<OAuth2PendingLogin> result = pendingLoginCookie.readPendingLogin(request);
 
             assertThat(result).isEmpty();
         }
 
         @Test
         void shouldReturnEmptyWhenCookieHasExpired() {
-            OAuth2PendingLoginCookie expiredIssuer = new OAuth2PendingLoginCookie(SECRET, -10L);
-            expiredIssuer.add(response, USER_ID, SOURCE_EVENT_ID, true);
+            OAuth2PendingLoginCookie expiredIssuer = createPendingLoginCookie(-10L);
+            expiredIssuer.addOAuthPendingLogin(response, USER_ID, SOURCE_EVENT_ID, true);
 
             ArgumentCaptor<Cookie> captor = ArgumentCaptor.forClass(Cookie.class);
             verify(response).addCookie(captor.capture());
@@ -179,7 +192,7 @@ class OAuth2PendingLoginCookieTest {
 
             when(request.getCookies()).thenReturn(new Cookie[]{expiredCookie});
 
-            Optional<PendingLogin> result = pendingLoginCookie.read(request);
+            Optional<OAuth2PendingLogin> result = pendingLoginCookie.readPendingLogin(request);
 
             assertThat(result).isEmpty();
         }
@@ -190,14 +203,14 @@ class OAuth2PendingLoginCookieTest {
 
         @Test
         void shouldAddTwoCookiesWhenClearing() {
-            pendingLoginCookie.clear(response);
+            pendingLoginCookie.clearPendingLogin(response);
 
             verify(response, times(2)).addCookie(any(Cookie.class));
         }
 
         @Test
         void shouldAddOneSecureAndOneNonSecureCookieWhenClearing() {
-            pendingLoginCookie.clear(response);
+            pendingLoginCookie.clearPendingLogin(response);
 
             ArgumentCaptor<Cookie> captor = ArgumentCaptor.forClass(Cookie.class);
             verify(response, times(2)).addCookie(captor.capture());
@@ -208,7 +221,7 @@ class OAuth2PendingLoginCookieTest {
 
         @Test
         void shouldSetEmptyValueAndZeroMaxAgeWhenClearing() {
-            pendingLoginCookie.clear(response);
+            pendingLoginCookie.clearPendingLogin(response);
 
             ArgumentCaptor<Cookie> captor = ArgumentCaptor.forClass(Cookie.class);
             verify(response, times(2)).addCookie(captor.capture());

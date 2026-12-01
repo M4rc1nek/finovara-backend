@@ -1,5 +1,8 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.handler;
 
+import com.finovara.authservice.security.oauth2.cookie.OAuth2AuthorizationRequestCookieStore;
+import com.finovara.authservice.security.oauth2.cookie.OAuth2PendingLoginCookie;
+import com.finovara.authservice.security.oauth2.service.GoogleOAuth2UserService;
 import com.finovara.authservice.user.model.User;
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
@@ -42,7 +45,8 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             }
 
             User user = googleOAuth2UserService.synchronize(oauth2User);
-            pendingLoginCookie.add(response, user.getId(), UUID.randomUUID().toString(), request.isSecure());
+            pendingLoginCookie.addOAuthPendingLogin(
+                    response, user.getId(), UUID.randomUUID().toString(), request.isSecure());
 
             authorizationRequestRepository.removeAuthorizationRequest(request, response);
             SecurityContextHolder.clearContext();

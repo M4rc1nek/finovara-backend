@@ -1,4 +1,4 @@
-package com.finovara.authservice.security.oauth2;
+package com.finovara.authservice.security.oauth2.service;
 
 import com.finovara.contracts.user.event.account.UserCreatedEvent;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;

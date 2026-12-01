@@ -27,7 +27,7 @@ public class ApplicationConfig {
 
     @Bean
     public UserDetailsService userDetailsService() {
-        return email -> userRepository.findUserByEmail(email)
+        return email -> userRepository.findUserCredentialsByEmail(email)
                 .map(CustomUserDetails::new)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
     }

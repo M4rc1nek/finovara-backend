@@ -1,9 +1,9 @@
 package com.finovara.authservice.security;
 
 import com.finovara.authservice.security.jwt.JwtOAuth2AuthenticationFilter;
-import com.finovara.authservice.security.oauth2.OAuth2AuthorizationRequestCookieStore;
-import com.finovara.authservice.security.oauth2.OAuth2LoginFailureHandler;
-import com.finovara.authservice.security.oauth2.OAuth2LoginSuccessHandler;
+import com.finovara.authservice.security.oauth2.cookie.OAuth2AuthorizationRequestCookieStore;
+import com.finovara.authservice.security.oauth2.handler.OAuth2LoginFailureHandler;
+import com.finovara.authservice.security.oauth2.handler.OAuth2LoginSuccessHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

@@ -1,6 +1,7 @@
 package com.finovara.authservice.util.user.service;
 
-import com.finovara.authservice.util.user.UserDataProjection;
+import com.finovara.authservice.util.user.UserIdentityDto;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginUserDto;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
@@ -19,9 +20,9 @@ public class UserManagerService {
     private final UserRepository userRepository;
 
     public UserDataResponse getUserData(Long userId) {
-        UserDataProjection data = userRepository.findUserDataById(userId)
+        UserIdentityDto data = userRepository.findUserDataById(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
-        return new UserDataResponse(userId, Optional.ofNullable(data.getUsername()), Optional.ofNullable(data.getEmail()));
+        return new UserDataResponse(data.id(), Optional.ofNullable(data.username()), Optional.ofNullable(data.email()));
     }
 
     public UserDataDto getUserDataWithProfileImg(Long userId) {
@@ -44,6 +45,11 @@ public class UserManagerService {
 
     public User getUserByIdOrThrow(Long userId) {
         return userRepository.findById(userId)
+                .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
+    }
+
+    public TwoFactorLoginUserDto getTwoFactorLoginDataByIdOrThrow(Long userId) {
+        return userRepository.findTwoFactorLoginDataById(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
     }
 
