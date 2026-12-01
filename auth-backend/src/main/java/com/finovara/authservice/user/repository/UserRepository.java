@@ -1,12 +1,14 @@
 package com.finovara.authservice.user.repository;
 
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusDto;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginUserDto;
+import com.finovara.authservice.user.dto.UserCredentialsDto;
+import com.finovara.authservice.util.user.UserIdentityDto;
 import com.finovara.authservice.user.model.OAuthProvider;
 import com.finovara.authservice.user.model.User;
-import com.finovara.authservice.util.user.UserDataProjection;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -18,12 +20,42 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    @EntityGraph(attributePaths = "securitySettings")
     Optional<User> findUserByEmail(String email);
 
-    @EntityGraph(attributePaths = "securitySettings")
-    @Query("SELECT u FROM User u WHERE u.id = :userId")
-    Optional<User> findWithSecuritySettingsById(Long userId);
+    @Query("""
+            SELECT new com.finovara.authservice.user.dto.UserCredentialsDto(
+                   u.id, u.email, u.password, u.passwordSet)
+            FROM User u
+            WHERE u.email = :email
+            """)
+    Optional<UserCredentialsDto> findUserCredentialsByEmail(String email);
+
+    @Query("""
+            SELECT new com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginUserDto(
+                   u.id, u.username, u.email, u.profileImagePath, u.passwordSet,
+                   COALESCE(s.twoFactorEnabled, false))
+            FROM User u
+            LEFT JOIN u.securitySettings s
+            WHERE u.id = :userId
+            """)
+    Optional<TwoFactorLoginUserDto> findTwoFactorLoginDataById(Long userId);
+
+    @Query("""
+            SELECT new com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusDto(
+                   s.twoFactorEnabled, s.twoFactorBackupCodes)
+            FROM User u
+            JOIN u.securitySettings s
+            WHERE u.id = :userId
+            """)
+    Optional<TwoFactorStatusDto> findTwoFactorStatusByUserId(Long userId);
+
+    @Query("""
+            SELECT new com.finovara.authservice.util.user.UserIdentityDto(
+                   u.id, u.username, u.email)
+            FROM User u
+            WHERE u.id = :userId
+            """)
+    Optional<UserIdentityDto> findUserDataById(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u JOIN FETCH u.securitySettings WHERE u.id = :userId")
@@ -78,11 +110,4 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT u.id FROM User u")
     List<Long> findAllUserIds();
-
-    @Query("""
-            SELECT u.username AS username, u.email AS email
-            FROM User u
-            WHERE u.id = :userId
-            """)
-    Optional<UserDataProjection> findUserDataById(Long userId);
 }
