@@ -1,5 +1,6 @@
 package com.finovara.authservice.security;
 
+import com.finovara.authservice.user.dto.UserCredentialsDto;
 import com.finovara.authservice.user.model.User;
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
@@ -14,6 +15,12 @@ public class CustomUserDetails implements UserDetails {
     private final Long id;
     private final String email;
     private final String password;
+
+    public CustomUserDetails(UserCredentialsDto user) {
+        this.id = user.id();
+        this.email = user.email();
+        this.password = user.password();
+    }
 
     public CustomUserDetails(User user) {
         this.id = user.getId();
