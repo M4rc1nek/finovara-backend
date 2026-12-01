@@ -13,9 +13,9 @@ import com.finovara.authservice.security.oauth2.dto.OAuth2LoginResponseDto;
 import com.finovara.authservice.security.oauth2.model.OAuth2PendingLogin;
 import com.finovara.authservice.settings.security.twofactor.service.TwoFactorLoginService;
 import com.finovara.authservice.settings.security.twofactor.cookie.TokenDelivery;
-import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.profile.ProfileImageUrlBuilder;
 import com.finovara.authservice.util.user.service.UserManagerService;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginUserDto;
 import com.finovara.contracts.mainaccount.activity.event.secure.login.activity.LoginActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.LoginActivityStatus;
 import com.finovara.contracts.securitymonitoring.model.RiskTriggerType;
@@ -42,22 +42,22 @@ public class OAuth2LoginCompletionService {
         OAuth2PendingLogin pending = pendingLoginCookie.readPendingLogin(request)
                 .orElseThrow(() -> new InvalidCredentialsException("OAuth2 login session expired"));
 
-        User user = userManagerService.getUserWithSecuritySettingsByIdOrThrow(pending.userId());
+        TwoFactorLoginUserDto user = userManagerService.getTwoFactorLoginDataByIdOrThrow(pending.userId());
 
-        if (user.getSecuritySettings() != null && user.getSecuritySettings().isTwoFactorEnabled()) {
-            twoFactorLoginService.startLoginChallenge(user.getId(), pending.sourceEventId(), TokenDelivery.COOKIE, response, request.isSecure());
+        if (user.twoFactorEnabled()) {
+            twoFactorLoginService.startLoginChallenge(user.id(), pending.sourceEventId(), TokenDelivery.COOKIE, response, request.isSecure());
             pendingLoginCookie.clearPendingLogin(response);
-            return new OAuth2LoginResponseDto(user.getId(), user.getUsername(), user.getEmail(), ProfileImageUrlBuilder.buildProfileImageUrl(user.getProfileImagePath()), user.isPasswordSet(), true);
+            return new OAuth2LoginResponseDto(user.id(), user.username(), user.email(), ProfileImageUrlBuilder.buildProfileImageUrl(user.profileImagePath()), user.passwordSet(), true);
         }
 
-        riskGuardService.guard(user.getId(), RiskTriggerType.LOGIN, user.getEmail(), pending.sourceEventId(), request);
+        riskGuardService.guard(user.id(), RiskTriggerType.LOGIN, user.email(), pending.sourceEventId(), request);
 
         String ipAddress = getClientIpAddress(request);
-        kafkaTemplate.send("user.logged-in", new LoginActivityEvent(user.getId(), LoginActivityStatus.SUCCESSFUL, getBrowser(request), ipAddress, getLocationFromIp(ipAddress), LocalDateTime.now()));
+        kafkaTemplate.send("user.logged-in", new LoginActivityEvent(user.id(), LoginActivityStatus.SUCCESSFUL, getBrowser(request), ipAddress, getLocationFromIp(ipAddress), LocalDateTime.now()));
 
-        AccessTokenCookie.add(response, jwtService.generateToken(user), request.isSecure());
+        AccessTokenCookie.add(response, jwtService.generateToken(user.id(), user.passwordSet()), request.isSecure());
         pendingLoginCookie.clearPendingLogin(response);
 
-        return new OAuth2LoginResponseDto(user.getId(), user.getUsername(), user.getEmail(), ProfileImageUrlBuilder.buildProfileImageUrl(user.getProfileImagePath()), user.isPasswordSet(), false);
+        return new OAuth2LoginResponseDto(user.id(), user.username(), user.email(), ProfileImageUrlBuilder.buildProfileImageUrl(user.profileImagePath()), user.passwordSet(), false);
     }
 }
