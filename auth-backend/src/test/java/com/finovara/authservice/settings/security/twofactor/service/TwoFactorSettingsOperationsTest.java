@@ -1,6 +1,8 @@
 package com.finovara.authservice.settings.security.twofactor.service;
 
 import com.finovara.authservice.settings.security.SecuritySettings;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusDto;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusResponse;
 import com.finovara.authservice.settings.security.twofactor.service.code.AuthenticatorCredentialService;
 import com.finovara.authservice.settings.security.twofactor.service.code.TwoFactorCodeVerificationService;
 import com.finovara.authservice.user.model.User;
@@ -75,8 +77,6 @@ class TwoFactorSettingsOperationsTest {
     void setUp() {
         operations = new TwoFactorSettingsOperations(
                 userRepository, authenticatorCredentialService, codeVerificationService, outboxService);
-        when(userRepository.findWithSecuritySettingsByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
-        when(user.getSecuritySettings()).thenReturn(settings);
     }
 
     @AfterEach
@@ -94,6 +94,7 @@ class TwoFactorSettingsOperationsTest {
 
     @Test
     void shouldPublishEnabledActivityAfterValidCode() {
+        stubUserWithSecuritySettingsForUpdate();
         mockClientData();
         when(settings.getTwoFactorPendingSecret()).thenReturn("encrypted-pending-secret");
         when(settings.getTwoFactorPendingExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
@@ -109,7 +110,17 @@ class TwoFactorSettingsOperationsTest {
     }
 
     @Test
+    void shouldLoadTwoFactorStatusUsingDto() {
+        when(userRepository.findTwoFactorStatusByUserId(USER_ID))
+                .thenReturn(Optional.of(new TwoFactorStatusDto(true, "hash-1\nhash-2")));
+        when(codeVerificationService.getRemainingRecoveryCodeCount("hash-1\nhash-2")).thenReturn(2);
+
+        assertEquals(new TwoFactorStatusResponse(true, 2), operations.getTwoFactorStatus(USER_ID));
+    }
+
+    @Test
     void shouldPublishDisabledActivityAfterValidCode() {
+        stubUserWithSecuritySettingsForUpdate();
         mockClientData();
         when(settings.isTwoFactorEnabled()).thenReturn(true);
         when(codeVerificationService.isLocked(settings)).thenReturn(false);
@@ -124,6 +135,7 @@ class TwoFactorSettingsOperationsTest {
 
     @Test
     void shouldNotPublishActivityWhenDisableCodeIsInvalid() {
+        stubUserWithSecuritySettingsForUpdate();
         when(settings.isTwoFactorEnabled()).thenReturn(true);
         when(codeVerificationService.isLocked(settings)).thenReturn(false);
         when(settings.getTwoFactorSecret()).thenReturn("encrypted-secret");
@@ -144,6 +156,11 @@ class TwoFactorSettingsOperationsTest {
         clientIpMockedStatic.when(() -> ClientIp.getClientIpAddress(request)).thenReturn(IP_ADDRESS);
         userBrowserMockedStatic.when(() -> UserBrowser.getBrowser(request)).thenReturn(BROWSER);
         userLocationMockedStatic.when(() -> UserLocation.getLocationFromIp(IP_ADDRESS)).thenReturn(LOCATION);
+    }
+
+    private void stubUserWithSecuritySettingsForUpdate() {
+        when(userRepository.findWithSecuritySettingsByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        when(user.getSecuritySettings()).thenReturn(settings);
     }
 
     private void assertPublishedActivity(AccountChangeActivityType expectedType) {
