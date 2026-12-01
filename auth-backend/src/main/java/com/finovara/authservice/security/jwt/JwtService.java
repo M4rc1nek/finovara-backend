@@ -28,10 +28,14 @@ public class JwtService {
     private long jwtExpiration;
 
     public String generateToken(User user) {
+        return generateToken(user.getId(), user.isPasswordSet());
+    }
+
+    public String generateToken(Long userId, boolean passwordSet) {
         return Jwts.builder()
-                .setSubject(user.getId().toString())
-                .claim(USER_ID_CLAIM, user.getId())
-                .claim(PASSWORD_SET_CLAIM, user.isPasswordSet())
+                .setSubject(userId.toString())
+                .claim(USER_ID_CLAIM, userId)
+                .claim(PASSWORD_SET_CLAIM, passwordSet)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + jwtExpiration))
                 .signWith(getSignInKey(), SignatureAlgorithm.HS256)
