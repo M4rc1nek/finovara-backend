@@ -5,6 +5,7 @@ import com.finovara.authservice.settings.security.twofactor.service.code.Authent
 import com.finovara.authservice.settings.security.twofactor.service.code.TwoFactorCodeVerificationService;
 import com.finovara.authservice.settings.security.twofactor.dto.AuthenticatorSetupResponse;
 import com.finovara.authservice.settings.security.twofactor.dto.RecoveryCodesResponse;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusDto;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusResponse;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
@@ -37,8 +38,10 @@ public class TwoFactorSettingsOperations {
 
     @Transactional(readOnly = true)
     public TwoFactorStatusResponse getTwoFactorStatus(Long userId) {
-        SecuritySettings settings = loadSecuritySettings(userId);
-        return new TwoFactorStatusResponse(settings.isTwoFactorEnabled(), codeVerificationService.getRemainingRecoveryCodeCount(settings));
+        TwoFactorStatusDto status = userRepository.findTwoFactorStatusByUserId(userId)
+                .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
+        return new TwoFactorStatusResponse(status.twoFactorEnabled(),
+                codeVerificationService.getRemainingRecoveryCodeCount(status.twoFactorBackupCodes()));
     }
 
     @Transactional
@@ -147,12 +150,6 @@ public class TwoFactorSettingsOperations {
         outboxService.save("User", userId.toString(), "account.changed",
                 new AccountChangeActivityEvent(userId, type, getBrowser(request), ipAddress,
                         getLocationFromIp(ipAddress), LocalDateTime.now()));
-    }
-
-    private SecuritySettings loadSecuritySettings(Long userId) {
-        return userRepository.findWithSecuritySettingsById(userId)
-                .map(User::getSecuritySettings)
-                .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
     }
 
     private User loadUserWithSecuritySettingsForUpdate(Long userId) {
