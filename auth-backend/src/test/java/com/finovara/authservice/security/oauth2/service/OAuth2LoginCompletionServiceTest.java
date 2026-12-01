@@ -8,6 +8,7 @@ import com.finovara.authservice.security.oauth2.cookie.OAuth2PendingLoginCookie;
 import com.finovara.authservice.security.oauth2.dto.OAuth2LoginResponseDto;
 import com.finovara.authservice.security.oauth2.model.OAuth2PendingLogin;
 import com.finovara.authservice.settings.security.SecuritySettings;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginUserDto;
 import com.finovara.authservice.settings.security.twofactor.service.TwoFactorLoginService;
 import com.finovara.authservice.settings.security.twofactor.cookie.TokenDelivery;
 import com.finovara.authservice.user.model.User;
@@ -100,10 +101,20 @@ class OAuth2LoginCompletionServiceTest {
 
     private void stubHappyPath() {
         when(pendingLoginCookie.readPendingLogin(request)).thenReturn(Optional.of(pendingLogin));
-        when(userManagerService.getUserWithSecuritySettingsByIdOrThrow(USER_ID)).thenReturn(user);
-        when(jwtService.generateToken(user)).thenReturn(JWT_TOKEN);
+        when(userManagerService.getTwoFactorLoginDataByIdOrThrow(USER_ID)).thenReturn(loginData());
+        when(jwtService.generateToken(USER_ID, user.isPasswordSet())).thenReturn(JWT_TOKEN);
         when(request.isSecure()).thenReturn(true);
         stubValidRequest();
+    }
+
+    private TwoFactorLoginUserDto loginData() {
+        return new TwoFactorLoginUserDto(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail(),
+                user.getProfileImagePath(),
+                user.isPasswordSet(),
+                user.getSecuritySettings() != null && user.getSecuritySettings().isTwoFactorEnabled());
     }
 
     @Nested
@@ -124,13 +135,13 @@ class OAuth2LoginCompletionServiceTest {
 
             oAuth2LoginCompletionService.complete(request, response);
 
-            verify(userManagerService).getUserWithSecuritySettingsByIdOrThrow(USER_ID);
+            verify(userManagerService).getTwoFactorLoginDataByIdOrThrow(USER_ID);
         }
 
         @Test
         void shouldThrowExceptionWhenUserNotFound() {
             when(pendingLoginCookie.readPendingLogin(request)).thenReturn(Optional.of(pendingLogin));
-            when(userManagerService.getUserWithSecuritySettingsByIdOrThrow(USER_ID))
+            when(userManagerService.getTwoFactorLoginDataByIdOrThrow(USER_ID))
                     .thenThrow(new RequestedEntityNotFoundException("User not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> oAuth2LoginCompletionService.complete(request, response));
@@ -155,7 +166,7 @@ class OAuth2LoginCompletionServiceTest {
         @Test
         void shouldNotPublishLoginActivityWhenRiskGuardFails() {
             when(pendingLoginCookie.readPendingLogin(request)).thenReturn(Optional.of(pendingLogin));
-            when(userManagerService.getUserWithSecuritySettingsByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getTwoFactorLoginDataByIdOrThrow(USER_ID)).thenReturn(loginData());
             doThrow(new RuntimeException("Risk detected"))
                     .when(riskGuardService).guard(USER_ID, RiskTriggerType.LOGIN, EMAIL, SOURCE_EVENT_ID, request);
 
@@ -167,7 +178,7 @@ class OAuth2LoginCompletionServiceTest {
         @Test
         void shouldNotAddAccessTokenCookieWhenRiskGuardFails() {
             when(pendingLoginCookie.readPendingLogin(request)).thenReturn(Optional.of(pendingLogin));
-            when(userManagerService.getUserWithSecuritySettingsByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getTwoFactorLoginDataByIdOrThrow(USER_ID)).thenReturn(loginData());
             doThrow(new RuntimeException("Risk detected"))
                     .when(riskGuardService).guard(USER_ID, RiskTriggerType.LOGIN, EMAIL, SOURCE_EVENT_ID, request);
 
@@ -235,8 +246,8 @@ class OAuth2LoginCompletionServiceTest {
         @Test
         void shouldAddNonSecureAccessTokenCookieWhenRequestIsNotSecure() {
             when(pendingLoginCookie.readPendingLogin(request)).thenReturn(Optional.of(pendingLogin));
-            when(userManagerService.getUserWithSecuritySettingsByIdOrThrow(USER_ID)).thenReturn(user);
-            when(jwtService.generateToken(user)).thenReturn(JWT_TOKEN);
+            when(userManagerService.getTwoFactorLoginDataByIdOrThrow(USER_ID)).thenReturn(loginData());
+            when(jwtService.generateToken(USER_ID, user.isPasswordSet())).thenReturn(JWT_TOKEN);
             when(request.isSecure()).thenReturn(false);
             stubValidRequest();
 
@@ -308,7 +319,7 @@ class OAuth2LoginCompletionServiceTest {
         void shouldTransferOAuthLoginToTwoFactorChallengeWithoutCompletingLogin() {
             user.setSecuritySettings(SecuritySettings.builder().twoFactorEnabled(true).build());
             when(pendingLoginCookie.readPendingLogin(request)).thenReturn(Optional.of(pendingLogin));
-            when(userManagerService.getUserWithSecuritySettingsByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getTwoFactorLoginDataByIdOrThrow(USER_ID)).thenReturn(loginData());
             when(request.isSecure()).thenReturn(true);
 
             OAuth2LoginResponseDto result = oAuth2LoginCompletionService.complete(request, response);
