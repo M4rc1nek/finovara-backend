@@ -17,8 +17,8 @@ public class TwoFactorCodeVerificationService {
 
     private final AuthenticatorCredentialService authenticatorCredentialService;
 
-    public int getRemainingRecoveryCodeCount(SecuritySettings settings) {
-        return loadRecoveryCodeHashes(settings).size();
+    public int getRemainingRecoveryCodeCount(String storedHashes) {
+        return loadRecoveryCodeHashes(storedHashes).size();
     }
 
     public boolean verifyAuthenticatorCode(SecuritySettings settings, String secret, String code) {
@@ -91,7 +91,10 @@ public class TwoFactorCodeVerificationService {
     }
 
     private List<String> loadRecoveryCodeHashes(SecuritySettings settings) {
-        String storedHashes = settings.getTwoFactorBackupCodes();
+        return loadRecoveryCodeHashes(settings.getTwoFactorBackupCodes());
+    }
+
+    private List<String> loadRecoveryCodeHashes(String storedHashes) {
         if (storedHashes == null || storedHashes.isBlank()) {
             return new ArrayList<>();
         }
