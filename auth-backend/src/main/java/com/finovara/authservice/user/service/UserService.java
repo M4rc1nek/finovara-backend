@@ -7,6 +7,7 @@ import com.finovara.authservice.settings.factory.SettingsFactory;
 import com.finovara.authservice.settings.security.twofactor.service.TwoFactorLoginService;
 import com.finovara.authservice.user.dto.UserLoginDto;
 import com.finovara.authservice.user.dto.UserRegisterDto;
+import com.finovara.authservice.user.dto.UserCredentialsDto;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.email.EmailDomainValidator;
@@ -67,25 +68,25 @@ public class UserService {
     }
 
     public UserLoginDto loginUser(String email, String rawPassword, String sourceEventId, HttpServletRequest request, HttpServletResponse response) {
-        User user = userRepository.findUserByEmail(email).orElse(null);
+        UserCredentialsDto user = userRepository.findUserCredentialsByEmail(email).orElse(null);
 
         if (user == null) {
             throw new InvalidCredentialsException("Incorrect email or password");
         }
 
-        if (!user.isPasswordSet()) {
-            log.warn("Password login rejected because local password is not set. userId={}", user.getId());
-            publishLoginActivity(user.getId(), LoginActivityStatus.UNSUCCESSFUL, request);
+        if (!user.passwordSet()) {
+            log.warn("Password login rejected because local password is not set. userId={}", user.id());
+            publishLoginActivity(user.id(), LoginActivityStatus.UNSUCCESSFUL, request);
             throw new LocalPasswordNotSetException("Local password is not set for this account. Use Google login or set a local password first.");
         }
 
-        if (!passwordEncoder.matches(rawPassword, user.getPassword())) {
-            log.warn("Password login failed. userId={}", user.getId());
-            publishLoginActivity(user.getId(), LoginActivityStatus.UNSUCCESSFUL, request);
+        if (!passwordEncoder.matches(rawPassword, user.password())) {
+            log.warn("Password login failed. userId={}", user.id());
+            publishLoginActivity(user.id(), LoginActivityStatus.UNSUCCESSFUL, request);
             throw new InvalidCredentialsException("Incorrect email or password");
         }
 
-        return twoFactorLoginService.startPasswordLogin(user.getId(), sourceEventId, request, response);
+        return twoFactorLoginService.startPasswordLogin(user.id(), sourceEventId, request, response);
     }
 
     private User persistNewUser(UserRegisterDto dto) {
