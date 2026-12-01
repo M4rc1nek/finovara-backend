@@ -6,7 +6,7 @@ import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepo
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
 import com.finovara.authservice.util.deletion.AccountRemovalTemplate;
-import com.finovara.authservice.util.user.UserDataProjection;
+import com.finovara.authservice.util.user.UserIdentityDto;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -46,10 +45,8 @@ class AccountDeletionServiceTest {
     class DeleteAccount {
         @Test
         void shouldDeleteAccountAndPublishEventsWhenUserExists() {
-            UserDataProjection user = mock(UserDataProjection.class);
-            when(user.getUsername()).thenReturn("anna");
-            when(user.getEmail()).thenReturn("a@x.com");
-            when(userRepository.findUserDataById(1L)).thenReturn(Optional.of(user));
+            when(userRepository.findUserDataById(1L))
+                    .thenReturn(Optional.of(new UserIdentityDto(1L, "anna", "a@x.com")));
             when(memberRepository.findByUserId(1L)).thenReturn(Optional.empty());
             when(invitationRepository.findAllInvolvingUsers(List.of(1L))).thenReturn(List.of(new SharedAccountInvitation()));
 
@@ -71,8 +68,8 @@ class AccountDeletionServiceTest {
 
         @Test
         void shouldNotDeleteAccountWhenPasswordValidationFails() {
-            UserDataProjection user = mock(UserDataProjection.class);
-            when(userRepository.findUserDataById(1L)).thenReturn(Optional.of(user));
+            when(userRepository.findUserDataById(1L))
+                    .thenReturn(Optional.of(new UserIdentityDto(1L, "anna", "a@x.com")));
             doThrow(new IllegalArgumentException()).when(passwordValidator).validatePassword(eq(1L), any());
 
             assertThrows(IllegalArgumentException.class, () -> service.deleteAccount(new ConfirmPasswordDto("password"), 1L));
