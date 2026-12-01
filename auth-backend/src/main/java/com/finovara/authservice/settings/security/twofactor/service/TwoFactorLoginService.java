@@ -8,6 +8,7 @@ import com.finovara.authservice.settings.security.twofactor.TwoFactorPendingLogi
 import com.finovara.authservice.settings.security.twofactor.cookie.TokenDelivery;
 import com.finovara.authservice.settings.security.twofactor.cookie.TwoFactorPendingLoginCookie;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginResponseDto;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginUserDto;
 import com.finovara.authservice.user.dto.UserLoginDto;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
@@ -48,7 +49,7 @@ public class TwoFactorLoginService {
         User user = userRepository.findWithSecuritySettingsByIdForUpdate(userId)
                 .orElseThrow(() -> new InvalidCredentialsException("Incorrect email or password"));
 
-        if (isTwoFactorEnabled(user)) {
+        if (user.getSecuritySettings() != null && user.getSecuritySettings().isTwoFactorEnabled()) {
             pendingLoginCookie.add(response, user.getId(), sourceEventId,
                     TokenDelivery.RESPONSE, request.isSecure());
             log.info("Two-factor login challenge started. userId={}", user.getId());
@@ -73,39 +74,29 @@ public class TwoFactorLoginService {
     public TwoFactorLoginResponseDto verifyLoginCode(String code, HttpServletRequest request, HttpServletResponse response) {
         TwoFactorPendingLogin pending = pendingLoginCookie.read(request)
                 .orElseThrow(() -> new InvalidCredentialsException("Two-factor login session expired"));
-        User user = userManagerService.getUserWithSecuritySettingsByIdOrThrow(pending.userId());
+        TwoFactorLoginUserDto user = userManagerService.getTwoFactorLoginDataByIdOrThrow(pending.userId());
 
-        riskGuardService.guard(user.getId(), RiskTriggerType.LOGIN, user.getEmail(), pending.sourceEventId(), request);
-        if (!twoFactorSettingsService.verifyLoginChallengeCode(user.getId(), code)) {
-            log.warn("Two-factor login verification failed. userId={}", user.getId());
-            publishLoginActivity(user.getId(), LoginActivityStatus.UNSUCCESSFUL, request);
+        riskGuardService.guard(user.id(), RiskTriggerType.LOGIN, user.email(), pending.sourceEventId(), request);
+        if (!twoFactorSettingsService.verifyLoginChallengeCode(user.id(), code)) {
+            log.warn("Two-factor login verification failed. userId={}", user.id());
+            publishLoginActivity(user.id(), LoginActivityStatus.UNSUCCESSFUL, request);
             throw new InvalidCredentialsException("Invalid authenticator code");
         }
 
-        publishLoginActivity(user.getId(), LoginActivityStatus.SUCCESSFUL, request);
-        log.info("Two-factor login completed. userId={}", user.getId());
-        String jwtToken = jwtService.generateToken(user);
+        publishLoginActivity(user.id(), LoginActivityStatus.SUCCESSFUL, request);
+        log.info("Two-factor login completed. userId={}", user.id());
+        String jwtToken = jwtService.generateToken(user.id(), user.passwordSet());
         if (pending.tokenDelivery() == TokenDelivery.COOKIE) {
             AccessTokenCookie.add(response, jwtToken, request.isSecure());
             jwtToken = null;
         }
         pendingLoginCookie.clear(response);
 
-        return new TwoFactorLoginResponseDto(
-                user.getId(),
-                user.getUsername(),
-                user.getEmail(),
-                ProfileImageUrlBuilder.buildProfileImageUrl(user.getProfileImagePath()),
-                user.isPasswordSet(),
-                jwtToken);
+        return new TwoFactorLoginResponseDto(user.id(), user.username(), user.email(), ProfileImageUrlBuilder.buildProfileImageUrl(user.profileImagePath()), user.passwordSet(), jwtToken);
     }
 
     public void cancelLogin(HttpServletResponse response) {
         pendingLoginCookie.clear(response);
-    }
-
-    private boolean isTwoFactorEnabled(User user) {
-        return user.getSecuritySettings() != null && user.getSecuritySettings().isTwoFactorEnabled();
     }
 
     private void publishLoginActivity(Long userId, LoginActivityStatus status, HttpServletRequest request) {
