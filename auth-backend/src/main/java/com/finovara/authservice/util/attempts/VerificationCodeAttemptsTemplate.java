@@ -4,7 +4,6 @@ import com.finovara.authservice.settings.account.dto.AttemptsDto;
 import com.finovara.authservice.util.attempts.dto.AttemptsContext;
 import com.finovara.authservice.util.attempts.dto.AttemptsRegistrationResult;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -12,7 +11,7 @@ import java.time.LocalDateTime;
 @Component
 public class VerificationCodeAttemptsTemplate {
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public AttemptsRegistrationResult checkAndRegisterAttempt(AttemptsContext context, AttemptsHandler handler, boolean invalidAttempt) {
         LocalDateTime now = LocalDateTime.now();
 
