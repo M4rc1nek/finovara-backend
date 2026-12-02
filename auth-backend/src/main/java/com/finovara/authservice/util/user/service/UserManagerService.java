@@ -48,6 +48,11 @@ public class UserManagerService {
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
     }
 
+    public User getUserByIdForUpdateOrThrow(Long userId) {
+        return userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
+    }
+
     public TwoFactorLoginUserDto getTwoFactorLoginDataByIdOrThrow(Long userId) {
         return userRepository.findTwoFactorLoginDataById(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
