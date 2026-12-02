@@ -1,6 +1,7 @@
 package com.finovara.authservice.exception;
 
 import com.finovara.authservice.exception.badrequest.InvalidVerificationCodeException;
+import com.finovara.authservice.exception.badrequest.VerificationCodeAlreadyUsedException;
 import com.finovara.authservice.exception.conflict.LocalPasswordNotSetException;
 import com.finovara.authservice.exception.riskverification.RiskVerificationRequiredResponse;
 import com.finovara.authservice.exception.riskverification.precondition.RiskVerificationRequiredException;
@@ -14,6 +15,7 @@ import com.finovara.contracts.exception.forbidden.InvalidPasswordException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.exception.serviceunavailable.ServiceUnavailableException;
 import com.finovara.contracts.exception.unprocessablecontent.MissingRequirementException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -48,12 +50,34 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(body, HttpStatus.TOO_MANY_REQUESTS);
     }
 
+    @ExceptionHandler({VerificationCodeAlreadyUsedException.class})
+    public ResponseEntity<ErrorResponseDto> handleBadRequest(VerificationCodeAlreadyUsedException exception, WebRequest webRequest) {
+        ErrorResponseDto body = new ErrorResponseDto(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                exception.getMessage(),
+                webRequest.getDescription(false).replace("uri=", "")
+        );
+        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler({LocalPasswordNotSetException.class, EntityAlreadyExistsException.class})
     public ResponseEntity<ErrorResponseDto> handleConflict(RuntimeException exception, WebRequest webRequest) {
         ErrorResponseDto body = new ErrorResponseDto(
                 HttpStatus.CONFLICT.value(),
                 HttpStatus.CONFLICT.getReasonPhrase(),
                 exception.getMessage(),
+                webRequest.getDescription(false).replace("uri=", "")
+        );
+        return new ResponseEntity<>(body, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponseDto> handleDataIntegrityViolation(WebRequest webRequest) {
+        ErrorResponseDto body = new ErrorResponseDto(
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                "Resource already exists",
                 webRequest.getDescription(false).replace("uri=", "")
         );
         return new ResponseEntity<>(body, HttpStatus.CONFLICT);
@@ -71,7 +95,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({InvalidPasswordException.class, AccessDeniedException.class})
-    public ResponseEntity<ErrorResponseDto> handleForbidden(InvalidPasswordException exception, WebRequest webRequest) {
+    public ResponseEntity<ErrorResponseDto> handleForbidden(RuntimeException exception, WebRequest webRequest) {
         ErrorResponseDto body = new ErrorResponseDto(
                 HttpStatus.FORBIDDEN.value(),
                 HttpStatus.FORBIDDEN.getReasonPhrase(),
@@ -125,7 +149,6 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(body, HttpStatus.SERVICE_UNAVAILABLE);
     }
 
-
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponseDto> handleOptimisticLocking(ObjectOptimisticLockingFailureException exception, WebRequest webRequest) {
         ErrorResponseDto body = new ErrorResponseDto(
@@ -147,7 +170,6 @@ public class GlobalExceptionHandler {
                         ex.isRequiresPassword(),
                         ex.isRequiresEmailCode()));
     }
-
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponseDto> handleAll(WebRequest webRequest) {
