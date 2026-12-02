@@ -8,17 +8,12 @@ import com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.sharedaccount.event.deletion.SharedAccountDeletedEvent;
 import com.finovara.financeservice.sharedaccount.expense.repository.SharedExpenseRepository;
-import com.finovara.financeservice.sharedaccount.limit.repository.SharedLimitRepository;
-import com.finovara.financeservice.sharedaccount.note.repository.SharedAccountNoteRepository;
-import com.finovara.financeservice.sharedaccount.piggybank.repository.SharedPiggyBankRepository;
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
-import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettingsRepository;
 import com.finovara.financeservice.sharedaccount.wallet.repository.SharedWalletRepository;
 import com.finovara.financeservice.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -37,7 +32,7 @@ public class SharedAccountDeletionFinanceDataService {
     private final SharedAccountFinanceDeleter sharedAccountFinanceDeleter;
     private final OutboxService outboxService;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public boolean deleteData(SharedAccountDeletedEvent event) {
         Long ownerId = Objects.requireNonNull(event.ownerId(), "event.ownerId must not be null");
         Long memberId = Objects.requireNonNull(event.memberId(), "event.memberId must not be null");
