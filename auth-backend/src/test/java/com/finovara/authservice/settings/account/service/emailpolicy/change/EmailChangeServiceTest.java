@@ -5,13 +5,16 @@ import com.finovara.authservice.settings.account.dto.AttemptsDto;
 import com.finovara.authservice.settings.account.dto.emailpolicy.EmailChangeConfirmDto;
 import com.finovara.authservice.settings.account.dto.emailpolicy.EmailChangeRequestDto;
 import com.finovara.authservice.settings.account.model.AccountSettings;
+import com.finovara.authservice.settings.account.dto.EmailChangeCodeData;
 import com.finovara.authservice.settings.account.service.emailpolicy.attempts.EmailChangeVerificationService;
 import com.finovara.authservice.settings.account.service.verification.CredentialValidationService;
 import com.finovara.authservice.settings.account.service.verification.VerificationCodeEmailSender;
+import com.finovara.authservice.exception.badrequest.VerificationCodeAlreadyUsedException;
 import com.finovara.authservice.settings.security.operationauthorization.service.AdditionalAuthorizationService;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
 import com.finovara.authservice.util.email.EmailDomainValidator;
+import com.finovara.authservice.util.settings.account.AccountSettingsManager;
 import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.contracts.securitymonitoring.model.RiskTriggerType;
@@ -26,8 +29,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -60,6 +70,9 @@ class EmailChangeServiceTest {
     private EmailUpdateService emailUpdateService;
 
     @Mock
+    private AccountSettingsManager accountSettingsManager;
+
+    @Mock
     private EmailDomainValidator emailDomainValidator;
 
     @Mock
@@ -71,6 +84,7 @@ class EmailChangeServiceTest {
     @Mock
     private HttpServletRequest request;
 
+    private EmailChangeWriter emailChangeWriter;
     private EmailChangeService emailChangeService;
 
     private User user;
@@ -79,11 +93,17 @@ class EmailChangeServiceTest {
 
     @BeforeEach
     void setUp() {
-        emailChangeService = new EmailChangeService(userManagerService, credentialValidationService, emailChangeVerificationService,
-                verificationCodeEmailSender, passwordValidator, emailUpdateService, emailDomainValidator, additionalAuthorizationService,
-                new AdditionalAuthorizationCodeResolver(), riskGuardService);
+        emailChangeWriter = new EmailChangeWriter(emailChangeVerificationService, verificationCodeEmailSender,
+                accountSettingsManager, userManagerService, emailUpdateService);
+        emailChangeService = new EmailChangeService(userManagerService, credentialValidationService, passwordValidator,
+                emailDomainValidator, emailChangeWriter, emailChangeVerificationService, riskGuardService,
+                additionalAuthorizationService, new AdditionalAuthorizationCodeResolver());
         user = mock(User.class);
         settings = mock(AccountSettings.class);
+        lenient().when(settings.getEmailChangeCode()).thenReturn(VERIFICATION_CODE);
+        lenient().when(settings.getPendingEmail()).thenReturn(NEW_EMAIL);
+        lenient().when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
+        lenient().when(accountSettingsManager.getAccountSettingsForUpdateByUserId(USER_ID)).thenReturn(settings);
     }
 
     @Nested
@@ -130,15 +150,15 @@ class EmailChangeServiceTest {
         void shouldUpdateEmailWhenCodeAndPasswordAreValid() {
             EmailChangeConfirmDto dto = new EmailChangeConfirmDto(VERIFICATION_CODE, AUTH_CODE, RISK_SOURCE_EVENT_ID);
             when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
-            when(user.getAccountSettings()).thenReturn(settings);
             when(user.getEmail()).thenReturn(USER_EMAIL);
-            when(settings.getPendingEmail()).thenReturn(NEW_EMAIL);
+            when(emailChangeVerificationService.verifyCodeOrThrow(USER_ID, VERIFICATION_CODE))
+                    .thenReturn(new EmailChangeCodeData(VERIFICATION_CODE, null, NEW_EMAIL));
             when(emailChangeVerificationService.getCurrentAttempts(USER_ID)).thenReturn(new AttemptsDto(0, 5, 5));
 
             AttemptsDto result = emailChangeService.confirmEmailChange(USER_ID, dto, request);
 
             assertThat(result.remaining()).isEqualTo(5);
-            verify(emailChangeVerificationService).verifyCodeOrThrow(USER_ID, settings, VERIFICATION_CODE);
+            verify(emailChangeVerificationService).verifyCodeOrThrow(USER_ID, VERIFICATION_CODE);
             verify(riskGuardService).guard(USER_ID, RiskTriggerType.EMAIL_CHANGED, USER_EMAIL, RISK_SOURCE_EVENT_ID, request);
             verify(emailChangeVerificationService).removeCode(settings);
             verify(emailUpdateService).updateEmail(user, NEW_EMAIL, request);
@@ -148,10 +168,9 @@ class EmailChangeServiceTest {
         void shouldThrowExceptionWhenVerificationFails() {
             EmailChangeConfirmDto dto = new EmailChangeConfirmDto(VERIFICATION_CODE, AUTH_CODE, RISK_SOURCE_EVENT_ID);
             when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
-            when(user.getAccountSettings()).thenReturn(settings);
             doThrow(new RuntimeException("invalid code"))
                     .when(emailChangeVerificationService)
-                    .verifyCodeOrThrow(USER_ID, settings, VERIFICATION_CODE);
+                    .verifyCodeOrThrow(USER_ID, VERIFICATION_CODE);
 
             assertThrows(RuntimeException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
             verifyNoInteractions(riskGuardService);
@@ -173,10 +192,9 @@ class EmailChangeServiceTest {
         void shouldNotUpdateEmailWhenVerificationFails() {
             EmailChangeConfirmDto dto = new EmailChangeConfirmDto(VERIFICATION_CODE, AUTH_CODE, RISK_SOURCE_EVENT_ID);
             when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
-            when(user.getAccountSettings()).thenReturn(settings);
             doThrow(new RuntimeException("invalid code"))
                     .when(emailChangeVerificationService)
-                    .verifyCodeOrThrow(USER_ID, settings, VERIFICATION_CODE);
+                    .verifyCodeOrThrow(USER_ID, VERIFICATION_CODE);
 
             assertThrows(RuntimeException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
             verify(emailUpdateService, never()).updateEmail(any(), any(), any());
@@ -186,13 +204,28 @@ class EmailChangeServiceTest {
         void shouldNotUpdateEmailWhenRiskGuardFails() {
             EmailChangeConfirmDto dto = new EmailChangeConfirmDto(VERIFICATION_CODE, AUTH_CODE, RISK_SOURCE_EVENT_ID);
             when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
-            when(user.getAccountSettings()).thenReturn(settings);
             when(user.getEmail()).thenReturn(USER_EMAIL);
             doThrow(new RuntimeException("risk detected"))
                     .when(riskGuardService)
                     .guard(USER_ID, RiskTriggerType.EMAIL_CHANGED, USER_EMAIL, RISK_SOURCE_EVENT_ID, request);
 
             assertThrows(RuntimeException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
+            verify(emailChangeVerificationService, never()).removeCode(any());
+            verify(emailUpdateService, never()).updateEmail(any(), any(), any());
+        }
+
+        @Test
+        void shouldRejectPreviouslyVerifiedCodeWhenANewerCodeWasGenerated() {
+            EmailChangeConfirmDto dto = new EmailChangeConfirmDto(VERIFICATION_CODE, AUTH_CODE, RISK_SOURCE_EVENT_ID);
+            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(user.getEmail()).thenReturn(USER_EMAIL);
+            when(emailChangeVerificationService.verifyCodeOrThrow(USER_ID, VERIFICATION_CODE))
+                    .thenReturn(new EmailChangeCodeData(VERIFICATION_CODE, null, NEW_EMAIL));
+            when(emailChangeVerificationService.getCurrentAttempts(USER_ID)).thenReturn(new AttemptsDto(0, 5, 5));
+            when(settings.getEmailChangeCode()).thenReturn(VERIFICATION_CODE + 1);
+
+            assertThrows(VerificationCodeAlreadyUsedException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
+
             verify(emailChangeVerificationService, never()).removeCode(any());
             verify(emailUpdateService, never()).updateEmail(any(), any(), any());
         }
