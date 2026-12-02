@@ -15,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -45,11 +44,15 @@ class InvitationResponseServiceTest {
     @Mock private OutboxService outboxService;
     @Mock private AdditionalAuthorizationService authorizationService;
     @Mock private AdditionalAuthorizationCodeResolver codeResolver;
-    @InjectMocks private InvitationResponseService service;
+    private InvitationResponseWriter writer;
+    private InvitationResponseService service;
     private SharedAccountInvitation invitation;
 
     @BeforeEach
     void setUp() {
+        writer = new InvitationResponseWriter(invitationRepository, sharedAccountRepository, invitationValidator,
+                memberService, userRepository, outboxService);
+        service = new InvitationResponseService(writer, authorizationService, codeResolver);
         invitation = SharedAccountInvitation.builder().id(5L).inviterUserId(1L).inviteeUserId(2L)
                 .expiresAt(LocalDateTime.now().plusHours(1)).build();
     }
