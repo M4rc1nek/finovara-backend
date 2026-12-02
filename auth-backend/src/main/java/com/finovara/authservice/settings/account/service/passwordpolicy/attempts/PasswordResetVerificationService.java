@@ -2,12 +2,15 @@ package com.finovara.authservice.settings.account.service.passwordpolicy.attempt
 
 import com.finovara.authservice.settings.account.dto.AttemptsDto;
 import com.finovara.authservice.settings.account.model.AccountSettings;
-import com.finovara.authservice.settings.account.repository.AccountRepository;
+import com.finovara.authservice.settings.account.repository.AccountSettingsRepository;
 import com.finovara.authservice.util.attempts.properties.VerificationCodeProperties;
 import com.finovara.authservice.util.attempts.dto.AttemptsContext;
 import com.finovara.authservice.util.attempts.VerificationCodeAttemptsTemplate;
 import com.finovara.authservice.util.attempts.VerificationCodeVerifier;
 import com.finovara.authservice.util.authorization.generator.SecretGenerator;
+import com.finovara.authservice.util.attempts.dto.VerificationCodeData;
+import com.finovara.authservice.util.settings.account.AccountSettingsManager;
+import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +26,8 @@ public class PasswordResetVerificationService {
     private final SecretGenerator secretGenerator;
     private final VerificationCodeVerifier verificationCodeVerifier;
     private final VerificationCodeAttemptsTemplate attemptsTemplate;
-    private final AccountRepository accountRepository;
+    private final AccountSettingsRepository accountSettingsRepository;
+    private final AccountSettingsManager accountSettingsManager;
     private final VerificationCodeProperties properties;
 
     @Transactional
@@ -31,20 +35,23 @@ public class PasswordResetVerificationService {
         int code = secretGenerator.generateSecureCode();
         settings.setResetPasswordCode(code);
         settings.setResetPasswordCodeExpiresAt(LocalDateTime.now().plusMinutes(properties.getCodeExpirationMinutes()));
-        accountRepository.save(settings);
+        accountSettingsRepository.save(settings);
         return code;
     }
 
-    public void verifyCodeOrThrow(String email, AccountSettings settings, Integer providedCode) {
+    public VerificationCodeData verifyCodeOrThrow(String email, Integer providedCode) {
         AttemptsContext context = new AttemptsContext(properties.getMaxAttempts(), properties.getAttemptsExpirationMinutes(), ATTEMPTS_EXCEEDED_MESSAGE);
+        var codeData = accountSettingsRepository.findPasswordResetCodeByUserEmail(email)
+                .orElseThrow(() -> new RequestedEntityNotFoundException("Account settings not found"));
 
-        verificationCodeVerifier.verifyAttemptsOrThrow(settings.getResetPasswordCode(), settings.getResetPasswordCodeExpiresAt(),
-                providedCode, context, new PasswordResetAttemptsHandler(email, accountRepository));
+        verificationCodeVerifier.verifyAttemptsOrThrow(codeData.code(), codeData.expiresAt(),
+                providedCode, context, new PasswordResetAttemptsHandler(email, accountSettingsManager));
+        return codeData;
     }
 
     public AttemptsDto getCurrentAttempts(String email) {
         AttemptsContext context = new AttemptsContext(properties.getMaxAttempts(), properties.getAttemptsExpirationMinutes(), ATTEMPTS_EXCEEDED_MESSAGE);
-        return attemptsTemplate.getCurrent(context, accountRepository.getPasswordResetAttemptsByUserEmail(email));
+        return attemptsTemplate.getCurrent(context, accountSettingsRepository.getPasswordResetAttemptsByUserEmail(email));
     }
 
     @Transactional
@@ -52,6 +59,6 @@ public class PasswordResetVerificationService {
         settings.setResetPasswordCode(null);
         settings.setResetPasswordCodeExpiresAt(null);
         settings.setPasswordResetAttempts(0);
-        accountRepository.save(settings);
+        accountSettingsRepository.save(settings);
     }
 }

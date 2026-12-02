@@ -1,9 +1,8 @@
 package com.finovara.authservice.settings.security.operationauthorization.service.attempts;
 
 import com.finovara.authservice.settings.security.SecuritySettings;
-import com.finovara.authservice.settings.security.SecuritySettingsRepository;
 import com.finovara.authservice.util.attempts.AttemptsHandler;
-import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
+import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
 import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDateTime;
@@ -12,7 +11,7 @@ import java.time.LocalDateTime;
 public class AdditionalAuthorizationAttemptsHandler implements AttemptsHandler {
 
     private final Long userId;
-    private final SecuritySettingsRepository securitySettingsRepository;
+    private final SecuritySettingsManager securitySettingsManager;
 
     private SecuritySettings lockedSecuritySettings;
 
@@ -45,8 +44,7 @@ public class AdditionalAuthorizationAttemptsHandler implements AttemptsHandler {
 
     private SecuritySettings getLockedSecuritySettings() {
         if (lockedSecuritySettings == null) {
-            lockedSecuritySettings = securitySettingsRepository.findByUserIdForUpdate(userId)
-                    .orElseThrow(() -> new RequestedEntityNotFoundException("Security settings not found"));
+            lockedSecuritySettings = securitySettingsManager.getSecuritySettingsForUpdateOrThrow(userId);
         }
         return lockedSecuritySettings;
     }

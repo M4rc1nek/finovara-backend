@@ -1,16 +1,12 @@
 package com.finovara.authservice.settings.account.service.emailpolicy.change;
 
-import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
-import com.finovara.contracts.util.notification.ActionEmailEventType;
-import com.finovara.contracts.util.notification.event.SendEmailEvent;
-import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
-import com.finovara.contracts.outbox.OutboxService;
-
-import static com.finovara.contracts.user.clientdata.browser.UserBrowser.getBrowser;
-import static com.finovara.contracts.user.clientdata.ip.ClientIp.getClientIpAddress;
-import static com.finovara.contracts.user.clientdata.location.UserLocation.getLocationFromIp;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
+import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
+import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.util.notification.ActionEmailEventType;
+import com.finovara.contracts.util.notification.event.SendEmailEvent;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,9 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+import static com.finovara.contracts.user.clientdata.browser.UserBrowser.getBrowser;
+import static com.finovara.contracts.user.clientdata.ip.ClientIp.getClientIpAddress;
+import static com.finovara.contracts.user.clientdata.location.UserLocation.getLocationFromIp;
+
 @Service
 @RequiredArgsConstructor
 public class EmailUpdateService {
+
     private final UserRepository userRepository;
     private final OutboxService outboxService;
 

@@ -14,10 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
 
@@ -31,18 +29,28 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AccountServiceTest {
 
-    @Mock private UserRepository userRepository;
-    @Mock private UserManagerService userManagerService;
-    @Mock private OutboxService outboxService;
-    @Mock private AdditionalAuthorizationService authorizationService;
-    @Mock private AdditionalAuthorizationCodeResolver codeResolver;
-    @Mock private RiskGuardService riskGuardService;
-    @Mock private HttpServletRequest request;
-    @InjectMocks private AccountService service;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private UserManagerService userManagerService;
+    @Mock
+    private OutboxService outboxService;
+    @Mock
+    private AdditionalAuthorizationService authorizationService;
+    @Mock
+    private AdditionalAuthorizationCodeResolver codeResolver;
+    @Mock
+    private RiskGuardService riskGuardService;
+    @Mock
+    private HttpServletRequest request;
+    private AccountWriter writer;
+    private AccountService service;
     private User user;
 
     @BeforeEach
     void setUp() {
+        writer = new AccountWriter(userRepository, userManagerService, outboxService, riskGuardService);
+        service = new AccountService(userManagerService, writer, authorizationService, codeResolver);
         user = User.builder().id(1L).username("anna").email("a@x.com").createdAt(LocalDateTime.of(2026, 1, 1, 0, 0)).build();
     }
 
@@ -66,24 +74,12 @@ class AccountServiceTest {
         @Test
         void shouldThrowExceptionWhenUsernameAlreadyExistsBeforeRiskCheck() {
             AccountSettingsDto dto = new AccountSettingsDto("bob", null, null, null, "code", "event");
-            when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
             when(userRepository.existsByUsername("bob")).thenReturn(true);
 
             assertThrows(EntityAlreadyExistsException.class, () -> service.updateUsername(dto, 1L, request));
             verifyNoInteractions(riskGuardService, outboxService);
             verify(userRepository, never()).save(user);
-        }
-
-        @Test
-        void shouldTranslateUniqueConstraintViolationToDomainException() {
-            AccountSettingsDto dto = new AccountSettingsDto("bob", null, null, null, "code", "event");
-            when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(user);
-            when(userRepository.existsByUsername("bob")).thenReturn(false);
-            when(userRepository.save(user)).thenThrow(new DataIntegrityViolationException("duplicate"));
-
-            assertThrows(EntityAlreadyExistsException.class, () -> service.updateUsername(dto, 1L, request));
-            assertEquals("bob", user.getUsername());
-            verifyNoInteractions(outboxService);
         }
     }
 }

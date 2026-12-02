@@ -64,9 +64,6 @@ class AdditionalAuthorizationServiceTest {
     private OutboxService outboxService;
 
     @Mock
-    private SecuritySettingsVisibilityService securitySettingsVisibilityService;
-
-    @Mock
     private HttpServletRequest httpServletRequest;
 
     private AdditionalAuthorizationService additionalAuthorizationService;
@@ -78,7 +75,7 @@ class AdditionalAuthorizationServiceTest {
     @BeforeEach
     void setUp() {
         additionalAuthorizationService = new AdditionalAuthorizationService(
-                passwordEncoder, securitySettingsRepository, passwordValidator, outboxService, securitySettingsVisibilityService);
+                passwordEncoder, securitySettingsRepository, passwordValidator, outboxService);
     }
 
     private void mockClientDataUtils() {
@@ -277,7 +274,6 @@ class AdditionalAuthorizationServiceTest {
             additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, null);
 
             verify(passwordEncoder, never()).matches(any(), any());
-            verifyNoInteractions(securitySettingsVisibilityService);
             verify(securitySettingsRepository, never()).save(any());
         }
 
@@ -288,7 +284,7 @@ class AdditionalAuthorizationServiceTest {
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, null));
 
-            verify(securitySettingsVisibilityService, times(1)).markVisible(securitySettings);
+            verify(securitySettings).setAdditionalAuthorizationVisible(true);
             verify(securitySettings, never()).setAdditionalAuthorizationVisible(false);
             verify(securitySettingsRepository, never()).save(any());
         }
@@ -301,7 +297,7 @@ class AdditionalAuthorizationServiceTest {
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, dto));
 
-            verify(securitySettingsVisibilityService, times(1)).markVisible(securitySettings);
+            verify(securitySettings).setAdditionalAuthorizationVisible(true);
             verify(securitySettingsRepository, never()).save(any());
         }
 
@@ -315,7 +311,7 @@ class AdditionalAuthorizationServiceTest {
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, dto));
 
-            verify(securitySettingsVisibilityService, times(1)).markVisible(securitySettings);
+            verify(securitySettings).setAdditionalAuthorizationVisible(true);
             verify(securitySettingsRepository, never()).save(any());
         }
     }

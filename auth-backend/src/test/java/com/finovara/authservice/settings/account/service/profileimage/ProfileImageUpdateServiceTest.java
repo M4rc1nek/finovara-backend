@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -20,7 +19,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ProfileImageUpdateServiceTest {
@@ -38,14 +39,16 @@ class ProfileImageUpdateServiceTest {
     @Mock
     private HttpServletRequest request;
 
-    @InjectMocks
+    private ProfileImageWriter writer;
     private ProfileImageUpdateService service;
 
     private User user;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(service, "profileImagesDefaultDirectory", "images");
+        writer = new ProfileImageWriter(userManagerService, outboxService, riskGuardService);
+        service = new ProfileImageUpdateService(writer, authorizationService, codeResolver);
+        ReflectionTestUtils.setField(writer, "profileImagesDefaultDirectory", "images");
         user = User.builder().id(1L).email("user@example.com").profileImagePath("old.png").build();
     }
 
@@ -53,7 +56,7 @@ class ProfileImageUpdateServiceTest {
     class ReplaceProfileImage {
         @Test
         void shouldReplaceImageAndReturnPreviousPathWhenAuthorized() {
-            when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
 
             String result = service.replaceProfileImage(1L, "new.png", request, "code", "event");
 
@@ -68,7 +71,7 @@ class ProfileImageUpdateServiceTest {
     class ResetProfileImage {
         @Test
         void shouldResetImageAndReturnPreviousPathWhenCustomImageExists() {
-            when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
 
             String result = service.resetProfileImage(1L, request, "code", "event");
 
@@ -80,7 +83,7 @@ class ProfileImageUpdateServiceTest {
         @Test
         void shouldThrowExceptionWhenProfileImageIsAlreadyDefault() {
             user.setProfileImagePath("images/UserProf.png");
-            when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
 
             assertThrows(IllegalArgumentException.class, () -> service.resetProfileImage(1L, request, "code", "event"));
             verify(riskGuardService, never()).guard(any(), any(), any(), any(), any());

@@ -2,15 +2,18 @@ package com.finovara.authservice.settings.security.operationauthorization.servic
 
 import com.finovara.authservice.settings.account.dto.AttemptsDto;
 import com.finovara.authservice.settings.account.service.verification.VerificationCodeEmailSender;
+import com.finovara.authservice.exception.badrequest.VerificationCodeAlreadyUsedException;
 import com.finovara.authservice.util.attempts.properties.VerificationCodeProperties;
 import com.finovara.authservice.settings.security.SecuritySettings;
 import com.finovara.authservice.settings.security.SecuritySettingsRepository;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeRequest;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeResponse;
+import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeData;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.attempts.VerificationCodeAttemptsTemplate;
 import com.finovara.authservice.util.attempts.VerificationCodeVerifier;
 import com.finovara.authservice.util.authorization.generator.SecretGenerator;
+import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
 import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.user.clientdata.browser.UserBrowser;
 import com.finovara.contracts.user.clientdata.ip.ClientIp;
@@ -29,12 +32,21 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AdditionalAuthorizationEmailVerificationServiceTest {
@@ -67,6 +79,9 @@ class AdditionalAuthorizationEmailVerificationServiceTest {
     private UserManagerService userManagerService;
 
     @Mock
+    private SecuritySettingsManager securitySettingsManager;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
@@ -77,9 +92,8 @@ class AdditionalAuthorizationEmailVerificationServiceTest {
 
     private AdditionalAuthorizationEmailVerificationService service;
 
-    private User user;
-
     private SecuritySettings securitySettings;
+    private User user;
 
     private MockedStatic<ClientIp> clientIpMockedStatic;
     private MockedStatic<UserBrowser> userBrowserMockedStatic;
@@ -88,12 +102,15 @@ class AdditionalAuthorizationEmailVerificationServiceTest {
     @BeforeEach
     void setUp() {
         service = new AdditionalAuthorizationEmailVerificationService(verificationCodeEmailSender, secretGenerator,
-                verificationCodeVerifier, attemptsTemplate, securitySettingsRepository, passwordEncoder, properties,
-                userManagerService, outboxService);
+                verificationCodeVerifier, attemptsTemplate, securitySettingsRepository, properties,
+                userManagerService, securitySettingsManager,
+                new AdditionalAuthorizationEmailVerificationWriter(secretGenerator, securitySettingsRepository,
+                securitySettingsManager, userManagerService, passwordEncoder, outboxService));
         user = mock(User.class);
         securitySettings = mock(SecuritySettings.class);
-        when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
-        when(user.getSecuritySettings()).thenReturn(securitySettings);
+        lenient().when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
+        lenient().when(securitySettingsManager.getSecuritySettingsForUpdateOrThrow(USER_ID)).thenReturn(securitySettings);
+        lenient().when(securitySettings.getAdditionalAuthorizationEmailCode()).thenReturn(GENERATED_CODE);
     }
 
     private void mockClientDataUtils() {
@@ -126,12 +143,14 @@ class AdditionalAuthorizationEmailVerificationServiceTest {
         void shouldReturnAttemptsAndGeneratedAuthorizationCodeWhenVerificationSucceeds() {
             mockClientDataUtils();
             AdditionalAuthorizationEmailCodeRequest dto = new AdditionalAuthorizationEmailCodeRequest(GENERATED_CODE);
+            when(securitySettingsRepository.findAdditionalAuthorizationEmailCodeByUserId(USER_ID))
+                    .thenReturn(Optional.of(new AdditionalAuthorizationEmailCodeData(GENERATED_CODE, LocalDateTime.now().plusMinutes(5))));
             when(properties.getMaxAttempts()).thenReturn(5);
             when(properties.getAttemptsExpirationMinutes()).thenReturn(2);
             when(securitySettingsRepository.getAdditionalAuthorizationAttemptsByUserId(USER_ID)).thenReturn(1);
             when(attemptsTemplate.getCurrent(any(), eq(1))).thenReturn(new AttemptsDto(1, 5, 4));
 
-            AdditionalAuthorizationEmailCodeResponse result = service.confirmAdditionalAuthorizationCode(USER_ID, dto, httpServletRequest);
+            AdditionalAuthorizationEmailCodeResponse result = service.enableAdditionalAuthorizationByEmailCode(USER_ID, dto, httpServletRequest);
 
             assertEquals(1, result.attempts().used());
             assertEquals(5, result.attempts().max());
@@ -149,12 +168,14 @@ class AdditionalAuthorizationEmailVerificationServiceTest {
         void shouldPublishEnabledEventWhenVerificationSucceeds() {
             mockClientDataUtils();
             AdditionalAuthorizationEmailCodeRequest dto = new AdditionalAuthorizationEmailCodeRequest(GENERATED_CODE);
+            when(securitySettingsRepository.findAdditionalAuthorizationEmailCodeByUserId(USER_ID))
+                    .thenReturn(Optional.of(new AdditionalAuthorizationEmailCodeData(GENERATED_CODE, LocalDateTime.now().plusMinutes(5))));
             when(properties.getMaxAttempts()).thenReturn(5);
             when(properties.getAttemptsExpirationMinutes()).thenReturn(2);
             when(securitySettingsRepository.getAdditionalAuthorizationAttemptsByUserId(USER_ID)).thenReturn(1);
             when(attemptsTemplate.getCurrent(any(), eq(1))).thenReturn(new AttemptsDto(1, 5, 4));
 
-            service.confirmAdditionalAuthorizationCode(USER_ID, dto, httpServletRequest);
+            service.enableAdditionalAuthorizationByEmailCode(USER_ID, dto, httpServletRequest);
 
             ArgumentCaptor<AccountChangeActivityEvent> eventCaptor = ArgumentCaptor.forClass(AccountChangeActivityEvent.class);
             verify(outboxService, times(1)).save(eq("User"), eq(USER_ID.toString()), eq("account.changed"), eventCaptor.capture());
@@ -172,15 +193,33 @@ class AdditionalAuthorizationEmailVerificationServiceTest {
             AdditionalAuthorizationEmailCodeRequest dto = new AdditionalAuthorizationEmailCodeRequest(GENERATED_CODE);
             when(properties.getMaxAttempts()).thenReturn(5);
             when(properties.getAttemptsExpirationMinutes()).thenReturn(2);
+            when(securitySettingsRepository.findAdditionalAuthorizationEmailCodeByUserId(USER_ID))
+                    .thenReturn(Optional.of(new AdditionalAuthorizationEmailCodeData(GENERATED_CODE, LocalDateTime.now().plusMinutes(5))));
             doThrow(new RuntimeException("attempts exceeded"))
                     .when(verificationCodeVerifier)
                     .verifyAttemptsOrThrow(any(), any(), eq(GENERATED_CODE), any(), any());
 
             assertThrows(RuntimeException.class,
-                    () -> service.confirmAdditionalAuthorizationCode(USER_ID, dto, httpServletRequest));
+                    () -> service.enableAdditionalAuthorizationByEmailCode(USER_ID, dto, httpServletRequest));
 
             verify(securitySettingsRepository, times(0)).save(any());
             verifyNoInteractions(outboxService);
+        }
+
+        @Test
+        void shouldRejectPreviouslyVerifiedCodeWhenANewerCodeWasGenerated() {
+            AdditionalAuthorizationEmailCodeRequest dto = new AdditionalAuthorizationEmailCodeRequest(GENERATED_CODE);
+            when(properties.getMaxAttempts()).thenReturn(5);
+            when(properties.getAttemptsExpirationMinutes()).thenReturn(2);
+            when(securitySettingsRepository.findAdditionalAuthorizationEmailCodeByUserId(USER_ID))
+                    .thenReturn(Optional.of(new AdditionalAuthorizationEmailCodeData(GENERATED_CODE, LocalDateTime.now().plusMinutes(5))));
+            when(securitySettings.getAdditionalAuthorizationEmailCode()).thenReturn(GENERATED_CODE + 1);
+
+            assertThrows(VerificationCodeAlreadyUsedException.class,
+                    () -> service.enableAdditionalAuthorizationByEmailCode(USER_ID, dto, httpServletRequest));
+
+            verify(securitySettingsRepository, times(0)).save(securitySettings);
+            verifyNoInteractions(outboxService, secretGenerator);
         }
     }
 }

@@ -18,7 +18,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -49,14 +48,17 @@ class InvitationServiceTest {
     @Mock private InvitationValidator invitationValidator;
     @Mock private AdditionalAuthorizationService authorizationService;
     @Mock private AdditionalAuthorizationCodeResolver codeResolver;
-    @InjectMocks private InvitationService service;
+    private InvitationWriter writer;
+    private InvitationService service;
 
     @BeforeEach
     void setUp() {
+        writer = new InvitationWriter(invitationRepository, invitationValidator, userRepository, outboxService);
+        service = new InvitationService(memberRepository, userRepository, invitationRepository, writer, authorizationService, codeResolver);
         ReflectionTestUtils.setField(service, "pageSize", 20);
         ReflectionTestUtils.setField(service, "invitationPageSize", 10);
         ReflectionTestUtils.setField(service, "minSearchQueryLength", 3);
-        ReflectionTestUtils.setField(service, "invitationExpirationHours", 24);
+        ReflectionTestUtils.setField(writer, "invitationExpirationHours", 24);
     }
 
     @Nested
