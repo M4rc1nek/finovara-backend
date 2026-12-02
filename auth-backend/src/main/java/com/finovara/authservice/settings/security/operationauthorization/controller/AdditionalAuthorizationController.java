@@ -52,7 +52,7 @@ public class AdditionalAuthorizationController {
 
     @PutMapping("/confirm-email-code")
     public ResponseEntity<AdditionalAuthorizationEmailCodeResponse> confirmAdditionalAuthorizationEmailCode(@RequestBody @Valid AdditionalAuthorizationEmailCodeRequest dto, HttpServletRequest httpServletRequest) {
-        return ResponseEntity.ok(additionalAuthorizationEmailVerificationService.confirmAdditionalAuthorizationCode(SecurityUtils.getCurrentUserId(), dto, httpServletRequest));
+        return ResponseEntity.ok(additionalAuthorizationEmailVerificationService.enableAdditionalAuthorizationByEmailCode(SecurityUtils.getCurrentUserId(), dto, httpServletRequest));
     }
 
 }

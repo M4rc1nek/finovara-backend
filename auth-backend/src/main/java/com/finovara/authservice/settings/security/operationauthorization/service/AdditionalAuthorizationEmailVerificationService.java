@@ -4,6 +4,7 @@ import com.finovara.authservice.settings.account.dto.AttemptsDto;
 import com.finovara.authservice.settings.account.service.verification.VerificationCodeEmailSender;
 import com.finovara.authservice.settings.security.SecuritySettings;
 import com.finovara.authservice.settings.security.SecuritySettingsRepository;
+import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeData;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeRequest;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeResponse;
 import com.finovara.authservice.settings.security.operationauthorization.service.attempts.AdditionalAuthorizationAttemptsHandler;
@@ -13,22 +14,15 @@ import com.finovara.authservice.util.attempts.VerificationCodeVerifier;
 import com.finovara.authservice.util.attempts.dto.AttemptsContext;
 import com.finovara.authservice.util.attempts.properties.VerificationCodeProperties;
 import com.finovara.authservice.util.authorization.generator.SecretGenerator;
+import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
 import com.finovara.authservice.util.user.service.UserManagerService;
-import com.finovara.contracts.user.authorization.dto.ConfirmAuthorizationCodeDto;
-import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
-import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
-import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-
-import static com.finovara.contracts.user.clientdata.browser.UserBrowser.getBrowser;
-import static com.finovara.contracts.user.clientdata.ip.ClientIp.getClientIpAddress;
-import static com.finovara.contracts.user.clientdata.location.UserLocation.getLocationFromIp;
 
 @Service
 @RequiredArgsConstructor
@@ -41,10 +35,10 @@ public class AdditionalAuthorizationEmailVerificationService {
     private final VerificationCodeVerifier verificationCodeVerifier;
     private final VerificationCodeAttemptsTemplate attemptsTemplate;
     private final SecuritySettingsRepository securitySettingsRepository;
-    private final PasswordEncoder passwordEncoder;
     private final VerificationCodeProperties properties;
     private final UserManagerService userManagerService;
-    private final OutboxService outboxService;
+    private final SecuritySettingsManager securitySettingsManager;
+    private final AdditionalAuthorizationEmailVerificationWriter writer;
 
     @Transactional
     public void requestAdditionalAuthorizationEmail(Long userId) {
@@ -59,37 +53,15 @@ public class AdditionalAuthorizationEmailVerificationService {
         verificationCodeEmailSender.sendAuthorizationConfirmCode(user, user.getEmail(), code);
     }
 
-    @Transactional
-    public AdditionalAuthorizationEmailCodeResponse confirmAdditionalAuthorizationCode(Long userId, AdditionalAuthorizationEmailCodeRequest dto, HttpServletRequest httpServletRequest) {
-        User user = userManagerService.getUserByIdOrThrow(userId);
-        SecuritySettings securitySettings = user.getSecuritySettings();
-
+    public AdditionalAuthorizationEmailCodeResponse enableAdditionalAuthorizationByEmailCode(Long userId, AdditionalAuthorizationEmailCodeRequest dto, HttpServletRequest httpServletRequest) {
         AttemptsContext context = new AttemptsContext(properties.getMaxAttempts(), properties.getAttemptsExpirationMinutes(), ATTEMPTS_EXCEEDED_MESSAGE);
+        AdditionalAuthorizationEmailCodeData codeData = securitySettingsRepository.findAdditionalAuthorizationEmailCodeByUserId(userId)
+                .orElseThrow(() -> new RequestedEntityNotFoundException("Security settings not found"));
 
-        verificationCodeVerifier.verifyAttemptsOrThrow(
-                securitySettings.getAdditionalAuthorizationEmailCode(),
-                securitySettings.getAdditionalAuthorizationEmailCodeExpiresAt(),
-                dto.code(),
-                context,
-                new AdditionalAuthorizationAttemptsHandler(userId, securitySettingsRepository)
-        );
+        verificationCodeVerifier.verifyAttemptsOrThrow(codeData.code(), codeData.expiresAt(), dto.code(), context, new AdditionalAuthorizationAttemptsHandler(userId, securitySettingsManager));
 
         AttemptsDto attemptsDto = attemptsTemplate.getCurrent(context, securitySettingsRepository.getAdditionalAuthorizationAttemptsByUserId(userId));
 
-        String generatedCode = secretGenerator.generateAdditionalAuthorizationCode();
-        securitySettings.setAdditionalAuthorizationCode(passwordEncoder.encode(generatedCode));
-        securitySettings.setAdditionalAuthorizationEnabled(true);
-
-        securitySettings.setAdditionalAuthorizationEmailCode(null);
-        securitySettings.setAdditionalAuthorizationEmailCodeExpiresAt(null);
-        securitySettings.setAdditionalAuthorizationAttempts(0);
-        securitySettingsRepository.save(securitySettings);
-
-        String ipAddress = getClientIpAddress(httpServletRequest);
-        outboxService.save("User", userId.toString(), "account.changed",
-                new AccountChangeActivityEvent(userId, AccountChangeActivityType.ADDITIONAL_AUTHORIZATION_ENABLED,
-                        getBrowser(httpServletRequest), ipAddress, getLocationFromIp(ipAddress), LocalDateTime.now()));
-
-        return new AdditionalAuthorizationEmailCodeResponse(new ConfirmAuthorizationCodeDto(generatedCode), attemptsDto);
+        return writer.enableAdditionalAuthorization(userId, codeData.code(), attemptsDto, httpServletRequest);
     }
 }
