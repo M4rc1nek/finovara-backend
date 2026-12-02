@@ -15,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -54,7 +53,7 @@ class ChangePasswordServiceTest {
     @Mock
     private HttpServletRequest request;
 
-    @InjectMocks
+    private ChangePasswordWriter changePasswordWriter;
     private ChangePasswordService changePasswordService;
 
     private static final Long USER_ID = 1L;
@@ -71,6 +70,8 @@ class ChangePasswordServiceTest {
 
     @BeforeEach
     void setUp() {
+        changePasswordWriter = new ChangePasswordWriter(userManagerService, credentialValidationService, passwordUpdateService, riskGuardService);
+        changePasswordService = new ChangePasswordService(changePasswordWriter, additionalAuthorizationService, additionalAuthorizationCodeResolver);
         changePasswordDto = new ChangePasswordDto(NEW_PASSWORD, CONFIRM_NEW_PASSWORD, AUTHORIZATION_CODE, RISK_SOURCE_EVENT_ID);
         user = new User();
         user.setId(USER_ID);
@@ -89,18 +90,18 @@ class ChangePasswordServiceTest {
 
         @Test
         void shouldChangePasswordSuccessfullyWhenDataIsValid() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
 
             changePasswordService.changePassword(USER_ID, changePasswordDto, request);
 
-            verify(userManagerService).getUserByIdOrThrow(USER_ID);
+            verify(userManagerService).getUserByIdForUpdateOrThrow(USER_ID);
             verify(credentialValidationService).validateNewPassword(NEW_PASSWORD, CONFIRM_NEW_PASSWORD, OLD_PASSWORD);
             verify(passwordUpdateService).updatePassword(user, NEW_PASSWORD, request);
         }
 
         @Test
         void shouldConfirmAdditionalAuthorizationCodeWithResolvedCodeWhenChangingPassword() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
 
             changePasswordService.changePassword(USER_ID, changePasswordDto, request);
 
@@ -110,7 +111,7 @@ class ChangePasswordServiceTest {
 
         @Test
         void shouldPassOldPasswordFromUserToValidationWhenChangingPassword() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
 
             changePasswordService.changePassword(USER_ID, changePasswordDto, request);
 
@@ -119,7 +120,7 @@ class ChangePasswordServiceTest {
 
         @Test
         void shouldUpdatePasswordWithSameUserInstanceReturnedByManagerWhenChangingPassword() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
 
             changePasswordService.changePassword(USER_ID, changePasswordDto, request);
 
@@ -128,7 +129,7 @@ class ChangePasswordServiceTest {
 
         @Test
         void shouldGuardAgainstRiskWithUserEmailAndSourceEventIdWhenChangingPassword() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
 
             changePasswordService.changePassword(USER_ID, changePasswordDto, request);
 
@@ -137,7 +138,7 @@ class ChangePasswordServiceTest {
 
         @Test
         void shouldThrowExceptionWhenUserNotFound() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenThrow(new RequestedEntityNotFoundException("User not found"));
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenThrow(new RequestedEntityNotFoundException("User not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> changePasswordService.changePassword(USER_ID, changePasswordDto, request));
 
@@ -148,7 +149,7 @@ class ChangePasswordServiceTest {
 
         @Test
         void shouldNotUpdatePasswordWhenCredentialValidationFails() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
             doThrow(new IllegalArgumentException("Passwords do not match"))
                     .when(credentialValidationService).validateNewPassword(NEW_PASSWORD, CONFIRM_NEW_PASSWORD, OLD_PASSWORD);
 
@@ -173,7 +174,7 @@ class ChangePasswordServiceTest {
 
         @Test
         void shouldNotUpdatePasswordWhenRiskGuardFails() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
             doThrow(new IllegalStateException("Risk detected"))
                     .when(riskGuardService).guard(USER_ID, RiskTriggerType.PASSWORD_CHANGED, USER_EMAIL, RISK_SOURCE_EVENT_ID, request);
 
@@ -184,7 +185,7 @@ class ChangePasswordServiceTest {
 
         @Test
         void shouldPropagateExceptionWhenPasswordUpdateFails() {
-            when(userManagerService.getUserByIdOrThrow(USER_ID)).thenReturn(user);
+            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
             doThrow(new IllegalStateException("Password update failed"))
                     .when(passwordUpdateService).updatePassword(user, NEW_PASSWORD, request);
 
