@@ -1,8 +1,9 @@
 package com.finovara.authservice.settings.account.service.emailpolicy.attempts;
 
 import com.finovara.authservice.settings.account.dto.AttemptsDto;
+import com.finovara.authservice.settings.account.dto.EmailChangeCodeData;
 import com.finovara.authservice.settings.account.model.AccountSettings;
-import com.finovara.authservice.settings.account.repository.AccountRepository;
+import com.finovara.authservice.settings.account.repository.AccountSettingsRepository;
 import com.finovara.authservice.util.attempts.VerificationCodeAttemptsTemplate;
 import com.finovara.authservice.util.attempts.VerificationCodeVerifier;
 import com.finovara.authservice.util.attempts.properties.VerificationCodeProperties;
@@ -22,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 class EmailChangeVerificationServiceTest {
@@ -29,7 +31,7 @@ class EmailChangeVerificationServiceTest {
     @Mock private SecretGenerator secretGenerator;
     @Mock private VerificationCodeVerifier verificationCodeVerifier;
     @Mock private VerificationCodeAttemptsTemplate attemptsTemplate;
-    @Mock private AccountRepository accountRepository;
+    @Mock private AccountSettingsRepository accountSettingsRepository;
     @Mock private VerificationCodeProperties properties;
     @Mock private AccountSettings settings;
     @InjectMocks private EmailChangeVerificationService service;
@@ -46,7 +48,7 @@ class EmailChangeVerificationServiceTest {
             assertEquals(123456, result);
             verify(settings).setEmailChangeCode(123456);
             verify(settings).setPendingEmail("new@example.com");
-            verify(accountRepository).save(settings);
+            verify(accountSettingsRepository).save(settings);
         }
     }
 
@@ -60,17 +62,21 @@ class EmailChangeVerificationServiceTest {
 
         @Test
         void shouldDelegateVerificationWhenCodeIsProvided() {
-            service.verifyCodeOrThrow(1L, settings, 123456);
+            when(accountSettingsRepository.findEmailChangeCodeByUserId(1L))
+                    .thenReturn(Optional.of(new EmailChangeCodeData(123456, null, "pending@example.com")));
+            service.verifyCodeOrThrow(1L, 123456);
 
             verify(verificationCodeVerifier).verifyAttemptsOrThrow(any(), any(), eq(123456), any(), any());
         }
 
         @Test
         void shouldThrowExceptionWhenVerifierRejectsCode() {
+            when(accountSettingsRepository.findEmailChangeCodeByUserId(1L))
+                    .thenReturn(Optional.of(new EmailChangeCodeData(123456, null, "pending@example.com")));
             doThrow(new IllegalArgumentException()).when(verificationCodeVerifier)
                     .verifyAttemptsOrThrow(any(), any(), any(), any(), any());
 
-            assertThrows(IllegalArgumentException.class, () -> service.verifyCodeOrThrow(1L, settings, 123456));
+            assertThrows(IllegalArgumentException.class, () -> service.verifyCodeOrThrow(1L, 123456));
         }
     }
 
@@ -81,7 +87,7 @@ class EmailChangeVerificationServiceTest {
             AttemptsDto attempts = new AttemptsDto(1, 2, 3);
             when(properties.getMaxAttempts()).thenReturn(3);
             when(properties.getAttemptsExpirationMinutes()).thenReturn(10);
-            when(accountRepository.getEmailChangeAttemptsByUserId(1L)).thenReturn(1);
+            when(accountSettingsRepository.getEmailChangeAttemptsByUserId(1L)).thenReturn(1);
             when(attemptsTemplate.getCurrent(any(), eq(1))).thenReturn(attempts);
 
             assertEquals(attempts, service.getCurrentAttempts(1L));
@@ -95,7 +101,7 @@ class EmailChangeVerificationServiceTest {
             verify(settings).setEmailChangeCodeExpiresAt(null);
             verify(settings).setPendingEmail(null);
             verify(settings).setEmailChangeAttempts(0);
-            verify(accountRepository).save(settings);
+            verify(accountSettingsRepository).save(settings);
         }
     }
 }
