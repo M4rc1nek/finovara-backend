@@ -22,6 +22,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findUserByEmail(String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = :userId")
+    Optional<User> findByIdForUpdate(Long userId);
+
     @Query("""
             SELECT new com.finovara.authservice.user.dto.UserCredentialsDto(
                    u.id, u.email, u.password, u.passwordSet)
