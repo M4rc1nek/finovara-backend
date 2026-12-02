@@ -1,5 +1,6 @@
 package com.finovara.authservice.settings.security;
 
+import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeData;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -20,6 +21,14 @@ public interface SecuritySettingsRepository extends JpaRepository<SecuritySettin
             WHERE ss.id = (SELECT u.securitySettings.id FROM User u WHERE u.id = :userId)
             """)
     Optional<SecuritySettings> findByUserIdForUpdate(Long userId);
+
+    @Query("""
+            SELECT new com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeData(
+                ss.additionalAuthorizationEmailCode, ss.additionalAuthorizationEmailCodeExpiresAt)
+            FROM User u JOIN u.securitySettings ss
+            WHERE u.id = :userId
+            """)
+    Optional<AdditionalAuthorizationEmailCodeData> findAdditionalAuthorizationEmailCodeByUserId(Long userId);
 
     @Query("""
                 SELECT ss.additionalAuthorizationAttempts
