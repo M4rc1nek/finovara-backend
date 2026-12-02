@@ -1,4 +1,6 @@
 package com.finovara.authservice.settings.security.operationauthorization.dto;
 
-public record AdditionalAuthorizationEmailCodeData() {
+import java.time.LocalDateTime;
+
+public record AdditionalAuthorizationEmailCodeData(Integer code, LocalDateTime expiresAt) {
 }
