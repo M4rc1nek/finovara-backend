@@ -61,14 +61,7 @@ public class GoogleOAuth2UserService {
     }
 
     private User synchronizeExistingGoogleUser(User user, GoogleOAuth2UserInfo userInfo) {
-        if (userRepository.existsByEmailAndIdNot(userInfo.email(), user.getId())) {
-            throw new EntityAlreadyExistsException("User already exists");
-        }
-
-        user.setEmail(userInfo.email());
         synchronizeProfileImage(user, userInfo);
-        synchronizeUsername(user, userInfo);
-
         return userRepository.save(user);
     }
 
@@ -86,20 +79,6 @@ public class GoogleOAuth2UserService {
 
     private boolean isRemoteProfileImagePath(String profileImagePath) {
         return profileImagePath.startsWith("http://") || profileImagePath.startsWith("https://");
-    }
-
-    private void synchronizeUsername(User user, GoogleOAuth2UserInfo userInfo) {
-        String googleName = normalizeUsername(userInfo.name(), userInfo.email());
-
-        if (googleName.equals(user.getUsername())) {
-            return;
-        }
-
-        if (userRepository.existsByUsernameAndIdNot(googleName, user.getId())) {
-            throw new EntityAlreadyExistsException("Username is already taken");
-        }
-
-        user.setUsername(googleName);
     }
 
     private String resolveUniqueUsername(String name, String email) {
