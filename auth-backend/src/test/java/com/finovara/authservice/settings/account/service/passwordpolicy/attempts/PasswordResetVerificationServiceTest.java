@@ -2,11 +2,13 @@ package com.finovara.authservice.settings.account.service.passwordpolicy.attempt
 
 import com.finovara.authservice.settings.account.dto.AttemptsDto;
 import com.finovara.authservice.settings.account.model.AccountSettings;
-import com.finovara.authservice.settings.account.repository.AccountRepository;
+import com.finovara.authservice.settings.account.repository.AccountSettingsRepository;
 import com.finovara.authservice.util.attempts.properties.VerificationCodeProperties;
 import com.finovara.authservice.util.attempts.VerificationCodeAttemptsTemplate;
 import com.finovara.authservice.util.attempts.VerificationCodeVerifier;
 import com.finovara.authservice.util.authorization.generator.SecretGenerator;
+import com.finovara.authservice.util.settings.account.AccountSettingsManager;
+import com.finovara.authservice.util.attempts.dto.VerificationCodeData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -18,7 +20,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 class PasswordResetVerificationServiceTest {
@@ -36,7 +43,10 @@ class PasswordResetVerificationServiceTest {
     private VerificationCodeAttemptsTemplate attemptsTemplate;
 
     @Mock
-    private AccountRepository accountRepository;
+    private AccountSettingsRepository accountSettingsRepository;
+
+    @Mock
+    private AccountSettingsManager accountSettingsManager;
 
     @Mock
     private VerificationCodeProperties properties;
@@ -47,7 +57,7 @@ class PasswordResetVerificationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PasswordResetVerificationService(secretGenerator, verificationCodeVerifier, attemptsTemplate, accountRepository, properties);
+        service = new PasswordResetVerificationService(secretGenerator, verificationCodeVerifier, attemptsTemplate, accountSettingsRepository, accountSettingsManager, properties);
         settings = mock(AccountSettings.class);
     }
 
@@ -63,7 +73,7 @@ class PasswordResetVerificationServiceTest {
 
             assertEquals(GENERATED_CODE, result);
             verify(settings).setResetPasswordCode(GENERATED_CODE);
-            verify(accountRepository).save(settings);
+            verify(accountSettingsRepository).save(settings);
         }
     }
 
@@ -74,10 +84,12 @@ class PasswordResetVerificationServiceTest {
         void shouldDelegateToVerifierWhenCalled() {
             when(properties.getMaxAttempts()).thenReturn(5);
             when(properties.getAttemptsExpirationMinutes()).thenReturn(2);
-            when(settings.getResetPasswordCode()).thenReturn(GENERATED_CODE);
+            when(accountSettingsRepository.findPasswordResetCodeByUserEmail(EMAIL))
+                    .thenReturn(Optional.of(new VerificationCodeData(GENERATED_CODE, null)));
 
-            service.verifyCodeOrThrow(EMAIL, settings, GENERATED_CODE);
+            VerificationCodeData verifiedCode = service.verifyCodeOrThrow(EMAIL, GENERATED_CODE);
 
+            assertEquals(GENERATED_CODE, verifiedCode.code());
             verify(verificationCodeVerifier).verifyAttemptsOrThrow(eq(GENERATED_CODE), any(), eq(GENERATED_CODE), any(), any());
         }
 
@@ -85,12 +97,13 @@ class PasswordResetVerificationServiceTest {
         void shouldPropagateExceptionWhenVerifierThrows() {
             when(properties.getMaxAttempts()).thenReturn(5);
             when(properties.getAttemptsExpirationMinutes()).thenReturn(2);
-            when(settings.getResetPasswordCode()).thenReturn(GENERATED_CODE);
+            when(accountSettingsRepository.findPasswordResetCodeByUserEmail(EMAIL))
+                    .thenReturn(Optional.of(new VerificationCodeData(GENERATED_CODE, null)));
             doThrow(new RuntimeException("invalid code"))
                     .when(verificationCodeVerifier)
                     .verifyAttemptsOrThrow(any(), any(), any(), any(), any());
 
-            assertThrows(RuntimeException.class, () -> service.verifyCodeOrThrow(EMAIL, settings, 999999));
+            assertThrows(RuntimeException.class, () -> service.verifyCodeOrThrow(EMAIL, 999999));
         }
     }
 
@@ -101,7 +114,7 @@ class PasswordResetVerificationServiceTest {
         void shouldReturnCurrentAttemptsWhenCalled() {
             when(properties.getMaxAttempts()).thenReturn(5);
             when(properties.getAttemptsExpirationMinutes()).thenReturn(2);
-            when(accountRepository.getPasswordResetAttemptsByUserEmail(EMAIL)).thenReturn(3);
+            when(accountSettingsRepository.getPasswordResetAttemptsByUserEmail(EMAIL)).thenReturn(3);
             when(attemptsTemplate.getCurrent(any(), eq(3))).thenReturn(new AttemptsDto(3, 5, 2));
 
             AttemptsDto result = service.getCurrentAttempts(EMAIL);
@@ -121,7 +134,7 @@ class PasswordResetVerificationServiceTest {
             verify(settings).setResetPasswordCode(null);
             verify(settings).setResetPasswordCodeExpiresAt(null);
             verify(settings).setPasswordResetAttempts(0);
-            verify(accountRepository, times(1)).save(settings);
+            verify(accountSettingsRepository, times(1)).save(settings);
         }
     }
 }
