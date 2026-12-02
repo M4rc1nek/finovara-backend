@@ -1,9 +1,8 @@
 package com.finovara.authservice.settings.account.service.emailpolicy.attempts;
 
 import com.finovara.authservice.settings.account.model.AccountSettings;
-import com.finovara.authservice.settings.account.repository.AccountRepository;
 import com.finovara.authservice.util.attempts.AttemptsHandler;
-import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
+import com.finovara.authservice.util.settings.account.AccountSettingsManager;
 import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDateTime;
@@ -12,7 +11,7 @@ import java.time.LocalDateTime;
 public class EmailChangeAttemptsHandler implements AttemptsHandler {
 
     private final Long userId;
-    private final AccountRepository accountRepository;
+    private final AccountSettingsManager accountSettingsManager;
 
     private AccountSettings accountSettings;
 
@@ -45,7 +44,7 @@ public class EmailChangeAttemptsHandler implements AttemptsHandler {
 
     private AccountSettings getAccountSettings() {
         if (accountSettings == null) {
-            accountSettings = accountRepository.findByUserIdForUpdate(userId).orElseThrow(() -> new RequestedEntityNotFoundException("Account getAccountSettings not found"));
+            accountSettings = accountSettingsManager.getAccountSettingsForUpdateByUserId(userId);
         }
         return accountSettings;
     }
