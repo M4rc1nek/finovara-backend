@@ -3,6 +3,7 @@ package com.finovara.financeservice.trash.service.deletion;
 import com.finovara.contracts.mainaccount.activity.event.piggybank.PiggyBankActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.PiggyBankActivityType;
 import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.exception.conflict.TrashItemsNoLongerExistException;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
@@ -30,33 +31,36 @@ public class PiggyBankPermanentDeletionStrategy implements TrashPermanentDeletio
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void delete(TrashItem item) {
         deleteAllPiggyBanks(List.of(item));
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void deleteAll(List<TrashItem> items) {
         deleteAllPiggyBanks(items);
     }
 
     private void deleteAllPiggyBanks(List<TrashItem> items) {
-        List<Long> piggyBankIds = entityIds(items);
+        List<Long> piggyBankIds = items.stream().map(TrashItem::getEntityId).toList();
         List<RecurringSettings> recurringSettings =
                 recurringSettingsRepository.findAllByPiggyBankIdInForUpdate(piggyBankIds);
-        List<PiggyBank> piggyBanks = piggyBankRepository.findAllByIdInAndDeletedAtIsNotNull(piggyBankIds);
-        if (piggyBanks.size() != items.size()) {
-            throw new IllegalStateException("One or more piggy banks for trash items no longer exist");
+        List<PiggyBank> piggyBanks = piggyBankRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(piggyBankIds);
+        List<Long> missingIds = TrashPermanentDeletionSupport.missingIds(
+                piggyBankIds, piggyBanks.stream().map(PiggyBank::getId).toList());
+        if (!missingIds.isEmpty()) {
+            throw new TrashItemsNoLongerExistException(TrashEntityType.PIGGY_BANK.name(), missingIds);
         }
 
+        piggyBankRepository.findAllByIdInWithSettingsAndGoalPlanner(piggyBankIds);
         piggyBanks.forEach(piggyBank -> outboxService.save("PiggyBank", piggyBank.getId().toString(),
                 "trash.piggybank.activity", new PiggyBankActivityEvent(piggyBank.getUserId(),
                         PiggyBankActivityType.PERMANENTLY_DELETED, piggyBank.getName(), piggyBank.getGoalType(),
                         piggyBank.getGoalAmount(), null, null, LocalDateTime.now())));
         unlinkRecurringSettings(recurringSettings);
         recurringSettingsRepository.saveAll(recurringSettings);
-        piggyBankRepository.deleteAllInBatch(piggyBanks);
+        piggyBankRepository.deleteAll(piggyBanks);
     }
 
     private void unlinkRecurringSettings(List<RecurringSettings> settings) {
@@ -65,9 +69,5 @@ public class PiggyBankPermanentDeletionStrategy implements TrashPermanentDeletio
             setting.setPiggyBankId(null);
             setting.setNextExecutionDate(null);
         });
-    }
-
-    private List<Long> entityIds(List<TrashItem> items) {
-        return items.stream().map(TrashItem::getEntityId).toList();
     }
 }
