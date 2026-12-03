@@ -1,5 +1,6 @@
 package com.finovara.authservice.settings.account.service.profileimage;
 
+import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -53,7 +54,7 @@ class ProfileImageServiceTest {
         void shouldThrowExceptionWhenFileIsLargerThanFiveMegabytes() {
             when(file.getSize()).thenReturn(5L * 1024 * 1024 + 1);
 
-            assertThrows(IllegalArgumentException.class, () -> service.uploadProfileImage(file, 1L, request, "code", "event"));
+            assertThrows(InvalidInputException.class, () -> service.uploadProfileImage(file, 1L, request, "code", "event"));
             verifyNoInteractions(storage, updateService);
         }
 
