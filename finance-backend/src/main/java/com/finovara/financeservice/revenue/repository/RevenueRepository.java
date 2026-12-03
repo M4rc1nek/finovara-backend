@@ -7,10 +7,12 @@ import com.finovara.financeservice.internal.report.util.dto.RevenueCategorySumDt
 import com.finovara.financeservice.revenue.model.Revenue;
 import com.finovara.financeservice.revenue.suggestions.dto.RevenueSuggestionDto;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
@@ -123,7 +125,8 @@ public interface RevenueRepository extends JpaRepository<Revenue, Long> {
     @Query("SELECT r FROM Revenue r WHERE r.id = :id AND r.userId = :userId AND r.deletedAt IS NOT NULL")
     Optional<Revenue> findTrashedByIdAndUserIdForUpdate(Long id, Long userId);
 
-    @Query("SELECT revenue FROM Revenue revenue WHERE revenue.id IN :ids AND revenue.deletedAt IS NOT NULL")
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    List<Revenue> findAllByIdInAndDeletedAtIsNotNull(List<Long> ids);
+    @Query("SELECT revenue FROM Revenue revenue WHERE revenue.id IN :ids AND revenue.deletedAt IS NOT NULL ORDER BY revenue.id")
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
+    List<Revenue> findAllByIdInAndDeletedAtIsNotNullForUpdate(List<Long> ids);
 }
