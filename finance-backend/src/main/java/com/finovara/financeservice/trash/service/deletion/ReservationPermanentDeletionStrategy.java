@@ -4,6 +4,7 @@ import com.finovara.contracts.mainaccount.activity.event.wallet.WalletStatusActi
 import com.finovara.contracts.mainaccount.activity.model.TransactionType;
 import com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason;
 import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.exception.conflict.TrashItemsNoLongerExistException;
 import com.finovara.financeservice.trash.model.TrashEntityType;
 import com.finovara.financeservice.trash.model.TrashItem;
 import com.finovara.financeservice.wallet.reservation.model.FundReservation;
@@ -31,21 +32,24 @@ public class ReservationPermanentDeletionStrategy implements TrashPermanentDelet
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void delete(TrashItem item) {
         deleteAllReservations(List.of(item));
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void deleteAll(List<TrashItem> items) {
         deleteAllReservations(items);
     }
 
     private void deleteAllReservations(List<TrashItem> items) {
-        List<FundReservation> reservations = fundReservationRepository.findAllByIdInAndDeletedAtIsNotNull(entityIds(items));
-        if (reservations.size() != items.size()) {
-            throw new IllegalStateException("One or more reservations for trash items no longer exist");
+        List<Long> requestedIds = items.stream().map(TrashItem::getEntityId).toList();
+        List<FundReservation> reservations = fundReservationRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(requestedIds);
+        List<Long> missingIds = TrashPermanentDeletionSupport.missingIds(
+                requestedIds, reservations.stream().map(FundReservation::getId).toList());
+        if (!missingIds.isEmpty()) {
+            throw new TrashItemsNoLongerExistException(TrashEntityType.RESERVATION.name(), missingIds);
         }
         Map<Long, FundReservation> reservationsById = reservations.stream().collect(Collectors.toMap(FundReservation::getId, Function.identity()));
         items.forEach(item -> {
@@ -56,9 +60,4 @@ public class ReservationPermanentDeletionStrategy implements TrashPermanentDelet
         });
         fundReservationRepository.deleteAllInBatch(reservations);
     }
-
-    private List<Long> entityIds(List<TrashItem> items) {
-        return items.stream().map(TrashItem::getEntityId).toList();
-    }
-
 }
