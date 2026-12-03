@@ -1,12 +1,12 @@
 package com.finovara.financeservice.trash.service;
 
+import com.finovara.contracts.exception.conflict.TrashItemsNoLongerExistException;
 import com.finovara.financeservice.trash.model.TrashEntityType;
 import com.finovara.financeservice.trash.model.TrashItem;
 import com.finovara.financeservice.trash.service.deletion.TrashPermanentDeletionStrategy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -22,13 +22,11 @@ public class TrashPermanentDeletionService {
 
     private final List<TrashPermanentDeletionStrategy> strategies;
 
-    @Transactional
     public void delete(TrashItem item) {
         findStrategy(item.getEntityType()).delete(item);
         log.info("Deleted trash item {} permanently", item.getId());
     }
 
-    @Transactional
     public void deleteAll(List<TrashItem> items) {
         Map<TrashEntityType, List<TrashItem>> itemsByType = groupByType(items);
         for (Map.Entry<TrashEntityType, List<TrashItem>> entry : itemsByType.entrySet()) {
@@ -48,7 +46,21 @@ public class TrashPermanentDeletionService {
     private void deleteAllInBatches(TrashPermanentDeletionStrategy strategy, List<TrashItem> items) {
         for (int start = 0; start < items.size(); start += BATCH_SIZE) {
             int end = Math.min(start + BATCH_SIZE, items.size());
-            strategy.deleteAll(items.subList(start, end));
+            List<TrashItem> batch = items.subList(start, end);
+            try {
+                strategy.deleteAll(batch);
+            } catch (TrashItemsNoLongerExistException exception) {
+                log.warn("Missing entities in permanent trash deletion batch; retrying individually: {}",
+                        exception.getMessage());
+                for (TrashItem item : batch) {
+                    try {
+                        strategy.delete(item);
+                    } catch (TrashItemsNoLongerExistException missingItemException) {
+                        log.warn("Skipping permanently deleting missing trash item id={}: {}",
+                                item.getId(), missingItemException.getMessage());
+                    }
+                }
+            }
         }
     }
 
