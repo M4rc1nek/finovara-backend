@@ -399,14 +399,19 @@ class NotificationPersistenceServiceTest {
         }
 
         @Test
-        void shouldThrowExceptionWhenDeserializationFails() throws JsonProcessingException {
-            when(notificationRepository.findNewestByUserId(USER_ID, pageRequest)).thenReturn(List.of(firstNotification));
+        void shouldSkipMalformedNotificationAndReturnOtherValidNotifications() throws JsonProcessingException {
+            when(notificationRepository.findNewestByUserId(USER_ID, pageRequest))
+                    .thenReturn(List.of(firstNotification, secondNotification));
             when(firstNotification.getId()).thenReturn(NOTIFICATION_ID);
             when(firstNotification.getPayload()).thenReturn(PAYLOAD);
+            when(secondNotification.getId()).thenReturn(NOTIFICATION_ID + 1);
+            when(secondNotification.getPayload()).thenReturn(OTHER_PAYLOAD);
             when(objectMapper.readTree(PAYLOAD)).thenThrow(jsonProcessingException);
+            stubPayload(OTHER_PAYLOAD, secondDto);
 
-            assertThrows(IllegalStateException.class,
-                    () -> service.getUserNotifications(USER_ID, SortType.NEWEST, PAGE));
+            List<NotificationResponse> result = service.getUserNotifications(USER_ID, SortType.NEWEST, PAGE);
+
+            assertEquals(List.of(secondDto), result);
         }
 
         @Test
