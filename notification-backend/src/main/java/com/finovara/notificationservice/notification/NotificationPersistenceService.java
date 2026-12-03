@@ -75,7 +75,12 @@ public class NotificationPersistenceService {
                 log.warn("Notification {} has empty payload and will be skipped", notification.getId());
                 continue;
             }
-            result.add(fromJson(payload, notification.getId()));
+            try {
+                result.add(fromJson(payload, notification.getId()));
+            } catch (IllegalStateException exception) {
+                log.error("Skipping notification {} because its payload could not be deserialized",
+                        notification.getId(), exception);
+            }
         }
         return result;
     }
