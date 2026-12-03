@@ -1,8 +1,10 @@
 package com.finovara.financeservice.settings.piggybank.autopayments.service;
 
-import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
+import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
 import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
+import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.piggybank.autopayments.dto.AutoPaymentsDto;
@@ -13,13 +15,13 @@ import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import com.finovara.financeservice.util.wallet.WalletManagerService;
 import com.finovara.financeservice.wallet.model.Wallet;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
@@ -45,7 +47,7 @@ class AutoPaymentsServiceTest {
     @Mock
     private WalletManagerService walletManagerService;
     @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
+    private OutboxService outboxService;
     @Mock
     private AutoPaymentsCore autoPaymentsCore;
     @Mock
@@ -86,16 +88,29 @@ class AutoPaymentsServiceTest {
 
             assertTrue(piggyBank.getSettings().isAutomationActive());
             assertThat(piggyBank.getSettings().getAutomationPercentage()).isEqualByComparingTo(BigDecimal.valueOf(20));
+            verifyNoInteractions(outboxService);
         }
 
         @Test
         void shouldDeactivateAutomationAndResetPercentage() {
             when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_ID, USER_ID)).thenReturn(piggyBank);
 
-            autoPaymentsService.createAutomation(USER_ID, PIGGY_ID, new AutoPaymentsDto(false, null, null));
+            autoPaymentsService.createAutomation(USER_ID, PIGGY_ID, new AutoPaymentsDto(false, BigDecimal.ZERO, null));
 
             assertFalse(piggyBank.getSettings().isAutomationActive());
             assertEquals(BigDecimal.ZERO, piggyBank.getSettings().getAutomationPercentage());
+        }
+
+        @Test
+        void shouldSaveDisabledAutomationWithZeroPercentage() {
+            when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_ID, USER_ID)).thenReturn(piggyBank);
+
+            autoPaymentsService.saveAutoPaymentsPiggyBank(
+                    USER_ID, PIGGY_ID, new AutoPaymentsDto(false, BigDecimal.ZERO, null));
+
+            assertFalse(piggyBank.getSettings().isAutomationActive());
+            assertEquals(BigDecimal.ZERO, piggyBank.getSettings().getAutomationPercentage());
+            verify(outboxService).save(eq("PiggyBank"), eq(PIGGY_ID.toString()), eq("settings.changed"), any());
         }
 
         @Test
@@ -105,15 +120,41 @@ class AutoPaymentsServiceTest {
             autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, new AutoPaymentsDto(true, BigDecimal.TEN, null));
 
             ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(kafkaTemplate).send(eq("settings.changed"), eventCaptor.capture());
+            verify(outboxService).save(eq("PiggyBank"), eq(PIGGY_ID.toString()), eq("settings.changed"), eventCaptor.capture());
             assertThat(eventCaptor.getValue().status()).isEqualTo(SettingActivityStatus.ENABLED);
         }
 
         @Test
-        void shouldThrowExceptionWhenActiveWithoutPercentage() {
+        void shouldCreateDisabledActivityWhenAutomationIsDisabled() {
             when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_ID, USER_ID)).thenReturn(piggyBank);
 
-            assertThrows(IllegalArgumentException.class, () -> autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, new AutoPaymentsDto(true, null, null)));
+            autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, new AutoPaymentsDto(false, null, null));
+
+            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
+            verify(outboxService).save(eq("PiggyBank"), eq(PIGGY_ID.toString()), eq("settings.changed"), eventCaptor.capture());
+            assertThat(eventCaptor.getValue().status()).isEqualTo(SettingActivityStatus.DISABLED);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenActiveWithoutPercentage() {
+            assertThrows(InvalidInputException.class, () -> autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, new AutoPaymentsDto(true, null, null)));
+        }
+
+        @Test
+        void shouldRejectMissingAutomationActiveFlagAsInvalidInput() {
+            assertThrows(InvalidInputException.class, () -> autoPaymentsService.saveAutoPaymentsPiggyBank(
+                    USER_ID, PIGGY_ID, new AutoPaymentsDto(null, BigDecimal.ZERO, null)));
+
+            verifyNoInteractions(piggyBankManagerService, authBackendClient, additionalAuthorizationCodeResolver);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0", "100.01"})
+        void shouldRejectPercentageOutsideAllowedRangeBeforeAuthorization(String percentage) {
+            assertThrows(InvalidInputException.class, () -> autoPaymentsService.saveAutoPaymentsPiggyBank(
+                    USER_ID, PIGGY_ID, new AutoPaymentsDto(true, new BigDecimal(percentage), "authorization-code")));
+
+            verifyNoInteractions(piggyBankManagerService, authBackendClient, additionalAuthorizationCodeResolver);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.finovara.authservice.settings.account.service.profileimage;
 
+import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -43,14 +44,14 @@ public class ProfileImageService {
 
     private void validateFile(MultipartFile file) {
         if (file.isEmpty()) {
-            throw new IllegalArgumentException("File is empty");
+            throw new InvalidInputException("File is empty");
         }
         String contentType = file.getContentType();
         if (contentType == null || !contentType.startsWith("image/")) {
-            throw new IllegalArgumentException("File is not an image");
+            throw new InvalidInputException("File is not an image");
         }
         if (file.getSize() > MAX_FILE_SIZE_BYTES) {
-            throw new IllegalArgumentException("File is too large (max 5MB)");
+            throw new InvalidInputException("File is too large (max 5MB)");
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.finovara.activitylogservice.activitylog.util;
 
 import com.finovara.activitylogservice.feignclient.AuthBackendClient;
+import com.finovara.contracts.exception.serviceunavailable.UserDataUnavailableException;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
@@ -26,9 +27,11 @@ public class UserSessionResolver {
     public UserDataDto getUserInfo(Long userId) {
         try {
             return authBackendClient.getUserSession(userId);
-        } catch (FeignException exception) {
+        } catch (FeignException.NotFound exception) {
             log.warn("Could not load user data for userId={}, status={}", userId, exception.status());
             return null;
+        } catch (FeignException exception) {
+            throw new UserDataUnavailableException("Auth backend failed for userId=" + userId + ", status=" + exception.status(), exception);
         }
     }
 
@@ -58,8 +61,10 @@ public class UserSessionResolver {
                 usersById.put(user.id(), user);
                 cache.put(user.id(), user);
             }
-        } catch (FeignException e) {
+        } catch (FeignException.NotFound e) {
             log.warn("Could not load user data for userIds={}, status={}", missingUserIds, e.status());
+        } catch (FeignException e) {
+            throw new UserDataUnavailableException("Auth backend failed for userIds=" + missingUserIds + ", status=" + e.status(), e);
         }
         return usersById;
     }

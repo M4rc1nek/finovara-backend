@@ -4,9 +4,11 @@ import com.finovara.contracts.util.PeriodType;
 import com.finovara.contracts.util.model.ExpenseCategory;
 import com.finovara.financeservice.limit.model.Limit;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -36,7 +38,8 @@ public interface LimitRepository extends JpaRepository<Limit, Long> {
     @Query("SELECT l FROM Limit l WHERE l.id = :id AND l.userId = :userId AND l.deletedAt IS NOT NULL")
     Optional<Limit> findTrashedByIdAndUserIdForUpdate(Long id, Long userId);
 
-    @Query("SELECT lim FROM Limit lim WHERE lim.id IN :ids AND lim.deletedAt IS NOT NULL")
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    List<Limit> findAllByIdInAndDeletedAtIsNotNull(List<Long> ids);
+    @Query("SELECT lim FROM Limit lim WHERE lim.id IN :ids AND lim.deletedAt IS NOT NULL ORDER BY lim.id")
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
+    List<Limit> findAllByIdInAndDeletedAtIsNotNullForUpdate(List<Long> ids);
 }

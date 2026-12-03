@@ -98,6 +98,7 @@ logging:
     org.springframework.data.redis: DEBUG
 
 application:
+  frontend-url: ${FRONTEND_URL:https://localhost:5173}
   security:
     jwt:
       secret-key: ${JWT_SECRET_KEY}

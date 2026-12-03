@@ -1,5 +1,6 @@
 package com.finovara.authservice.settings.account.service.profileimage;
 
+import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import com.finovara.authservice.riskverification.service.RiskGuardService;
 import com.finovara.authservice.settings.security.operationauthorization.service.AdditionalAuthorizationService;
 import com.finovara.authservice.user.model.User;
@@ -85,7 +86,7 @@ class ProfileImageUpdateServiceTest {
             user.setProfileImagePath("images/UserProf.png");
             when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
 
-            assertThrows(IllegalArgumentException.class, () -> service.resetProfileImage(1L, request, "code", "event"));
+            assertThrows(InvalidInputException.class, () -> service.resetProfileImage(1L, request, "code", "event"));
             verify(riskGuardService, never()).guard(any(), any(), any(), any(), any());
         }
     }

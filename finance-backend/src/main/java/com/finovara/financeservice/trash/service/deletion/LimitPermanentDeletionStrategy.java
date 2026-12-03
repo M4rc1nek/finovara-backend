@@ -3,6 +3,7 @@ package com.finovara.financeservice.trash.service.deletion;
 import com.finovara.contracts.mainaccount.activity.event.limit.LimitActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.LimitActivityType;
 import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.exception.conflict.TrashItemsNoLongerExistException;
 import com.finovara.financeservice.limit.model.Limit;
 import com.finovara.financeservice.limit.repository.LimitRepository;
 import com.finovara.financeservice.trash.model.TrashEntityType;
@@ -27,31 +28,30 @@ public class LimitPermanentDeletionStrategy implements TrashPermanentDeletionStr
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void delete(TrashItem item) {
         deleteAllLimits(List.of(item));
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void deleteAll(List<TrashItem> items) {
         deleteAllLimits(items);
     }
 
     private void deleteAllLimits(List<TrashItem> items) {
-        List<Limit> limits = limitRepository.findAllByIdInAndDeletedAtIsNotNull(entityIds(items));
-        if (limits.size() != items.size()) {
-            throw new IllegalStateException("One or more limits for trash items no longer exist");
+        List<Long> requestedIds = items.stream().map(TrashItem::getEntityId).toList();
+        List<Limit> limits = limitRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(requestedIds);
+        List<Long> missingIds = TrashPermanentDeletionSupport.missingIds(
+                requestedIds, limits.stream().map(Limit::getId).toList());
+        if (!missingIds.isEmpty()) {
+            throw new TrashItemsNoLongerExistException(TrashEntityType.LIMIT.name(), missingIds);
         }
         limits.forEach(limit -> outboxService.save("Limit", limit.getId().toString(),
                 "trash.limit.activity", new LimitActivityEvent(limit.getUserId(),
                         LimitActivityType.PERMANENTLY_DELETED, limit.getPeriodType().name(),
                         limit.getAmount(), null, LocalDateTime.now())));
         limitRepository.deleteAllInBatch(limits);
-    }
-
-    private List<Long> entityIds(List<TrashItem> items) {
-        return items.stream().map(TrashItem::getEntityId).toList();
     }
 
 }

@@ -1,5 +1,6 @@
 package com.finovara.financeservice.trash.service.deletion;
 
+import com.finovara.contracts.exception.conflict.TrashItemsNoLongerExistException;
 import com.finovara.contracts.mainaccount.activity.event.piggybank.PiggyBankActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.PiggyBankActivityType;
 import com.finovara.contracts.outbox.OutboxService;
@@ -60,23 +61,25 @@ class PiggyBankPermanentDeletionStrategyTest {
                 .piggyBankId(PIGGY_BANK_ID)
                 .enable(true)
                 .build();
-        when(recurringSettingsRepository.findAllByPiggyBankIdInForUpdate(List.of(PIGGY_BANK_ID)))
-                .thenReturn(List.of(recurringSettings));
-        when(piggyBankRepository.findAllByIdInAndDeletedAtIsNotNull(List.of(PIGGY_BANK_ID)))
-                .thenReturn(List.of(piggyBank));
     }
 
     @Nested
     class DeleteAll {
         @Test
         void shouldUnlinkRecurringSettingsAndDeleteLoadedPiggyBanks() {
+            when(recurringSettingsRepository.findAllByPiggyBankIdInForUpdate(List.of(PIGGY_BANK_ID)))
+                    .thenReturn(List.of(recurringSettings));
+            when(piggyBankRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(List.of(PIGGY_BANK_ID)))
+                    .thenReturn(List.of(piggyBank));
+
             strategy.deleteAll(List.of(item));
 
             InOrder inOrder = inOrder(recurringSettingsRepository, piggyBankRepository);
             inOrder.verify(recurringSettingsRepository).findAllByPiggyBankIdInForUpdate(List.of(PIGGY_BANK_ID));
-            inOrder.verify(piggyBankRepository).findAllByIdInAndDeletedAtIsNotNull(List.of(PIGGY_BANK_ID));
+            inOrder.verify(piggyBankRepository).findAllByIdInAndDeletedAtIsNotNullForUpdate(List.of(PIGGY_BANK_ID));
+            inOrder.verify(piggyBankRepository).findAllByIdInWithSettingsAndGoalPlanner(List.of(PIGGY_BANK_ID));
             inOrder.verify(recurringSettingsRepository).saveAll(List.of(recurringSettings));
-            inOrder.verify(piggyBankRepository).deleteAllInBatch(List.of(piggyBank));
+            inOrder.verify(piggyBankRepository).deleteAll(List.of(piggyBank));
             assertFalse(recurringSettings.isEnable());
 
             ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
@@ -87,13 +90,35 @@ class PiggyBankPermanentDeletionStrategyTest {
 
         @Test
         void shouldThrowExceptionWithoutDeletingWhenPiggyBankIsMissing() {
-            when(piggyBankRepository.findAllByIdInAndDeletedAtIsNotNull(List.of(PIGGY_BANK_ID)))
+            when(piggyBankRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(List.of(PIGGY_BANK_ID)))
                     .thenReturn(List.of());
 
-            assertThrows(IllegalStateException.class, () -> strategy.deleteAll(List.of(item)));
+            assertThrows(TrashItemsNoLongerExistException.class, () -> strategy.deleteAll(List.of(item)));
 
-            verify(piggyBankRepository, never()).deleteAllInBatch(List.of(piggyBank));
+            verify(piggyBankRepository, never()).findAllByIdInWithSettingsAndGoalPlanner(List.of(PIGGY_BANK_ID));
+            verify(piggyBankRepository, never()).deleteAll(List.of(piggyBank));
             verify(recurringSettingsRepository, never()).saveAll(List.of(recurringSettings));
+        }
+
+        @Test
+        void shouldReportOnlyMissingIdsWhenFoundAndRequestedCountsMatch() {
+            Long otherPiggyBankId = PIGGY_BANK_ID + 1;
+            TrashItem otherItem = TrashItem.builder()
+                    .entityType(TrashEntityType.PIGGY_BANK)
+                    .entityId(otherPiggyBankId)
+                    .build();
+            PiggyBank otherPiggyBank = PiggyBank.builder().id(otherPiggyBankId).build();
+            when(recurringSettingsRepository.findAllByPiggyBankIdInForUpdate(List.of(PIGGY_BANK_ID, otherPiggyBankId)))
+                    .thenReturn(List.of());
+            when(piggyBankRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(List.of(PIGGY_BANK_ID, otherPiggyBankId)))
+                    .thenReturn(List.of(otherPiggyBank));
+
+            TrashItemsNoLongerExistException exception = assertThrows(TrashItemsNoLongerExistException.class,
+                    () -> strategy.deleteAll(List.of(item, otherItem)));
+
+            assertEquals("Trash items no longer exist: type=PIGGY_BANK, ids=[10]", exception.getMessage());
+            verify(piggyBankRepository, never()).findAllByIdInWithSettingsAndGoalPlanner(List.of(PIGGY_BANK_ID, otherPiggyBankId));
+            verify(piggyBankRepository, never()).deleteAll(List.of(otherPiggyBank));
         }
     }
 }

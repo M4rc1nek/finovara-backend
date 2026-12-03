@@ -1,5 +1,6 @@
 package com.finovara.authservice.settings.account.service.profileimage;
 
+import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import com.finovara.authservice.riskverification.service.RiskGuardService;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.user.service.UserManagerService;
@@ -48,13 +49,14 @@ public class ProfileImageWriter {
         User user = userManagerService.getUserByIdForUpdateOrThrow(userId);
         String currentImagePath = user.getProfileImagePath();
 
-        if (currentImagePath == null || currentImagePath.contains("UserProf.png")) {
-            throw new IllegalArgumentException("Profile image does not exist or is already default");
+        if (currentImagePath == null || currentImagePath.contains(ProfileImageStorage.DEFAULT_PROFILE_IMAGE_FILENAME)) {
+            throw new InvalidInputException("Profile image does not exist or is already default");
         }
 
         riskGuardService.guard(userId, RiskTriggerType.PROFILE_IMAGE_CHANGED, user.getEmail(), sourceEventId, request);
 
-        user.setProfileImagePath(Paths.get(profileImagesDefaultDirectory).resolve("UserProf.png").toString());
+        user.setProfileImagePath(Paths.get(profileImagesDefaultDirectory)
+                .resolve(ProfileImageStorage.DEFAULT_PROFILE_IMAGE_FILENAME).toString());
 
         publishActivity(userId, AccountChangeActivityType.PROFILE_IMG_DELETED, request);
         return currentImagePath;
