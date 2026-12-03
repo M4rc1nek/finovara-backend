@@ -3,6 +3,7 @@ package com.finovara.financeservice.trash.service.deletion;
 import com.finovara.contracts.mainaccount.activity.event.revenue.RevenueActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.RevenueActivityType;
 import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.exception.conflict.TrashItemsNoLongerExistException;
 import com.finovara.financeservice.revenue.model.Revenue;
 import com.finovara.financeservice.revenue.repository.RevenueRepository;
 import com.finovara.financeservice.trash.model.TrashEntityType;
@@ -27,31 +28,30 @@ public class RevenuePermanentDeletionStrategy implements TrashPermanentDeletionS
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void delete(TrashItem item) {
         deleteAllRevenues(List.of(item));
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void deleteAll(List<TrashItem> items) {
         deleteAllRevenues(items);
     }
 
     private void deleteAllRevenues(List<TrashItem> items) {
-        List<Revenue> revenues = revenueRepository.findAllByIdInAndDeletedAtIsNotNull(entityIds(items));
-        if (revenues.size() != items.size()) {
-            throw new IllegalStateException("One or more revenues for trash items no longer exist");
+        List<Long> requestedIds = items.stream().map(TrashItem::getEntityId).toList();
+        List<Revenue> revenues = revenueRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(requestedIds);
+        List<Long> missingIds = TrashPermanentDeletionSupport.missingIds(
+                requestedIds, revenues.stream().map(Revenue::getId).toList());
+        if (!missingIds.isEmpty()) {
+            throw new TrashItemsNoLongerExistException(TrashEntityType.REVENUE.name(), missingIds);
         }
         revenues.forEach(revenue -> outboxService.save("Revenue", revenue.getId().toString(),
                 "trash.revenue.activity", new RevenueActivityEvent(revenue.getUserId(),
                         RevenueActivityType.PERMANENTLY_DELETED, revenue.getAmount(), revenue.getCategory(),
                         null, null, LocalDateTime.now())));
         revenueRepository.deleteAllInBatch(revenues);
-    }
-
-    private List<Long> entityIds(List<TrashItem> items) {
-        return items.stream().map(TrashItem::getEntityId).toList();
     }
 
 }
