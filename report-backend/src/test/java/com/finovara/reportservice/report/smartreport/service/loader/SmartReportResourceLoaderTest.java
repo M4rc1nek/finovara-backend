@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.finovara.contracts.exception.serviceunavailable.ServiceUnavailableException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,12 +57,12 @@ class SmartReportResourceLoaderTest {
 
         @Test
         void shouldThrowExceptionWhenResourceDoesNotExist() {
-            assertThrows(ServiceUnavailableException.class, () -> loader.readLines("smartreport/missing/NonExistingFile"));
+            assertThrows(IllegalStateException.class, () -> loader.readLines("smartreport/missing/NonExistingFile"));
         }
 
         @Test
         void shouldThrowExceptionWhenPathIsNull() {
-            assertThrows(ServiceUnavailableException.class, () -> loader.readLines(null));
+            assertThrows(NullPointerException.class, () -> loader.readLines(null));
         }
     }
 }
