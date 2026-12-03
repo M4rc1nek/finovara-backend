@@ -17,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -58,6 +59,7 @@ class OAuth2LoginSuccessHandlerTest {
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(oAuth2LoginSuccessHandler, "frontendUrl", "https://localhost:5173");
         mockUser = User.builder()
                 .id(1L)
                 .username("testuser")
@@ -226,7 +228,7 @@ class OAuth2LoginSuccessHandlerTest {
     class BusinessExceptionHandling {
 
         @Test
-        void shouldRedirectWithMessageOnEmailAlreadyExistsException() throws Exception {
+        void shouldPreserveKnownEmailAlreadyExistsCode() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             EntityAlreadyExistsException ex = new EntityAlreadyExistsException("email_already_exists");
@@ -240,7 +242,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldRedirectWithMessageOnNameAlreadyExistsException() throws Exception {
+        void shouldPreserveKnownNameAlreadyExistsCode() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             EntityAlreadyExistsException ex = new EntityAlreadyExistsException("name_already_exists");
@@ -254,10 +256,25 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldRedirectWithMessageOnInvalidInputException() throws Exception {
+        void shouldUseSafeDefaultForUnknownEntityAlreadyExistsMessage() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
-            InvalidInputException ex = new InvalidInputException("invalid_input");
+            EntityAlreadyExistsException ex = new EntityAlreadyExistsException("untrusted & error=value");
+            when(googleOAuth2UserService.synchronize(any())).thenThrow(ex);
+
+            oAuth2LoginSuccessHandler.onAuthenticationSuccess(httpServletRequest, httpServletResponse, authentication);
+
+            ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+            verify(httpServletResponse).sendRedirect(urlCaptor.capture());
+            assertThat(urlCaptor.getValue()).contains("error=already_exists")
+                    .doesNotContain("untrusted", "error=value");
+        }
+
+        @Test
+        void shouldUseInvalidInputDefaultForUnknownInvalidInputMessage() throws Exception {
+            OAuth2User oauth2User = mock(OAuth2User.class);
+            when(authentication.getPrincipal()).thenReturn(oauth2User);
+            InvalidInputException ex = new InvalidInputException("Google account is missing required attribute: email");
             when(googleOAuth2UserService.synchronize(any())).thenThrow(ex);
 
             oAuth2LoginSuccessHandler.onAuthenticationSuccess(httpServletRequest, httpServletResponse, authentication);
@@ -265,6 +282,18 @@ class OAuth2LoginSuccessHandlerTest {
             ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
             verify(httpServletResponse).sendRedirect(urlCaptor.capture());
             assertThat(urlCaptor.getValue()).contains("error=invalid_input");
+        }
+
+        @Test
+        void shouldEncodeKnownErrorCodeForRedirectUrl() throws Exception {
+            OAuth2User oauth2User = mock(OAuth2User.class);
+            when(authentication.getPrincipal()).thenReturn(oauth2User);
+            when(googleOAuth2UserService.synchronize(any()))
+                    .thenThrow(new EntityAlreadyExistsException("email_already_exists"));
+
+            oAuth2LoginSuccessHandler.onAuthenticationSuccess(httpServletRequest, httpServletResponse, authentication);
+
+            verify(httpServletResponse).sendRedirect("https://localhost:5173/auth?error=email_already_exists");
         }
 
         @Test
