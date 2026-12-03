@@ -1,5 +1,6 @@
 package com.finovara.financeservice.trash.service;
 
+import com.finovara.contracts.exception.conflict.TrashItemsNoLongerExistException;
 import com.finovara.financeservice.trash.model.TrashEntityType;
 import com.finovara.financeservice.trash.model.TrashItem;
 import com.finovara.financeservice.trash.service.deletion.TrashPermanentDeletionStrategy;
@@ -18,6 +19,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
+
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,6 +58,18 @@ class TrashPermanentDeletionServiceTest {
 
             verify(strategy).supports(TrashEntityType.EXPENSE);
         }
+
+        @Test
+        void shouldPropagateMissingEntityForUserDeletion() {
+            TrashItem item = trashItem(TrashEntityType.EXPENSE, 10L);
+            when(strategy.supports(TrashEntityType.EXPENSE)).thenReturn(true);
+            doThrow(new TrashItemsNoLongerExistException("EXPENSE", List.of(10L)))
+                    .when(strategy).delete(item);
+
+            assertThrows(TrashItemsNoLongerExistException.class, () -> service.delete(item));
+
+            verify(strategy).delete(item);
+        }
     }
 
     @Nested
@@ -84,6 +99,25 @@ class TrashPermanentDeletionServiceTest {
 
             verify(strategy).deleteAll(items.subList(0, 500));
             verify(strategy).deleteAll(items.subList(500, 501));
+        }
+
+        @Test
+        void shouldContinueWithLaterBatchesWhenSomeEntitiesNoLongerExist() {
+            TrashItem expense = trashItem(TrashEntityType.EXPENSE, 10L);
+            TrashItem revenue = trashItem(TrashEntityType.REVENUE, 11L);
+            when(strategy.supports(TrashEntityType.EXPENSE)).thenReturn(true);
+            when(strategy.supports(TrashEntityType.REVENUE)).thenReturn(true);
+            doThrow(new TrashItemsNoLongerExistException("EXPENSE", List.of(10L)))
+                    .doNothing()
+                    .when(strategy).deleteAll(anyList());
+            doThrow(new TrashItemsNoLongerExistException("EXPENSE", List.of(10L)))
+                    .when(strategy).delete(expense);
+
+            service.deleteAll(List.of(expense, revenue));
+
+            verify(strategy).deleteAll(List.of(expense));
+            verify(strategy).delete(expense);
+            verify(strategy).deleteAll(List.of(revenue));
         }
 
         @Test
