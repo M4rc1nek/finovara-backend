@@ -3,6 +3,7 @@ package com.finovara.financeservice.trash.service.deletion;
 import com.finovara.contracts.mainaccount.activity.event.expense.ExpenseActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.ExpenseActivityType;
 import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.exception.conflict.TrashItemsNoLongerExistException;
 import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.trash.model.TrashEntityType;
@@ -27,21 +28,24 @@ public class ExpensePermanentDeletionStrategy implements TrashPermanentDeletionS
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void delete(TrashItem item) {
         deleteAllExpenses(List.of(item));
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = TrashItemsNoLongerExistException.class)
     public void deleteAll(List<TrashItem> items) {
         deleteAllExpenses(items);
     }
 
     private void deleteAllExpenses(List<TrashItem> items) {
-        List<Expense> expenses = expenseRepository.findAllByIdInAndDeletedAtIsNotNull(entityIds(items));
-        if (expenses.size() != items.size()) {
-            throw new IllegalStateException("One or more expenses for trash items no longer exist");
+        List<Long> requestedIds = items.stream().map(TrashItem::getEntityId).toList();
+        List<Expense> expenses = expenseRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(requestedIds);
+        List<Long> missingIds = TrashPermanentDeletionSupport.missingIds(
+                requestedIds, expenses.stream().map(Expense::getId).toList());
+        if (!missingIds.isEmpty()) {
+            throw new TrashItemsNoLongerExistException(TrashEntityType.EXPENSE.name(), missingIds);
         }
         expenses.forEach(expense -> outboxService.save("Expense", expense.getId().toString(),
                 "trash.expense.activity", new ExpenseActivityEvent(expense.getUserId(),
@@ -50,7 +54,4 @@ public class ExpensePermanentDeletionStrategy implements TrashPermanentDeletionS
         expenseRepository.deleteAllInBatch(expenses);
     }
 
-    private List<Long> entityIds(List<TrashItem> items) {
-        return items.stream().map(TrashItem::getEntityId).toList();
-    }
 }
