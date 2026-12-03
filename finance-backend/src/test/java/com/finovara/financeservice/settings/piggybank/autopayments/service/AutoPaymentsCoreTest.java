@@ -2,11 +2,11 @@ package com.finovara.financeservice.settings.piggybank.autopayments.service;
 
 import com.finovara.contracts.mainaccount.activity.event.piggybank.PiggyBankActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.PiggyBankActivityType;
+import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.settings.piggybank.autopayments.model.PiggyBankAutomationMode;
 import com.finovara.financeservice.wallet.model.Wallet;
 import com.finovara.financeservice.wallet.service.WalletService;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,12 +20,14 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(MockitoExtension.class)
 class AutoPaymentsCoreTest {
 
     @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
+    private OutboxService outboxService;
 
     @Mock
     private WalletService walletService;
@@ -41,6 +43,7 @@ class AutoPaymentsCoreTest {
     @BeforeEach
     void setup() {
         piggyBank = new PiggyBank();
+        piggyBank.setId(2L);
         piggyBank.setAmount(BigDecimal.valueOf(100));
 
         wallet = Wallet.create(1L);
@@ -56,7 +59,7 @@ class AutoPaymentsCoreTest {
         assertThat(wallet.getBalance()).isEqualByComparingTo("300");
 
         ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
+        verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
         assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_BY_SETTING);
     }
 
@@ -70,7 +73,7 @@ class AutoPaymentsCoreTest {
         assertThat(wallet.getBalance()).isEqualByComparingTo("0");
 
         ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
+        verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
         assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_BY_SETTING);
     }
 
@@ -83,9 +86,7 @@ class AutoPaymentsCoreTest {
         assertThat(piggyBank.getAmount()).isEqualByComparingTo("100");
         assertThat(wallet.getBalance()).isEqualByComparingTo("0");
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_BY_SETTING);
+        verifyNoInteractions(outboxService, walletService);
     }
 
 
@@ -97,7 +98,7 @@ class AutoPaymentsCoreTest {
         assertThat(wallet.getBalance()).isEqualByComparingTo("550");
 
         ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
+        verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
         assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING);
     }
 
@@ -109,7 +110,7 @@ class AutoPaymentsCoreTest {
         assertThat(wallet.getBalance()).isEqualByComparingTo("600");
 
         ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
+        verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
         assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING);
     }
 
@@ -122,8 +123,13 @@ class AutoPaymentsCoreTest {
         assertThat(piggyBank.getAmount()).isEqualByComparingTo("0");
         assertThat(wallet.getBalance()).isEqualByComparingTo("500");
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING);
+        verifyNoInteractions(outboxService, walletService);
+    }
+
+    @Test
+    void shouldRejectNegativeAutomationAmount() {
+        assertThrows(IllegalArgumentException.class,
+                () -> autoPaymentsCore.process(USER_ID, piggyBank, wallet,
+                        BigDecimal.valueOf(-1), PiggyBankAutomationMode.APPLY));
     }
 }
