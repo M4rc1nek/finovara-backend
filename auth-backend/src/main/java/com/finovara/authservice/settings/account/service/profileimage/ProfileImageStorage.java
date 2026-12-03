@@ -18,6 +18,8 @@ import java.util.UUID;
 @Component
 public class ProfileImageStorage {
 
+    static final String DEFAULT_PROFILE_IMAGE_FILENAME = "UserProf.png";
+
     @Value("${application.upload.profile-images-directory}")
     private String profileImagesDirectory;
 
@@ -65,6 +67,6 @@ public class ProfileImageStorage {
     }
 
     private boolean isDefaultImage(String profileImagePath) {
-        return profileImagePath.contains("UserProf.png");
+        return profileImagePath.contains(DEFAULT_PROFILE_IMAGE_FILENAME);
     }
 }
