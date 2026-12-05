@@ -42,7 +42,7 @@ public class AccountRemovalTemplate {
     private final UserContextLoader userContextLoader;
 
     @Transactional
-    public Optional<SharedAccountRemovalResult> handleSharedAccountRemovalWithNotification(
+    public void handleSharedAccountRemovalWithNotification(
             Long accountId, Long actingUserId, String actingUsername) {
 
         Optional<SharedAccountRemovalResult> result = handleSharedAccountRemoval(accountId, actingUserId);
@@ -52,12 +52,11 @@ public class AccountRemovalTemplate {
             outboxService.save("User", remainingUserId.toString(), "notification.shared-account.deleted",
                     new NotificationSharedAccountDeletedEvent(accountId, remainingUserId, actingUsername));
         });
-        return result;
     }
 
     @Transactional
-    public void handleSharedAccountLeave(
-            Long accountId, Long actingUserId, String actingUsername) {
+    public void handleSharedAccountLeave(Long accountId, Long actingUserId, String actingUsername) {
+
         Optional<SharedAccountRemovalResult> result = handleSharedAccountRemoval(accountId, actingUserId);
         result.ifPresent(removal -> {
             Optional<User> coFounder = ofNullable(removal.users().getParticualUser(actingUserId));
@@ -74,8 +73,7 @@ public class AccountRemovalTemplate {
                         coFounder.map(User::getEmail).orElse(null), LocalDateTime.now()));
     }
 
-    @Transactional
-    public Optional<SharedAccountRemovalResult> handleSharedAccountRemoval(Long accountId, Long actingUserId) {
+    private Optional<SharedAccountRemovalResult> handleSharedAccountRemoval(Long accountId, Long actingUserId) {
         if (sharedAccountRepository.findByIdForUpdate(accountId).isEmpty()) {
             log.info("Shared account accountId={} was already deleted by a concurrent transaction. Skipping.", accountId);
             return Optional.empty();

@@ -4,10 +4,9 @@ import com.finovara.authservice.settings.security.SecuritySettings;
 import com.finovara.authservice.settings.security.SecuritySettingsRepository;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorSettingsData;
 import com.finovara.authservice.settings.security.twofactor.service.code.TwoFactorCodeVerificationService;
-import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
-import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
 import com.finovara.contracts.outbox.OutboxService;
 import lombok.RequiredArgsConstructor;
@@ -23,13 +22,13 @@ public class TwoFactorSettingsWriter {
 
     private final SecuritySettingsManager securitySettingsManager;
     private final SecuritySettingsRepository securitySettingsRepository;
-    private final UserRepository userRepository;
+    private final UserManagerService userManagerService;
     private final TwoFactorCodeVerificationService codeVerificationService;
     private final OutboxService outboxService;
 
     @Transactional
     public void startAuthenticatorSetup(Long userId, String encryptedSecret, LocalDateTime expiresAt) {
-        lockUser(userId);
+        userManagerService.getUserByIdForUpdateOrThrow(userId);
         SecuritySettings settings = securitySettingsManager.getSecuritySettingsForUpdateOrThrow(userId);
         if (settings.isTwoFactorEnabled()) {
             throw new EntityAlreadyExistsException("Two-factor authentication is already enabled");
@@ -40,38 +39,35 @@ public class TwoFactorSettingsWriter {
     }
 
     @Transactional
-    public boolean clearPendingSetupIfUnchanged(Long userId, TwoFactorSettingsData expected) {
-        lockUser(userId);
+    public void clearPendingSetupIfUnchanged(Long userId, TwoFactorSettingsData expected) {
+        userManagerService.getUserByIdForUpdateOrThrow(userId);
         SecuritySettings settings = securitySettingsManager.getSecuritySettingsForUpdateOrThrow(userId);
         if (settings.isTwoFactorEnabled() != expected.enabled()
                 || !Objects.equals(settings.getTwoFactorPendingSecret(), expected.pendingSecret())
                 || !Objects.equals(settings.getTwoFactorPendingExpiresAt(), expected.pendingExpiresAt())) {
-            return false;
+            return;
         }
         settings.setTwoFactorPendingSecret(null);
         settings.setTwoFactorPendingExpiresAt(null);
         securitySettingsRepository.save(settings);
-        return true;
     }
 
     @Transactional
-    public boolean registerFailedAttemptIfUnchanged(Long userId, TwoFactorSettingsData expected) {
-        lockUser(userId);
+    public void registerFailedAttemptIfUnchanged(Long userId, TwoFactorSettingsData expected) {
+        userManagerService.getUserByIdForUpdateOrThrow(userId);
         SecuritySettings settings = securitySettingsManager.getSecuritySettingsForUpdateOrThrow(userId);
         if (settings.isTwoFactorEnabled() != expected.enabled()
                 || !Objects.equals(settings.getTwoFactorSecret(), expected.secret())
                 || !Objects.equals(settings.getTwoFactorPendingSecret(), expected.pendingSecret())) {
-            return false;
+            return;
         }
         codeVerificationService.registerFailedAttempt(settings);
         securitySettingsRepository.save(settings);
-        return true;
     }
 
     @Transactional
-    public boolean updateStateIfUnchanged(Long userId, TwoFactorSettingsData expected,
-                                          SecuritySettings evaluated, AccountChangeActivityEvent activity) {
-        lockUser(userId);
+    public boolean updateStateIfUnchanged(Long userId, TwoFactorSettingsData expected, SecuritySettings evaluated, AccountChangeActivityEvent activity) {
+        userManagerService.getUserByIdForUpdateOrThrow(userId);
         SecuritySettings settings = securitySettingsManager.getSecuritySettingsForUpdateOrThrow(userId);
         if (!hasSameTwoFactorState(settings, expected)) {
             if (evaluated.getTwoFactorFailedAttempts() > expected.failedAttempts()
@@ -104,10 +100,5 @@ public class TwoFactorSettingsWriter {
         return current.isTwoFactorEnabled() == expected.enabled()
                 && Objects.equals(current.getTwoFactorSecret(), expected.secret())
                 && Objects.equals(current.getTwoFactorPendingSecret(), expected.pendingSecret());
-    }
-
-    private void lockUser(Long userId) {
-        userRepository.findByIdForUpdate(userId)
-                .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
     }
 }

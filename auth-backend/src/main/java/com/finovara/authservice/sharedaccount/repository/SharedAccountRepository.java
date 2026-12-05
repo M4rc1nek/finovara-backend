@@ -16,6 +16,10 @@ public interface SharedAccountRepository extends JpaRepository<SharedAccount, Lo
     @Query("SELECT sa FROM SharedAccount sa WHERE sa.id = :accountId")
     Optional<SharedAccount> findByIdForUpdate(Long accountId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT sa FROM SharedAccount sa JOIN sa.members m WHERE m.userId = :userId")
+    Optional<SharedAccount> findByMemberUserIdForUpdate(Long userId);
+
     @Query("SELECT sa FROM SharedAccount sa JOIN sa.members m WHERE sa.id = :accountId AND m.userId = :userId")
     Optional<SharedAccount> findByIdAndUserId(Long accountId, Long userId);
 }

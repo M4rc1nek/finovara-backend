@@ -4,9 +4,8 @@ import com.finovara.authservice.settings.security.SecuritySettings;
 import com.finovara.authservice.settings.security.SecuritySettingsRepository;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorSettingsData;
 import com.finovara.authservice.settings.security.twofactor.service.code.TwoFactorCodeVerificationService;
-import com.finovara.authservice.user.model.User;
-import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.outbox.OutboxService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -17,12 +16,10 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,10 +27,28 @@ class TwoFactorSettingsWriterTest {
 
     @Mock private SecuritySettingsManager settingsManager;
     @Mock private SecuritySettingsRepository settingsRepository;
-    @Mock private UserRepository userRepository;
+    @Mock private UserManagerService userManagerService;
     @Mock private TwoFactorCodeVerificationService codeVerificationService;
     @Mock private OutboxService outboxService;
     @InjectMocks private TwoFactorSettingsWriter writer;
+
+    @Nested
+    class ClearPendingSetup {
+
+        @Test
+        void shouldNotClearPendingSetupWhenStateChangedSinceItWasRead() {
+            SecuritySettings settings = SecuritySettings.builder()
+                    .twoFactorPendingSecret("new-secret")
+                    .build();
+            TwoFactorSettingsData expected = new TwoFactorSettingsData(1L, "user@example.com", false,
+                    null, "old-secret", null, null, 0, null, null, 1L);
+            when(settingsManager.getSecuritySettingsForUpdateOrThrow(1L)).thenReturn(settings);
+
+            writer.clearPendingSetupIfUnchanged(1L, expected);
+
+            verifyNoInteractions(settingsRepository);
+        }
+    }
 
     @Nested
     class UpdateTwoFactorState {
@@ -44,7 +59,6 @@ class TwoFactorSettingsWriterTest {
 
         @BeforeEach
         void setUp() {
-            when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(new User()));
             settings = SecuritySettings.builder()
                     .twoFactorEnabled(true)
                     .twoFactorSecret("same-secret")
@@ -67,8 +81,8 @@ class TwoFactorSettingsWriterTest {
 
             verifyNoInteractions(codeVerificationService);
             verify(settingsRepository).save(settings);
-            InOrder order = inOrder(userRepository, settingsManager);
-            order.verify(userRepository).findByIdForUpdate(1L);
+            InOrder order = inOrder(userManagerService, settingsManager);
+            order.verify(userManagerService).getUserByIdForUpdateOrThrow(1L);
             order.verify(settingsManager).getSecuritySettingsForUpdateOrThrow(1L);
         }
     }

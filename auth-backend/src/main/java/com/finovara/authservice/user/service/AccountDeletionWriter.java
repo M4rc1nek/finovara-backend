@@ -1,12 +1,13 @@
 package com.finovara.authservice.user.service;
 
+import com.finovara.authservice.sharedaccount.model.SharedAccount;
 import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
-import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
+import com.finovara.authservice.sharedaccount.repository.SharedAccountRepository;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.deletion.AccountRemovalTemplate;
-import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.event.account.UserAccountDeletedEvent;
 import com.finovara.contracts.util.notification.ActionEmailEventType;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -24,22 +26,24 @@ public class AccountDeletionWriter {
 
     private final UserRepository userRepository;
     private final OutboxService outboxService;
-    private final SharedAccountMemberRepository sharedAccountMemberRepository;
+    private final SharedAccountRepository sharedAccountRepository;
     private final SharedAccountInvitationRepository sharedAccountInvitationRepository;
     private final AccountRemovalTemplate accountRemovalTemplate;
+    private final UserManagerService userManagerService;
 
     @Transactional
     public void deleteAccount(Long userId) {
-        User user = userRepository.findByIdForUpdate(userId)
-                .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
+        Optional<Long> sharedAccountId = sharedAccountRepository.findByMemberUserIdForUpdate(userId)
+                .map(SharedAccount::getId);
+
+        User user = userManagerService.getUserByIdForUpdateOrThrow(userId);
         List<SharedAccountInvitation> invitations =
                 sharedAccountInvitationRepository.findAllInvolvingUsers(List.of(userId));
         List<SharedAccountInvitation> invitationsForUpdate = sharedAccountInvitationRepository
                 .findByIdsForUpdate(invitations.stream().map(SharedAccountInvitation::getId).sorted().toList());
 
-        sharedAccountMemberRepository.findByUserId(userId)
-                .ifPresent(member -> accountRemovalTemplate.handleSharedAccountRemovalWithNotification(
-                        member.getSharedAccount().getId(), userId, user.getUsername()));
+        sharedAccountId.ifPresent(accountId -> accountRemovalTemplate.handleSharedAccountRemovalWithNotification(
+                accountId, userId, user.getUsername()));
 
         sharedAccountInvitationRepository.deleteAll(invitationsForUpdate);
 
