@@ -8,14 +8,12 @@ import com.finovara.authservice.util.confirmationpassword.service.PasswordValida
 import com.finovara.contracts.exception.forbidden.InvalidPasswordException;
 import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
-import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.authorization.dto.ConfirmAuthorizationCodeDto;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -30,9 +28,8 @@ public class AdditionalAuthorizationService {
     private final PasswordEncoder passwordEncoder;
     private final SecuritySettingsRepository securitySettingsRepository;
     private final PasswordValidator passwordValidator;
-    private final OutboxService outboxService;
+    private final AdditionalAuthorizationWriter writer;
 
-    @Transactional
     public void saveAdditionalAuthorization(Long userId, AdditionalAuthorizationRequest additionalAuthorizationRequest, HttpServletRequest httpServletRequest) {
         passwordValidator.validatePassword(userId, additionalAuthorizationRequest.confirmPasswordDto());
 
@@ -40,15 +37,11 @@ public class AdditionalAuthorizationService {
             return;
         }
 
-        SecuritySettings securitySettings = securitySettingsRepository.findByUserId(userId);
-        securitySettings.setAdditionalAuthorizationEnabled(false);
-        securitySettings.setAdditionalAuthorizationCode(null);
-        securitySettingsRepository.save(securitySettings);
-
         String ipAddress = getClientIpAddress(httpServletRequest);
-        outboxService.save("User", userId.toString(), "account.changed",
-                new AccountChangeActivityEvent(userId, AccountChangeActivityType.ADDITIONAL_AUTHORIZATION_DISABLED,
-                        getBrowser(httpServletRequest), ipAddress, getLocationFromIp(ipAddress), LocalDateTime.now()));
+        AccountChangeActivityEvent activity = new AccountChangeActivityEvent(userId,
+                AccountChangeActivityType.ADDITIONAL_AUTHORIZATION_DISABLED, getBrowser(httpServletRequest),
+                ipAddress, getLocationFromIp(ipAddress), LocalDateTime.now());
+        writer.disable(userId, activity);
     }
 
     public AdditionalAuthorizationSettingsResponse getAdditionalAuthorizationSettings(Long userId) {
@@ -56,7 +49,6 @@ public class AdditionalAuthorizationService {
         return new AdditionalAuthorizationSettingsResponse(securitySettings.isAdditionalAuthorizationEnabled());
     }
 
-    @Transactional
     public void regenerateCode(Long userId, ConfirmPasswordDto confirmPasswordDto) {
         passwordValidator.validatePassword(userId, confirmPasswordDto);
 
@@ -66,11 +58,10 @@ public class AdditionalAuthorizationService {
         }
     }
 
-    public Boolean visibleAdditionalAuthorization(Long userId){
+    public Boolean visibleAdditionalAuthorization(Long userId) {
         return securitySettingsRepository.findByUserId(userId).isAdditionalAuthorizationVisible();
     }
 
-    @Transactional(noRollbackFor = InvalidPasswordException.class)
     public void confirmAdditionalAuthorizationCode(Long userId, ConfirmAuthorizationCodeDto confirmAuthorizationCodeDto) {
         SecuritySettings securitySettings = securitySettingsRepository.findByUserId(userId);
 
@@ -79,14 +70,14 @@ public class AdditionalAuthorizationService {
         }
 
         if (confirmAuthorizationCodeDto == null || confirmAuthorizationCodeDto.code() == null) {
-            securitySettings.setAdditionalAuthorizationVisible(true);
+            writer.setVisible(userId, true);
             throw new InvalidPasswordException("Authorization code is required");
         }
 
         if (!passwordEncoder.matches(confirmAuthorizationCodeDto.code(), securitySettings.getAdditionalAuthorizationCode())) {
-            securitySettings.setAdditionalAuthorizationVisible(true);
+            writer.setVisible(userId, true);
             throw new InvalidPasswordException("Incorrect authorization code");
         }
-        securitySettings.setAdditionalAuthorizationVisible(false);
+        writer.setVisible(userId, false);
     }
 }
