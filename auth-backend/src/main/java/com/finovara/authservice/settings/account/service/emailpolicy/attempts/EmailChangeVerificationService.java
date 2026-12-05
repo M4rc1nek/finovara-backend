@@ -13,7 +13,6 @@ import com.finovara.authservice.util.settings.account.AccountSettingsManager;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -29,15 +28,15 @@ public class EmailChangeVerificationService {
     private final AccountSettingsRepository accountSettingsRepository;
     private final AccountSettingsManager accountSettingsManager;
     private final VerificationCodeProperties properties;
+    private final EmailChangeCodeWriter codeWriter;
 
-    @Transactional
-    public int generateCode(AccountSettings settings, String pendingEmail) {
-        int code = secretGenerator.generateSecureCode();
-        settings.setEmailChangeCode(code);
-        settings.setEmailChangeCodeExpiresAt(LocalDateTime.now().plusMinutes(properties.getCodeExpirationMinutes()));
-        settings.setPendingEmail(pendingEmail);
-        accountSettingsRepository.save(settings);
-        return code;
+    public int generateCode() {
+        return secretGenerator.generateSecureCode();
+    }
+
+    public void saveCode(Long userId, String pendingEmail, int code) {
+        codeWriter.saveCode(userId, pendingEmail, code,
+                LocalDateTime.now().plusMinutes(properties.getCodeExpirationMinutes()));
     }
 
     public EmailChangeCodeData verifyCodeOrThrow(Long userId, Integer providedCode) {
@@ -55,7 +54,6 @@ public class EmailChangeVerificationService {
         return attemptsTemplate.getCurrent(context, accountSettingsRepository.getEmailChangeAttemptsByUserId(userId));
     }
 
-    @Transactional
     public void removeCode(AccountSettings settings) {
         settings.setEmailChangeCode(null);
         settings.setEmailChangeCodeExpiresAt(null);
