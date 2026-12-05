@@ -6,14 +6,16 @@ import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityTy
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
-import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -28,8 +30,7 @@ class EmailUpdateServiceTest {
     @Mock
     private OutboxService outboxService;
 
-    @Mock
-    private HttpServletRequest request;
+    private AccountChangeActivityEvent activity;
 
     @InjectMocks
     private EmailUpdateService emailUpdateService;
@@ -47,58 +48,64 @@ class EmailUpdateServiceTest {
         user.setId(USER_ID);
         user.setUsername(USERNAME);
         user.setEmail(OLD_EMAIL);
+        activity = new AccountChangeActivityEvent(USER_ID, AccountChangeActivityType.EMAIL_CHANGED,
+                "Chrome", "127.0.0.1", "Test", LocalDateTime.now());
 
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
-    @Test
-    void shouldUpdateUserEmailAndPersist() {
-        emailUpdateService.updateEmail(user, NEW_EMAIL, request);
+    @Nested
+    class UpdateEmail {
 
-        assertThat(user.getEmail()).isEqualTo(NEW_EMAIL);
-        verify(userRepository).save(user);
-    }
+        @Test
+        void shouldUpdateUserEmailAndPersist() {
+            emailUpdateService.updateEmail(user, NEW_EMAIL, activity);
 
-    @Test
-    void shouldSaveEmailNotificationToOutbox() {
-        emailUpdateService.updateEmail(user, NEW_EMAIL, request);
+            assertThat(user.getEmail()).isEqualTo(NEW_EMAIL);
+            verify(userRepository).save(user);
+        }
 
-        ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(outboxService).save(
-                eq("User"),
-                eq(USER_ID.toString()),
-                eq("notification.email.send"),
-                payloadCaptor.capture()
-        );
+        @Test
+        void shouldSaveEmailNotificationToOutbox() {
+            emailUpdateService.updateEmail(user, NEW_EMAIL, activity);
 
-        SendEmailEvent event = (SendEmailEvent) payloadCaptor.getValue();
-        assertThat(event.userId()).isEqualTo(USER_ID);
-        assertThat(event.username()).isEqualTo(USERNAME);
-        assertThat(event.email()).isEqualTo(NEW_EMAIL);
-    }
+            ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
+            verify(outboxService).save(
+                    eq("User"),
+                    eq(USER_ID.toString()),
+                    eq("notification.email.send"),
+                    payloadCaptor.capture()
+            );
 
-    @Test
-    void shouldSaveActivityEventToOutbox() {
-        emailUpdateService.updateEmail(user, NEW_EMAIL, request);
+            SendEmailEvent event = (SendEmailEvent) payloadCaptor.getValue();
+            assertThat(event.userId()).isEqualTo(USER_ID);
+            assertThat(event.username()).isEqualTo(USERNAME);
+            assertThat(event.email()).isEqualTo(NEW_EMAIL);
+        }
 
-        ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(outboxService).save(
-                eq("User"),
-                eq(USER_ID.toString()),
-                eq("account.changed"),
-                payloadCaptor.capture()
-        );
+        @Test
+        void shouldSaveActivityEventToOutbox() {
+            emailUpdateService.updateEmail(user, NEW_EMAIL, activity);
 
-        AccountChangeActivityEvent event = (AccountChangeActivityEvent) payloadCaptor.getValue();
-        assertThat(event.userId()).isEqualTo(USER_ID);
-        assertThat(event.type()).isEqualTo(AccountChangeActivityType.EMAIL_CHANGED);
-        assertThat(event.occurredAt()).isNotNull();
-    }
+            ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
+            verify(outboxService).save(
+                    eq("User"),
+                    eq(USER_ID.toString()),
+                    eq("account.changed"),
+                    payloadCaptor.capture()
+            );
 
-    @Test
-    void shouldSaveBothOutboxEventsExactlyOnce() {
-        emailUpdateService.updateEmail(user, NEW_EMAIL, request);
+            AccountChangeActivityEvent event = (AccountChangeActivityEvent) payloadCaptor.getValue();
+            assertThat(event.userId()).isEqualTo(USER_ID);
+            assertThat(event.type()).isEqualTo(AccountChangeActivityType.EMAIL_CHANGED);
+            assertThat(event.occurredAt()).isNotNull();
+        }
 
-        verify(outboxService, times(2)).save(any(), any(), any(), any());
+        @Test
+        void shouldSaveBothOutboxEventsExactlyOnce() {
+            emailUpdateService.updateEmail(user, NEW_EMAIL, activity);
+
+            verify(outboxService, times(2)).save(any(), any(), any(), any());
+        }
     }
 }
