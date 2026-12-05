@@ -41,10 +41,13 @@ public class InvitationResponseWriter {
 
     @Transactional
     public void accept(Long inviteeUserId, Long invitationId) {
-        SharedAccountInvitation invitation = loadActiveInvitation(inviteeUserId, invitationId);
+        SharedAccountInvitation invitationSnapshot = loadInvitation(inviteeUserId, invitationId);
+        ensureNotExpired(invitationSnapshot);
 
-        Long inviterUserId = invitation.getInviterUserId();
+        Long inviterUserId = invitationSnapshot.getInviterUserId();
 
+        lockUsers(inviterUserId, inviteeUserId);
+        SharedAccountInvitation invitation = loadActiveInvitationForUpdate(inviteeUserId, invitationId);
         invitationValidator.validateAcceptInvite(inviterUserId, inviteeUserId, invitationId);
 
         Map<Long, UserDataDto> users = loadUsers(inviterUserId, inviteeUserId);
@@ -90,9 +93,11 @@ public class InvitationResponseWriter {
 
     @Transactional
     public void reject(Long inviteeUserId, Long invitationId) {
-        SharedAccountInvitation invitation = loadActiveInvitation(inviteeUserId, invitationId);
-
-        Long inviterUserId = invitation.getInviterUserId();
+        SharedAccountInvitation invitationSnapshot = loadInvitation(inviteeUserId, invitationId);
+        ensureNotExpired(invitationSnapshot);
+        Long inviterUserId = invitationSnapshot.getInviterUserId();
+        lockUsers(inviterUserId, inviteeUserId);
+        SharedAccountInvitation invitation = loadActiveInvitationForUpdate(inviteeUserId, invitationId);
 
         Map<Long, UserDataDto> users = loadUsers(inviterUserId, inviteeUserId);
         UserDataDto inviter = requireUser(users, inviterUserId);
@@ -113,9 +118,9 @@ public class InvitationResponseWriter {
                 invitationId, inviterUserId, inviteeUserId);
     }
 
-    private SharedAccountInvitation loadActiveInvitation(Long inviteeUserId, Long invitationId) {
+    private SharedAccountInvitation loadActiveInvitationForUpdate(Long inviteeUserId, Long invitationId) {
         SharedAccountInvitation invitation = sharedAccountInvitationRepository
-                .findByIdAndInviteeUserId(invitationId, inviteeUserId)
+                .findByIdAndInviteeUserIdForUpdate(invitationId, inviteeUserId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Pending invitation not found"));
 
         if (invitation.hasExpired()) {
@@ -123,6 +128,23 @@ public class InvitationResponseWriter {
         }
 
         return invitation;
+    }
+
+    private SharedAccountInvitation loadInvitation(Long inviteeUserId, Long invitationId) {
+        return sharedAccountInvitationRepository.findByIdAndInviteeUserId(invitationId, inviteeUserId)
+                .orElseThrow(() -> new RequestedEntityNotFoundException("Pending invitation not found"));
+    }
+
+    private void ensureNotExpired(SharedAccountInvitation invitation) {
+        if (invitation.hasExpired()) {
+            throw new RequestedEntityNotFoundException("Pending invitation not found");
+        }
+    }
+
+    private void lockUsers(Long inviterUserId, Long inviteeUserId) {
+        if (userRepository.findAllByIdForUpdate(List.of(inviterUserId, inviteeUserId)).size() != 2) {
+            throw new RequestedEntityNotFoundException("User not found");
+        }
     }
 
     private Map<Long, UserDataDto> loadUsers(Long firstUserId, Long secondUserId) {
