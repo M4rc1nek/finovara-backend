@@ -7,11 +7,15 @@ import com.finovara.authservice.sharedaccount.model.SharedAccount;
 import com.finovara.authservice.sharedaccount.model.SharedAccountMember;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountRepository;
+import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.sharedaccount.SharedRole;
 import com.finovara.contracts.sharedaccount.event.deletion.NotificationSharedAccountDeletedEvent;
+import com.finovara.contracts.sharedaccount.event.deletion.NotificationSharedAccountLeftEvent;
+import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
+import com.finovara.contracts.mainaccount.activity.model.SharedAccountChangeHistoryActivityType;
 import com.finovara.contracts.sharedaccount.event.deletion.SharedAccountDeletedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +26,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
+import java.time.LocalDateTime;
+
+import static java.util.Optional.ofNullable;
 
 @Slf4j
 @Service
@@ -46,6 +53,25 @@ public class AccountRemovalTemplate {
                     new NotificationSharedAccountDeletedEvent(accountId, remainingUserId, actingUsername));
         });
         return result;
+    }
+
+    @Transactional
+    public void handleSharedAccountLeave(
+            Long accountId, Long actingUserId, String actingUsername) {
+        Optional<SharedAccountRemovalResult> result = handleSharedAccountRemoval(accountId, actingUserId);
+        result.ifPresent(removal -> {
+            Optional<User> coFounder = ofNullable(removal.users().getParticualUser(actingUserId));
+            coFounder.ifPresent(recipient -> outboxService.save("User", recipient.getId().toString(),
+                    "notification.shared-account.left",
+                    new NotificationSharedAccountLeftEvent(accountId, recipient.getId(), actingUsername)));
+        });
+
+        Optional<User> coFounder = result.map(removal -> removal.users().getParticualUser(actingUserId));
+        outboxService.save("User", actingUserId.toString(), "shared-account.changed",
+                new SharedAccountChangeHistoryActivityEvent(actingUserId,
+                        SharedAccountChangeHistoryActivityType.LEFT_SHARED_ACCOUNT, null,
+                        coFounder.map(User::getUsername).orElse(null),
+                        coFounder.map(User::getEmail).orElse(null), LocalDateTime.now()));
     }
 
     @Transactional
