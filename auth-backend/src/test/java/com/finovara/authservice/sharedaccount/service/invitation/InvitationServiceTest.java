@@ -11,7 +11,6 @@ import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepo
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
-import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +18,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -42,23 +43,23 @@ import static org.mockito.Mockito.when;
 class InvitationServiceTest {
 
     @Mock private SharedAccountMemberRepository memberRepository;
-    @Mock private OutboxService outboxService;
     @Mock private UserRepository userRepository;
     @Mock private SharedAccountInvitationRepository invitationRepository;
     @Mock private InvitationValidator invitationValidator;
+    @Mock private InvitationPersistenceWriter persistenceWriter;
     @Mock private AdditionalAuthorizationService authorizationService;
     @Mock private AdditionalAuthorizationCodeResolver codeResolver;
-    private InvitationWriter writer;
+    @InjectMocks private InvitationOperations operations;
     private InvitationService service;
 
     @BeforeEach
     void setUp() {
-        writer = new InvitationWriter(invitationRepository, invitationValidator, userRepository, outboxService);
-        service = new InvitationService(memberRepository, userRepository, invitationRepository, writer, authorizationService, codeResolver);
+        service = new InvitationService(memberRepository, userRepository, invitationRepository, operations,
+                authorizationService, codeResolver);
         ReflectionTestUtils.setField(service, "pageSize", 20);
         ReflectionTestUtils.setField(service, "invitationPageSize", 10);
         ReflectionTestUtils.setField(service, "minSearchQueryLength", 3);
-        ReflectionTestUtils.setField(writer, "invitationExpirationHours", 24);
+        ReflectionTestUtils.setField(operations, "invitationExpirationHours", 24);
     }
 
     @Nested
@@ -114,9 +115,7 @@ class InvitationServiceTest {
             service.sendInvitation(1L, 2L, "code");
 
             verify(invitationValidator).validateSendInvitation(1L, 2L);
-            verify(invitationRepository).save(any(SharedAccountInvitation.class));
-            verify(outboxService).save(eq("User"), eq("1"), eq("shared-account.changed"), any());
-            verify(outboxService).save(eq("User"), eq("1"), eq("notification.shared-account.invitation-sent"), any());
+            verify(persistenceWriter).send(eq(1L), eq(2L), any(), any(), eq(inviter), eq(invitee));
         }
 
         @Test
@@ -132,10 +131,11 @@ class InvitationServiceTest {
             UserDataDto inviter = new UserDataDto(1L, "anna", "a@x.com", null);
             UserDataDto invitee = new UserDataDto(2L, "bob", "b@x.com", null);
             when(userRepository.findBasicInfoByIds(List.of(1L, 2L))).thenReturn(List.of(inviter, invitee));
-            when(invitationRepository.save(any(SharedAccountInvitation.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
+            doThrow(new DataIntegrityViolationException("duplicate"))
+                    .when(persistenceWriter).send(eq(1L), eq(2L), any(), any(), eq(inviter), eq(invitee));
 
             assertThrows(EntityAlreadyExistsException.class, () -> service.sendInvitation(1L, 2L, "code"));
-            verifyNoInteractions(outboxService);
+            verify(persistenceWriter).send(eq(1L), eq(2L), any(), any(), eq(inviter), eq(invitee));
         }
     }
 
