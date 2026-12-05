@@ -13,7 +13,6 @@ import com.finovara.authservice.util.settings.account.AccountSettingsManager;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -29,14 +28,14 @@ public class PasswordResetVerificationService {
     private final AccountSettingsRepository accountSettingsRepository;
     private final AccountSettingsManager accountSettingsManager;
     private final VerificationCodeProperties properties;
+    private final PasswordResetCodeWriter codeWriter;
 
-    @Transactional
-    public int generateCode(AccountSettings settings) {
-        int code = secretGenerator.generateSecureCode();
-        settings.setResetPasswordCode(code);
-        settings.setResetPasswordCodeExpiresAt(LocalDateTime.now().plusMinutes(properties.getCodeExpirationMinutes()));
-        accountSettingsRepository.save(settings);
-        return code;
+    public int generateCode() {
+        return secretGenerator.generateSecureCode();
+    }
+
+    public void saveCode(Long userId, int code) {
+        codeWriter.saveCode(userId, code, LocalDateTime.now().plusMinutes(properties.getCodeExpirationMinutes()));
     }
 
     public VerificationCodeData verifyCodeOrThrow(String email, Integer providedCode) {
@@ -54,7 +53,6 @@ public class PasswordResetVerificationService {
         return attemptsTemplate.getCurrent(context, accountSettingsRepository.getPasswordResetAttemptsByUserEmail(email));
     }
 
-    @Transactional
     public void removeCode(AccountSettings settings) {
         settings.setResetPasswordCode(null);
         settings.setResetPasswordCodeExpiresAt(null);
