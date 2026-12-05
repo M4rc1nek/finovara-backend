@@ -41,7 +41,7 @@ class SharedAccountDeletionServiceTest {
         @Test
         void shouldThrowExceptionWhenUserHasNoMembership() {
             when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(User.builder().id(1L).build());
-            when(memberRepository.findByUserId(1L)).thenReturn(Optional.empty());
+            when(memberRepository.findSharedAccountIdByUserId(1L)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.leaveSharedAccount(1L, new ConfirmPasswordDto("password")));
             verifyNoInteractions(passwordValidator, removalTemplate, outboxService);
@@ -52,14 +52,12 @@ class SharedAccountDeletionServiceTest {
             User user = User.builder().id(1L).username("anna").email("a@x.com").build();
             SharedAccountMember member = SharedAccountMember.builder().sharedAccount(SharedAccount.builder().id(10L).build()).build();
             when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(user);
-            when(memberRepository.findByUserId(1L)).thenReturn(Optional.of(member));
-            when(removalTemplate.handleSharedAccountRemoval(10L, 1L)).thenReturn(Optional.empty());
+            when(memberRepository.findSharedAccountIdByUserId(1L)).thenReturn(Optional.of(10L));
 
             service.leaveSharedAccount(1L, new ConfirmPasswordDto("password"));
 
             verify(passwordValidator).validatePassword(any(), any());
-            verify(removalTemplate).handleSharedAccountRemoval(10L, 1L);
-            verify(outboxService).save(any(), any(), any(), any());
+            verify(removalTemplate).handleSharedAccountLeave(10L, 1L, "anna");
         }
     }
 }
