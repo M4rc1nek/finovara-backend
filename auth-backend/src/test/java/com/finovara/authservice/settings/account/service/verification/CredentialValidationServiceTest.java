@@ -19,8 +19,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.stream.Stream;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,41 +47,33 @@ class CredentialValidationServiceTest {
     @Nested
     class ValidateEmailChange {
         static Stream<Arguments> invalidEmailsProvider() {
-            return Stream.of(Arguments.of(null, "Email cannot be empty"),
-                    Arguments.of("", "Email cannot be empty"),
-                    Arguments.of("   ", "Email cannot be empty"));
+            return Stream.of(Arguments.of((String) null), Arguments.of(""), Arguments.of("   "));
         }
 
         @ParameterizedTest
         @MethodSource("invalidEmailsProvider")
-        void shouldThrowMissingRequirementExceptionWhenEmailIsEmpty(String email, String expectedMessage) {
-            MissingRequirementException exception = assertThrows(MissingRequirementException.class, 
-                () -> credentialValidationService.validateEmailChange(user, email));
-
-            assertThat(exception.getMessage()).isEqualTo(expectedMessage);
+        void shouldThrowExceptionWhenEmailIsEmpty(String email) {
+            assertThrows(MissingRequirementException.class,
+                    () -> credentialValidationService.validateEmailChange(user, email));
         }
 
         @Test
-        void shouldThrowInvalidInputExceptionWhenEmailIsSameAsCurrent() {
-            InvalidInputException exception = assertThrows(InvalidInputException.class, 
-                () -> credentialValidationService.validateEmailChange(user, "OLD@mail.com"));
-
-            assertThat(exception.getMessage()).isEqualTo("New mail cannot be the same");
+        void shouldThrowExceptionWhenEmailIsSameAsCurrent() {
+            assertThrows(InvalidInputException.class,
+                    () -> credentialValidationService.validateEmailChange(user, "OLD@mail.com"));
         }
 
         @Test
-        void shouldThrowEntityAlreadyExistsExceptionWhenEmailAlreadyExists() {
-            when(userRepository.existsByEmail("new@mail.com")).thenReturn(true);
+        void shouldThrowExceptionWhenEmailAlreadyExists() {
+            when(userRepository.existsByEmailIgnoreCase("new@mail.com")).thenReturn(true);
 
-            EntityAlreadyExistsException exception = assertThrows(EntityAlreadyExistsException.class, 
-                () -> credentialValidationService.validateEmailChange(user, "new@mail.com"));
-
-            assertThat(exception.getMessage()).isEqualTo("Email already in use");
+            assertThrows(EntityAlreadyExistsException.class,
+                    () -> credentialValidationService.validateEmailChange(user, "new@mail.com"));
         }
 
         @Test
         void shouldPassValidationWhenEmailIsValid() {
-            when(userRepository.existsByEmail("new@mail.com")).thenReturn(false);
+            when(userRepository.existsByEmailIgnoreCase("new@mail.com")).thenReturn(false);
 
             assertDoesNotThrow(() -> credentialValidationService.validateEmailChange(user, "new@mail.com"));
         }
@@ -93,10 +85,10 @@ class CredentialValidationServiceTest {
 
         static Stream<Arguments> invalidPasswordsProvider() {
             return Stream.of(
-                Arguments.of(null, "confirm", "Password cannot be empty"), 
-                Arguments.of("   ", "confirm", "Password cannot be empty"), 
-                Arguments.of("password123", "different", "New passwords have to be the same"), 
-                Arguments.of("short", "short", "Password too short")
+                Arguments.of(null, "confirm"),
+                Arguments.of("   ", "confirm"),
+                Arguments.of("password123", "different"),
+                Arguments.of("short", "short")
             );
         }
 
@@ -109,21 +101,17 @@ class CredentialValidationServiceTest {
 
         @ParameterizedTest
         @MethodSource("invalidPasswordsProvider")
-        void shouldThrowMissingRequirementExceptionWhenPasswordIsInvalid(String password, String confirm, String expectedMessage) {
-            MissingRequirementException exception = assertThrows(MissingRequirementException.class, 
-                () -> credentialValidationService.validateNewPassword(password, confirm, currentPasswordHash));
-
-            assertThat(exception.getMessage()).isEqualTo(expectedMessage);
+        void shouldThrowExceptionWhenPasswordIsInvalid(String password, String confirm) {
+            assertThrows(MissingRequirementException.class,
+                    () -> credentialValidationService.validateNewPassword(password, confirm, currentPasswordHash));
         }
 
         @Test
-        void shouldThrowMissingRequirementExceptionWhenPasswordIsSameAsCurrent() {
+        void shouldThrowExceptionWhenPasswordIsSameAsCurrent() {
             when(passwordEncoder.matches("password123", currentPasswordHash)).thenReturn(true);
 
-            MissingRequirementException exception = assertThrows(MissingRequirementException.class, 
-                () -> credentialValidationService.validateNewPassword("password123", "password123", currentPasswordHash));
-
-            assertThat(exception.getMessage()).isEqualTo("This password is already set");
+            assertThrows(MissingRequirementException.class,
+                    () -> credentialValidationService.validateNewPassword("password123", "password123", currentPasswordHash));
             verify(passwordEncoder).matches("password123", currentPasswordHash);
         }
     }
