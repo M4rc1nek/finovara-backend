@@ -5,10 +5,11 @@ import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
 import com.finovara.contracts.outbox.OutboxService;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -30,7 +31,13 @@ class InvitationExpirationServiceTest {
     @Mock
     private OutboxService outboxService;
     @InjectMocks
+    private InvitationExpirationWriter writer;
     private InvitationExpirationService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new InvitationExpirationService(invitationRepository, writer);
+    }
 
     @Nested
     class ExpireBatch {
@@ -41,7 +48,7 @@ class InvitationExpirationServiceTest {
             int result = service.expireBatch(NOW, 10);
 
             assertEquals(0, result);
-            verify(invitationRepository, never()).findByIds(any());
+            verify(invitationRepository, never()).findByIdsForUpdate(any());
             verifyNoInteractions(outboxService);
         }
 
@@ -49,9 +56,11 @@ class InvitationExpirationServiceTest {
         void shouldDeleteExpiredInvitationsAndPublishEventsWhenInvitationsExist() {
             ExpiredInvitationDto first = new ExpiredInvitationDto(1L, 10L, "anna");
             ExpiredInvitationDto second = new ExpiredInvitationDto(2L, 11L, "bob");
-            List<SharedAccountInvitation> entities = List.of(new SharedAccountInvitation(), new SharedAccountInvitation());
+            List<SharedAccountInvitation> entities = List.of(
+                    SharedAccountInvitation.builder().id(1L).build(),
+                    SharedAccountInvitation.builder().id(2L).build());
             when(invitationRepository.findExpired(eq(NOW), any())).thenReturn(List.of(first, second));
-            when(invitationRepository.findByIds(List.of(1L, 2L))).thenReturn(entities);
+            when(invitationRepository.findByIdsForUpdate(List.of(1L, 2L))).thenReturn(entities);
 
             int result = service.expireBatch(NOW, 2);
 
