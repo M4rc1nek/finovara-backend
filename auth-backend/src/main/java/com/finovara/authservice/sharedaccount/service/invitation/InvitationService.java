@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -23,7 +22,7 @@ public class InvitationService {
     private final SharedAccountMemberRepository sharedAccountMemberRepository;
     private final UserRepository userRepository;
     private final SharedAccountInvitationRepository sharedAccountInvitationRepository;
-    private final InvitationWriter invitationWriter;
+    private final InvitationOperations invitationOperations;
     private final AdditionalAuthorizationService additionalAuthorizationService;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
 
@@ -36,7 +35,6 @@ public class InvitationService {
     @Value("${shared-account.min-search-query}")
     private int minSearchQueryLength;
 
-    @Transactional(readOnly = true)
     public List<UserDataDto> searchUser(String query, Long currentUserId, int page) {
         if (query == null || query.trim().length() < minSearchQueryLength) {
             return List.of();
@@ -52,7 +50,7 @@ public class InvitationService {
 
     public void sendInvitation(Long inviterUserId, Long inviteeUserId, String authorizationCode) {
         additionalAuthorizationService.confirmAdditionalAuthorizationCode(inviterUserId, additionalAuthorizationCodeResolver.resolve(authorizationCode));
-        invitationWriter.send(inviterUserId, inviteeUserId);
+        invitationOperations.send(inviterUserId, inviteeUserId);
     }
 
     public List<InvitationResponse> getPendingInvitations(Long userId, int page) {
