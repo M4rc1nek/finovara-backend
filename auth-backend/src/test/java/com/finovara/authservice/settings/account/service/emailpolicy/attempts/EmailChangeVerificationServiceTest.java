@@ -4,10 +4,12 @@ import com.finovara.authservice.settings.account.dto.AttemptsDto;
 import com.finovara.authservice.settings.account.dto.EmailChangeCodeData;
 import com.finovara.authservice.settings.account.model.AccountSettings;
 import com.finovara.authservice.settings.account.repository.AccountSettingsRepository;
+import com.finovara.authservice.settings.account.service.emailpolicy.attempts.EmailChangeCodeWriter;
 import com.finovara.authservice.util.attempts.VerificationCodeAttemptsTemplate;
 import com.finovara.authservice.util.attempts.VerificationCodeVerifier;
 import com.finovara.authservice.util.attempts.properties.VerificationCodeProperties;
 import com.finovara.authservice.util.authorization.generator.SecretGenerator;
+import com.finovara.authservice.util.settings.account.AccountSettingsManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,6 +35,8 @@ class EmailChangeVerificationServiceTest {
     @Mock private VerificationCodeVerifier verificationCodeVerifier;
     @Mock private VerificationCodeAttemptsTemplate attemptsTemplate;
     @Mock private AccountSettingsRepository accountSettingsRepository;
+    @Mock private AccountSettingsManager accountSettingsManager;
+    @Mock private EmailChangeCodeWriter codeWriter;
     @Mock private VerificationCodeProperties properties;
     @Mock private AccountSettings settings;
     @InjectMocks private EmailChangeVerificationService service;
@@ -39,16 +44,21 @@ class EmailChangeVerificationServiceTest {
     @Nested
     class GenerateCode {
         @Test
-        void shouldGeneratePersistAndReturnCodeWhenPendingEmailIsProvided() {
+        void shouldGenerateCode() {
             when(secretGenerator.generateSecureCode()).thenReturn(123456);
-            when(properties.getCodeExpirationMinutes()).thenReturn(15);
 
-            int result = service.generateCode(settings, "new@example.com");
+            int result = service.generateCode();
 
             assertEquals(123456, result);
-            verify(settings).setEmailChangeCode(123456);
-            verify(settings).setPendingEmail("new@example.com");
-            verify(accountSettingsRepository).save(settings);
+        }
+
+        @Test
+        void shouldDelegateCodePersistenceToWriter() {
+            when(properties.getCodeExpirationMinutes()).thenReturn(15);
+
+            service.saveCode(1L, "new@example.com", 123456);
+
+            verify(codeWriter).saveCode(eq(1L), eq("new@example.com"), anyInt(), any());
         }
     }
 
