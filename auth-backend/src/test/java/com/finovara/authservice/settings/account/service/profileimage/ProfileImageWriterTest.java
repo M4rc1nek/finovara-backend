@@ -7,6 +7,7 @@ import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.authservice.riskverification.service.RiskGuardService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -30,11 +31,15 @@ class ProfileImageWriterTest {
     @InjectMocks
     private ProfileImageWriter writer;
 
-    @Test
-    void shouldRejectResetWhenProfileImageIsAlreadyDefault() {
-        User user = User.builder().profileImagePath("uploads/UserProf.png").build();
-        when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
+    @Nested
+    class ResetProfileImage {
 
-        assertThrows(InvalidInputException.class, () -> writer.reset(1L, request, "event"));
+        @Test
+        void shouldThrowExceptionWhenProfileImageIsAlreadyDefault() {
+            User user = User.builder().profileImagePath("uploads/UserProf.png").build();
+            when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
+
+            assertThrows(InvalidInputException.class, () -> writer.reset(1L, "uploads", null));
+        }
     }
 }

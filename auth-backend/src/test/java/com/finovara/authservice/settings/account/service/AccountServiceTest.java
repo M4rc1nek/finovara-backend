@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -43,14 +44,12 @@ class AccountServiceTest {
     private RiskGuardService riskGuardService;
     @Mock
     private HttpServletRequest request;
-    private AccountWriter writer;
-    private AccountService service;
+    @InjectMocks private AccountWriter writer;
+    @InjectMocks private AccountService service;
     private User user;
 
     @BeforeEach
     void setUp() {
-        writer = new AccountWriter(userRepository, userManagerService, outboxService, riskGuardService);
-        service = new AccountService(userManagerService, writer, authorizationService, codeResolver);
         user = User.builder().id(1L).username("anna").email("a@x.com").createdAt(LocalDateTime.of(2026, 1, 1, 0, 0)).build();
     }
 
@@ -74,7 +73,7 @@ class AccountServiceTest {
         @Test
         void shouldThrowExceptionWhenUsernameAlreadyExistsBeforeRiskCheck() {
             AccountSettingsDto dto = new AccountSettingsDto("bob", null, null, null, "code", "event");
-            when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
+            when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(user);
             when(userRepository.existsByUsername("bob")).thenReturn(true);
 
             assertThrows(EntityAlreadyExistsException.class, () -> service.updateUsername(dto, 1L, request));

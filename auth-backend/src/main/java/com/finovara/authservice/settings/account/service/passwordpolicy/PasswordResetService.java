@@ -13,7 +13,6 @@ import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundExceptio
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -22,13 +21,12 @@ public class PasswordResetService {
     private final CredentialValidationService credentialValidationService;
     private final PasswordResetVerificationService passwordResetVerificationService;
     private final VerificationCodeEmailSender verificationCodeEmailSender;
-    private final PasswordResetWriter passwordResetWriter;
+    private final PasswordResetOperations passwordResetOperations;
     private final UserRepository userRepository;
 
-    @Transactional
     public void requestPasswordReset(PasswordResetRequestDto dto) {
         userRepository.findUserByEmail(dto.email())
-                .ifPresent(user -> generateAndSendPasswordResetCode(user, user.getEmail()));
+                .ifPresent(this::generateAndSendPasswordResetCode);
     }
 
     public AttemptsDto confirmPasswordReset(PasswordResetConfirmDto dto, HttpServletRequest request) {
@@ -41,14 +39,15 @@ public class PasswordResetService {
 
         AttemptsDto attemptsDto = passwordResetVerificationService.getCurrentAttempts(dto.email());
 
-        passwordResetWriter.resetPassword(user.getId(), verifiedCode.code(), dto.newPassword(), request);
+        passwordResetOperations.resetPassword(user.getId(), verifiedCode.code(), dto.newPassword(), request);
 
         return attemptsDto;
     }
 
-    private void generateAndSendPasswordResetCode(User user, String email) {
-        int code = passwordResetVerificationService.generateCode(user.getAccountSettings());
-        verificationCodeEmailSender.sendPasswordResetCode(user, email, code);
+    private void generateAndSendPasswordResetCode(User user) {
+        int code = passwordResetVerificationService.generateCode();
+        verificationCodeEmailSender.sendPasswordResetCode(user, user.getEmail(), code);
+        passwordResetVerificationService.saveCode(user.getId(), code);
     }
 
     private void validatePasswordReset(User user, PasswordResetConfirmDto dto) {

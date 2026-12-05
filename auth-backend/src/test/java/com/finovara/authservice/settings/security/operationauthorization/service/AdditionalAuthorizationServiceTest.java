@@ -7,23 +7,19 @@ import com.finovara.authservice.settings.security.operationauthorization.dto.Add
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
 import com.finovara.contracts.user.authorization.dto.ConfirmAuthorizationCodeDto;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
-import com.finovara.contracts.user.clientdata.browser.UserBrowser;
-import com.finovara.contracts.user.clientdata.ip.ClientIp;
-import com.finovara.contracts.user.clientdata.location.UserLocation;
 import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
 import com.finovara.contracts.exception.forbidden.InvalidPasswordException;
 import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
 import com.finovara.contracts.outbox.OutboxService;
-import jakarta.servlet.http.HttpServletRequest;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
+import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -44,9 +39,9 @@ import static org.mockito.Mockito.when;
 class AdditionalAuthorizationServiceTest {
 
     private static final Long USER_ID = 1L;
-    private static final String IP_ADDRESS = "192.168.0.1";
+    private static final String IP_ADDRESS = "127.0.0.1";
     private static final String BROWSER = "Chrome";
-    private static final String LOCATION = "Warsaw, PL";
+    private static final String LOCATION = "Localhost";
 
     @Mock
     private SecuritySettingsRepository securitySettingsRepository;
@@ -62,43 +57,17 @@ class AdditionalAuthorizationServiceTest {
 
     @Mock
     private OutboxService outboxService;
-
     @Mock
-    private HttpServletRequest httpServletRequest;
+    private AdditionalAuthorizationWriter writer;
 
-    private AdditionalAuthorizationService additionalAuthorizationService;
-
-    private MockedStatic<ClientIp> clientIpMockedStatic;
-    private MockedStatic<UserBrowser> userBrowserMockedStatic;
-    private MockedStatic<UserLocation> userLocationMockedStatic;
+    private MockHttpServletRequest httpServletRequest;
+    @InjectMocks private AdditionalAuthorizationService additionalAuthorizationService;
 
     @BeforeEach
     void setUp() {
-        additionalAuthorizationService = new AdditionalAuthorizationService(
-                passwordEncoder, securitySettingsRepository, passwordValidator, outboxService);
-    }
-
-    private void mockClientDataUtils() {
-        clientIpMockedStatic = mockStatic(ClientIp.class);
-        userBrowserMockedStatic = mockStatic(UserBrowser.class);
-        userLocationMockedStatic = mockStatic(UserLocation.class);
-
-        clientIpMockedStatic.when(() -> ClientIp.getClientIpAddress(httpServletRequest)).thenReturn(IP_ADDRESS);
-        userBrowserMockedStatic.when(() -> UserBrowser.getBrowser(httpServletRequest)).thenReturn(BROWSER);
-        userLocationMockedStatic.when(() -> UserLocation.getLocationFromIp(IP_ADDRESS)).thenReturn(LOCATION);
-    }
-
-    @AfterEach
-    void tearDown() {
-        if (clientIpMockedStatic != null) {
-            clientIpMockedStatic.close();
-        }
-        if (userBrowserMockedStatic != null) {
-            userBrowserMockedStatic.close();
-        }
-        if (userLocationMockedStatic != null) {
-            userLocationMockedStatic.close();
-        }
+        httpServletRequest = new MockHttpServletRequest();
+        httpServletRequest.setRemoteAddr(IP_ADDRESS);
+        httpServletRequest.addHeader("User-Agent", BROWSER + "/120.0");
     }
 
     @Nested
@@ -113,28 +82,20 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldDisableAdditionalAuthorizationWhenEnabledFalse() {
-            mockClientDataUtils();
             AdditionalAuthorizationRequest request = new AdditionalAuthorizationRequest(false, confirmPasswordDto);
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
-
             additionalAuthorizationService.saveAdditionalAuthorization(USER_ID, request, httpServletRequest);
 
             verify(passwordValidator, times(1)).validatePassword(USER_ID, confirmPasswordDto);
-            verify(securitySettings, times(1)).setAdditionalAuthorizationEnabled(false);
-            verify(securitySettings, times(1)).setAdditionalAuthorizationCode(null);
-            verify(securitySettingsRepository, times(1)).save(securitySettings);
+            verify(writer).disable(eq(USER_ID), any());
         }
 
         @Test
         void shouldPublishDisabledEventWhenEnabledFalse() {
-            mockClientDataUtils();
             AdditionalAuthorizationRequest request = new AdditionalAuthorizationRequest(false, confirmPasswordDto);
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
-
             additionalAuthorizationService.saveAdditionalAuthorization(USER_ID, request, httpServletRequest);
 
             ArgumentCaptor<AccountChangeActivityEvent> eventCaptor = ArgumentCaptor.forClass(AccountChangeActivityEvent.class);
-            verify(outboxService, times(1)).save(eq("User"), eq(USER_ID.toString()), eq("account.changed"), eventCaptor.capture());
+            verify(writer).disable(eq(USER_ID), eventCaptor.capture());
 
             AccountChangeActivityEvent publishedEvent = eventCaptor.getValue();
             assertEquals(AccountChangeActivityType.ADDITIONAL_AUTHORIZATION_DISABLED, publishedEvent.type());
@@ -151,8 +112,7 @@ class AdditionalAuthorizationServiceTest {
             additionalAuthorizationService.saveAdditionalAuthorization(USER_ID, request, httpServletRequest);
 
             verify(passwordValidator, times(1)).validatePassword(USER_ID, confirmPasswordDto);
-            verify(securitySettingsRepository, never()).findByUserId(any());
-            verify(securitySettingsRepository, never()).save(any());
+            verify(writer, never()).disable(any(), any());
         }
 
         @Test
@@ -278,31 +238,29 @@ class AdditionalAuthorizationServiceTest {
         }
 
         @Test
-        void shouldMarkVisibleAndThrowExceptionWhenDtoIsNullAndAuthorizationEnabled() {
+        void shouldThrowExceptionWhenDtoIsNullAndAuthorizationIsEnabled() {
             when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(true);
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, null));
 
-            verify(securitySettings).setAdditionalAuthorizationVisible(true);
-            verify(securitySettings, never()).setAdditionalAuthorizationVisible(false);
-            verify(securitySettingsRepository, never()).save(any());
+            verify(writer).setVisible(USER_ID, true);
+            verify(writer, never()).setVisible(USER_ID, false);
         }
 
         @Test
-        void shouldMarkVisibleAndThrowExceptionWhenCodeIsNullAndAuthorizationEnabled() {
+        void shouldThrowExceptionWhenCodeIsNullAndAuthorizationIsEnabled() {
             when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(true);
             ConfirmAuthorizationCodeDto dto = new ConfirmAuthorizationCodeDto(null);
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, dto));
 
-            verify(securitySettings).setAdditionalAuthorizationVisible(true);
-            verify(securitySettingsRepository, never()).save(any());
+            verify(writer).setVisible(USER_ID, true);
         }
 
         @Test
-        void shouldMarkVisibleAndThrowExceptionWhenCodeDoesNotMatch() {
+        void shouldThrowExceptionWhenCodeDoesNotMatch() {
             when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(true);
             when(securitySettings.getAdditionalAuthorizationCode()).thenReturn("encodedCode");
@@ -311,8 +269,7 @@ class AdditionalAuthorizationServiceTest {
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, dto));
 
-            verify(securitySettings).setAdditionalAuthorizationVisible(true);
-            verify(securitySettingsRepository, never()).save(any());
+            verify(writer).setVisible(USER_ID, true);
         }
     }
 }

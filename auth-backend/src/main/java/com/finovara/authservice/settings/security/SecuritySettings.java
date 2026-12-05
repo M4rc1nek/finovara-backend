@@ -55,4 +55,15 @@ public class SecuritySettings {
     @Version
     @Column(nullable = false)
     private Long version;
+
+    public void applyTwoFactorState(SecuritySettings source) {
+        twoFactorEnabled = source.twoFactorEnabled;
+        twoFactorSecret = source.twoFactorSecret;
+        twoFactorPendingSecret = source.twoFactorPendingSecret;
+        twoFactorPendingExpiresAt = source.twoFactorPendingExpiresAt;
+        twoFactorBackupCodes = source.twoFactorBackupCodes;
+        twoFactorFailedAttempts = source.twoFactorFailedAttempts;
+        twoFactorLockedUntil = source.twoFactorLockedUntil;
+        twoFactorLastUsedStep = source.twoFactorLastUsedStep;
+    }
 }

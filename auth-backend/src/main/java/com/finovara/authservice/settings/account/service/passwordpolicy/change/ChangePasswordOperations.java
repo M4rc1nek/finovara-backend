@@ -9,26 +9,25 @@ import com.finovara.contracts.securitymonitoring.model.RiskTriggerType;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class ChangePasswordWriter {
+public class ChangePasswordOperations {
 
     private final UserManagerService userManagerService;
     private final CredentialValidationService credentialValidationService;
     private final PasswordUpdateService passwordUpdateService;
+    private final PasswordUpdateWriter passwordUpdateWriter;
     private final RiskGuardService riskGuardService;
 
-    @Transactional
     public void changePassword(Long userId, ChangePasswordDto changePasswordDto, HttpServletRequest request) {
-        User user = userManagerService.getUserByIdForUpdateOrThrow(userId);
+        User user = userManagerService.getUserByIdOrThrow(userId);
         String newPassword = changePasswordDto.newPassword();
 
         credentialValidationService.validateNewPassword(newPassword, changePasswordDto.confirmNewPassword(), user.getPassword());
 
         riskGuardService.guard(userId, RiskTriggerType.PASSWORD_CHANGED, user.getEmail(), changePasswordDto.riskVerificationSourceEventId(), request);
 
-        passwordUpdateService.updatePassword(user, newPassword, request);
+        passwordUpdateWriter.update(passwordUpdateService.prepare(userId, newPassword, request));
     }
 }

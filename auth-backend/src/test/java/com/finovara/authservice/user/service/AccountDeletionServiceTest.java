@@ -1,80 +1,61 @@
 package com.finovara.authservice.user.service;
 
-import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
-import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
-import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
-import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
-import com.finovara.authservice.util.deletion.AccountRemovalTemplate;
-import com.finovara.authservice.util.user.UserIdentityDto;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
-import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AccountDeletionServiceTest {
 
-    @Mock private UserRepository userRepository;
-    @Mock private OutboxService outboxService;
     @Mock private PasswordValidator passwordValidator;
-    @Mock private SharedAccountMemberRepository memberRepository;
-    @Mock private SharedAccountInvitationRepository invitationRepository;
-    @Mock private AccountRemovalTemplate removalTemplate;
+    @Mock private AccountDeletionWriter accountDeletionWriter;
+
     @InjectMocks private AccountDeletionService service;
 
     @Nested
     class DeleteAccount {
         @Test
-        void shouldDeleteAccountAndPublishEventsWhenUserExists() {
-            when(userRepository.findUserDataById(1L))
-                    .thenReturn(Optional.of(new UserIdentityDto(1L, "anna", "a@x.com")));
-            when(memberRepository.findByUserId(1L)).thenReturn(Optional.empty());
-            when(invitationRepository.findAllInvolvingUsers(List.of(1L))).thenReturn(List.of(new SharedAccountInvitation()));
+        void shouldDeleteAccountAfterPasswordValidation() {
+            ConfirmPasswordDto dto = new ConfirmPasswordDto("password");
 
-            service.deleteAccount(new ConfirmPasswordDto("password"), 1L);
+            service.deleteAccount(dto, 1L);
 
-            verify(passwordValidator).validatePassword(eq(1L), any(ConfirmPasswordDto.class));
-            verify(invitationRepository).deleteAll(any());
-            verify(outboxService, times(2)).save(any(), any(), any(), any());
-            verify(userRepository).deleteById(1L);
+            verify(passwordValidator).validatePassword(1L, dto);
+            verify(accountDeletionWriter).deleteAccount(1L);
         }
 
         @Test
-        void shouldThrowExceptionWhenUserDoesNotExist() {
-            when(userRepository.findUserDataById(1L)).thenReturn(Optional.empty());
+        void shouldThrowExceptionWhenPasswordValidationCannotFindUser() {
+            doThrow(new RequestedEntityNotFoundException("User not found"))
+                    .when(passwordValidator).validatePassword(eq(1L), any());
 
-            assertThrows(RequestedEntityNotFoundException.class, () -> service.deleteAccount(new ConfirmPasswordDto("password"), 1L));
-            verifyNoInteractions(passwordValidator, memberRepository, invitationRepository, outboxService, removalTemplate);
+            assertThrows(RequestedEntityNotFoundException.class,
+                    () -> service.deleteAccount(new ConfirmPasswordDto("password"), 1L));
+            verify(accountDeletionWriter, never()).deleteAccount(any());
         }
 
         @Test
-        void shouldNotDeleteAccountWhenPasswordValidationFails() {
-            when(userRepository.findUserDataById(1L))
-                    .thenReturn(Optional.of(new UserIdentityDto(1L, "anna", "a@x.com")));
-            doThrow(new IllegalArgumentException()).when(passwordValidator).validatePassword(eq(1L), any());
+        void shouldThrowExceptionWhenPasswordValidationFails() {
+            doThrow(new IllegalArgumentException())
+                    .when(passwordValidator).validatePassword(eq(1L), any());
 
-            assertThrows(IllegalArgumentException.class, () -> service.deleteAccount(new ConfirmPasswordDto("password"), 1L));
-            verify(userRepository, never()).deleteById(1L);
-            verifyNoInteractions(memberRepository, invitationRepository, outboxService, removalTemplate);
+            assertThrows(IllegalArgumentException.class,
+                    () -> service.deleteAccount(new ConfirmPasswordDto("password"), 1L));
+            verify(accountDeletionWriter, never()).deleteAccount(any());
         }
     }
 }

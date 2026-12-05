@@ -2,7 +2,6 @@ package com.finovara.authservice.settings.security.operationauthorization.servic
 
 import com.finovara.authservice.settings.account.dto.AttemptsDto;
 import com.finovara.authservice.settings.account.service.verification.VerificationCodeEmailSender;
-import com.finovara.authservice.settings.security.SecuritySettings;
 import com.finovara.authservice.settings.security.SecuritySettingsRepository;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeData;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationEmailCodeRequest;
@@ -14,15 +13,22 @@ import com.finovara.authservice.util.attempts.VerificationCodeVerifier;
 import com.finovara.authservice.util.attempts.dto.AttemptsContext;
 import com.finovara.authservice.util.attempts.properties.VerificationCodeProperties;
 import com.finovara.authservice.util.authorization.generator.SecretGenerator;
-import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
 import com.finovara.authservice.util.user.service.UserManagerService;
+import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
+
+import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
+import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
+
+import static com.finovara.contracts.user.clientdata.browser.UserBrowser.getBrowser;
+import static com.finovara.contracts.user.clientdata.ip.ClientIp.getClientIpAddress;
+import static com.finovara.contracts.user.clientdata.location.UserLocation.getLocationFromIp;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +38,7 @@ public class AdditionalAuthorizationEmailVerificationService {
 
     private final VerificationCodeEmailSender verificationCodeEmailSender;
     private final SecretGenerator secretGenerator;
+    private final PasswordEncoder passwordEncoder;
     private final VerificationCodeVerifier verificationCodeVerifier;
     private final VerificationCodeAttemptsTemplate attemptsTemplate;
     private final SecuritySettingsRepository securitySettingsRepository;
@@ -39,18 +46,13 @@ public class AdditionalAuthorizationEmailVerificationService {
     private final UserManagerService userManagerService;
     private final SecuritySettingsManager securitySettingsManager;
     private final AdditionalAuthorizationEmailVerificationWriter writer;
+    private final AdditionalAuthorizationEmailCodeWriter emailCodeWriter;
 
-    @Transactional
     public void requestAdditionalAuthorizationEmail(Long userId) {
         User user = userManagerService.getUserByIdOrThrow(userId);
-        SecuritySettings settings = user.getSecuritySettings();
-
         int code = secretGenerator.generateSecureCode();
-        settings.setAdditionalAuthorizationEmailCode(code);
-        settings.setAdditionalAuthorizationEmailCodeExpiresAt(LocalDateTime.now().plusMinutes(properties.getCodeExpirationMinutes()));
-        securitySettingsRepository.save(settings);
-
         verificationCodeEmailSender.sendAuthorizationConfirmCode(user, user.getEmail(), code);
+        emailCodeWriter.saveCode(userId, code, LocalDateTime.now().plusMinutes(properties.getCodeExpirationMinutes()));
     }
 
     public AdditionalAuthorizationEmailCodeResponse enableAdditionalAuthorizationByEmailCode(Long userId, AdditionalAuthorizationEmailCodeRequest dto, HttpServletRequest httpServletRequest) {
@@ -62,6 +64,12 @@ public class AdditionalAuthorizationEmailVerificationService {
 
         AttemptsDto attemptsDto = attemptsTemplate.getCurrent(context, securitySettingsRepository.getAdditionalAuthorizationAttemptsByUserId(userId));
 
-        return writer.enableAdditionalAuthorization(userId, codeData.code(), attemptsDto, httpServletRequest);
+        String generatedCode = secretGenerator.generateAdditionalAuthorizationCode();
+        String encodedCode = passwordEncoder.encode(generatedCode);
+        String ipAddress = getClientIpAddress(httpServletRequest);
+        AccountChangeActivityEvent activity = new AccountChangeActivityEvent(userId,
+                AccountChangeActivityType.ADDITIONAL_AUTHORIZATION_ENABLED, getBrowser(httpServletRequest),
+                ipAddress, getLocationFromIp(ipAddress), LocalDateTime.now());
+        return writer.enableAdditionalAuthorization(userId, codeData.code(), attemptsDto, generatedCode, encodedCode, activity);
     }
 }

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,13 +52,15 @@ class PasswordResetVerificationServiceTest {
     @Mock
     private VerificationCodeProperties properties;
 
-    private PasswordResetVerificationService service;
+    @Mock
+    private PasswordResetCodeWriter codeWriter;
+
+    @InjectMocks private PasswordResetVerificationService service;
 
     private AccountSettings settings;
 
     @BeforeEach
     void setUp() {
-        service = new PasswordResetVerificationService(secretGenerator, verificationCodeVerifier, attemptsTemplate, accountSettingsRepository, accountSettingsManager, properties);
         settings = mock(AccountSettings.class);
     }
 
@@ -65,15 +68,21 @@ class PasswordResetVerificationServiceTest {
     class GenerateCode {
 
         @Test
-        void shouldGenerateAndPersistCodeWhenCalled() {
+        void shouldGenerateCodeWhenCalled() {
             when(secretGenerator.generateSecureCode()).thenReturn(GENERATED_CODE);
-            when(properties.getCodeExpirationMinutes()).thenReturn(15);
 
-            int result = service.generateCode(settings);
+            int result = service.generateCode();
 
             assertEquals(GENERATED_CODE, result);
-            verify(settings).setResetPasswordCode(GENERATED_CODE);
-            verify(accountSettingsRepository).save(settings);
+        }
+
+        @Test
+        void shouldDelegateCodePersistenceToWriter() {
+            when(properties.getCodeExpirationMinutes()).thenReturn(15);
+
+            service.saveCode(1L, GENERATED_CODE);
+
+            verify(codeWriter).saveCode(eq(1L), eq(GENERATED_CODE), any());
         }
     }
 
@@ -94,7 +103,7 @@ class PasswordResetVerificationServiceTest {
         }
 
         @Test
-        void shouldPropagateExceptionWhenVerifierThrows() {
+        void shouldThrowExceptionWhenVerifierThrows() {
             when(properties.getMaxAttempts()).thenReturn(5);
             when(properties.getAttemptsExpirationMinutes()).thenReturn(2);
             when(accountSettingsRepository.findPasswordResetCodeByUserEmail(EMAIL))

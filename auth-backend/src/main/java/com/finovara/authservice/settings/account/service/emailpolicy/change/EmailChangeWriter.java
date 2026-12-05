@@ -3,6 +3,7 @@ package com.finovara.authservice.settings.account.service.emailpolicy.change;
 import com.finovara.authservice.exception.badrequest.VerificationCodeAlreadyUsedException;
 import com.finovara.authservice.settings.account.model.AccountSettings;
 import com.finovara.authservice.settings.account.service.emailpolicy.attempts.EmailChangeVerificationService;
+import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
 import com.finovara.authservice.settings.account.service.verification.VerificationCodeEmailSender;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.settings.account.AccountSettingsManager;
@@ -24,15 +25,16 @@ public class EmailChangeWriter {
     private final UserManagerService userManagerService;
     private final EmailUpdateService emailUpdateService;
 
-    @Transactional
     public void requestEmailChange(Long userId, String newEmail) {
         User user = userManagerService.getUserByIdOrThrow(userId);
-        int code = emailChangeVerificationService.generateCode(user.getAccountSettings(), newEmail);
+        int code = emailChangeVerificationService.generateCode();
         verificationCodeEmailSender.sendEmailChangeCode(user, newEmail, code);
+        emailChangeVerificationService.saveCode(userId, newEmail, code);
     }
 
     @Transactional
-    public void confirmEmailChange(Long userId, String newEmail, Integer verifiedCode, HttpServletRequest request) {
+    public void confirmEmailChange(Long userId, String newEmail, Integer verifiedCode,
+                                   AccountChangeActivityEvent activity) {
         User user = userManagerService.getUserByIdForUpdateOrThrow(userId);
         AccountSettings settings = accountSettingsManager.getAccountSettingsForUpdateByUserId(userId);
 
@@ -42,6 +44,6 @@ public class EmailChangeWriter {
         }
 
         emailChangeVerificationService.removeCode(settings);
-        emailUpdateService.updateEmail(user, newEmail, request);
+        emailUpdateService.updateEmail(user, newEmail, activity);
     }
 }

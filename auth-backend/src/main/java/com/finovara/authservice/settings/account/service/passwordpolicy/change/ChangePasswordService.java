@@ -11,12 +11,12 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class ChangePasswordService {
 
-    private final ChangePasswordWriter changePasswordWriter;
+    private final ChangePasswordOperations changePasswordOperations;
     private final AdditionalAuthorizationService additionalAuthorizationService;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
 
     public void changePassword(Long userId, ChangePasswordDto changePasswordDto, HttpServletRequest request) {
         additionalAuthorizationService.confirmAdditionalAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(changePasswordDto.authorizationCode()));
-        changePasswordWriter.changePassword(userId, changePasswordDto, request);
+        changePasswordOperations.changePassword(userId, changePasswordDto, request);
     }
 }

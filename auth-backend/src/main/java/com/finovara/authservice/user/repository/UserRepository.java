@@ -1,6 +1,7 @@
 package com.finovara.authservice.user.repository;
 
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorStatusDto;
+import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorSettingsData;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginUserDto;
 import com.finovara.authservice.user.dto.UserCredentialsDto;
 import com.finovara.authservice.util.user.UserIdentityDto;
@@ -25,6 +26,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :userId")
     Optional<User> findByIdForUpdate(Long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id IN :userIds ORDER BY u.id")
+    List<User> findAllByIdForUpdate(List<Long> userIds);
 
     @Query("""
             SELECT new com.finovara.authservice.user.dto.UserCredentialsDto(
@@ -52,6 +57,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
             WHERE u.id = :userId
             """)
     Optional<TwoFactorStatusDto> findTwoFactorStatusByUserId(Long userId);
+
+    @Query("""
+            SELECT new com.finovara.authservice.settings.security.twofactor.dto.TwoFactorSettingsData(
+                   u.id, u.email, s.twoFactorEnabled, s.twoFactorSecret,
+                   s.twoFactorPendingSecret, s.twoFactorPendingExpiresAt,
+                   s.twoFactorBackupCodes, s.twoFactorFailedAttempts,
+                   s.twoFactorLockedUntil, s.twoFactorLastUsedStep, s.version)
+            FROM User u
+            JOIN u.securitySettings s
+            WHERE u.id = :userId
+            """)
+    Optional<TwoFactorSettingsData> findTwoFactorSettingsByUserId(Long userId);
 
     @Query("""
             SELECT new com.finovara.authservice.util.user.UserIdentityDto(

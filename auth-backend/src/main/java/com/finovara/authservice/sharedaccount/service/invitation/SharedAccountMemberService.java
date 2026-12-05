@@ -40,7 +40,6 @@ public class SharedAccountMemberService {
                 .forEach(user -> user.setHasSharedAccount(true));
     }
 
-    @Transactional(readOnly = true)
     public List<SharedAccountMemberDto> getMemberDetails(Long callerId) {
         List<SharedAccountMember> members = loadAccountMembers(callerId);
         Map<Long, User> usersById = loadUsersById(members);
@@ -50,7 +49,6 @@ public class SharedAccountMemberService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public List<SharedAccountMemberInfoDto> getMembersInfo(Long userId) {
         List<SharedAccountMember> members = loadAccountMembers(userId);
         Map<Long, User> usersById = loadUsersById(members);

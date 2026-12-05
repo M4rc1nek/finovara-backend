@@ -6,6 +6,8 @@ import com.finovara.authservice.settings.account.dto.passwordpolicy.PasswordRese
 import com.finovara.authservice.settings.account.model.AccountSettings;
 import com.finovara.authservice.settings.account.service.passwordpolicy.attempts.PasswordResetVerificationService;
 import com.finovara.authservice.settings.account.service.passwordpolicy.change.PasswordUpdateService;
+import com.finovara.authservice.settings.account.service.passwordpolicy.change.PasswordUpdateWriter;
+import com.finovara.authservice.settings.account.service.passwordpolicy.change.PreparedPasswordUpdate;
 import com.finovara.authservice.settings.account.service.verification.CredentialValidationService;
 import com.finovara.authservice.settings.account.service.verification.VerificationCodeEmailSender;
 import com.finovara.authservice.exception.badrequest.VerificationCodeAlreadyUsedException;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -32,7 +35,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -75,8 +77,13 @@ class PasswordResetServiceTest {
     @Mock
     private HttpServletRequest request;
 
+    @Mock
+    private PasswordUpdateWriter passwordUpdateWriter;
+
+    @InjectMocks
+    private PasswordResetPersistenceWriter persistenceWriter;
     private PasswordResetService passwordResetService;
-    private PasswordResetWriter passwordResetWriter;
+    private PasswordResetOperations passwordResetOperations;
 
     private User user;
 
@@ -86,16 +93,9 @@ class PasswordResetServiceTest {
     void setUp() {
         user = mock(User.class);
         settings = mock(AccountSettings.class);
-        lenient().when(settings.getResetPasswordCode()).thenReturn(VERIFICATION_CODE);
-        lenient().when(user.getId()).thenReturn(1L);
-        lenient().when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
-        lenient().when(accountSettingsManager.getAccountSettingsForUpdateByUserId(1L)).thenReturn(settings);
-        lenient().when(passwordResetVerificationService.verifyCodeOrThrow(EMAIL, VERIFICATION_CODE))
-                .thenReturn(new VerificationCodeData(VERIFICATION_CODE, null));
-        passwordResetWriter = new PasswordResetWriter(userManagerService, accountSettingsManager,
-                passwordResetVerificationService, passwordUpdateService);
+        passwordResetOperations = new PasswordResetOperations(passwordUpdateService, persistenceWriter);
         passwordResetService = new PasswordResetService(credentialValidationService, passwordResetVerificationService,
-                verificationCodeEmailSender, passwordResetWriter, userRepository);
+                verificationCodeEmailSender, passwordResetOperations, userRepository);
     }
 
     @Nested
@@ -112,12 +112,11 @@ class PasswordResetServiceTest {
         void shouldGenerateAndSendCodeWhenUserExists() {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getEmail()).thenReturn(EMAIL);
-            when(user.getAccountSettings()).thenReturn(settings);
-            when(passwordResetVerificationService.generateCode(settings)).thenReturn(GENERATED_CODE);
+            when(passwordResetVerificationService.generateCode()).thenReturn(GENERATED_CODE);
 
             passwordResetService.requestPasswordReset(dto);
 
-            verify(passwordResetVerificationService).generateCode(settings);
+            verify(passwordResetVerificationService).generateCode();
             verify(verificationCodeEmailSender).sendPasswordResetCode(user, EMAIL, GENERATED_CODE);
         }
 
@@ -125,8 +124,7 @@ class PasswordResetServiceTest {
         void shouldSendCodeToEmailStoredInUserWhenUserExists() {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getEmail()).thenReturn(STORED_EMAIL);
-            when(user.getAccountSettings()).thenReturn(settings);
-            when(passwordResetVerificationService.generateCode(settings)).thenReturn(GENERATED_CODE);
+            when(passwordResetVerificationService.generateCode()).thenReturn(GENERATED_CODE);
 
             passwordResetService.requestPasswordReset(dto);
 
@@ -137,13 +135,12 @@ class PasswordResetServiceTest {
         void shouldGenerateCodeBeforeSendingEmailWhenUserExists() {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getEmail()).thenReturn(EMAIL);
-            when(user.getAccountSettings()).thenReturn(settings);
-            when(passwordResetVerificationService.generateCode(settings)).thenReturn(GENERATED_CODE);
+            when(passwordResetVerificationService.generateCode()).thenReturn(GENERATED_CODE);
 
             passwordResetService.requestPasswordReset(dto);
 
             InOrder inOrder = inOrder(passwordResetVerificationService, verificationCodeEmailSender);
-            inOrder.verify(passwordResetVerificationService).generateCode(settings);
+            inOrder.verify(passwordResetVerificationService).generateCode();
             inOrder.verify(verificationCodeEmailSender).sendPasswordResetCode(user, EMAIL, GENERATED_CODE);
         }
 
@@ -165,9 +162,7 @@ class PasswordResetServiceTest {
         @Test
         void shouldThrowExceptionWhenCodeGenerationFails() {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
-            when(user.getEmail()).thenReturn(EMAIL);
-            when(user.getAccountSettings()).thenReturn(settings);
-            when(passwordResetVerificationService.generateCode(settings)).thenThrow(new IllegalStateException("generation failed"));
+            when(passwordResetVerificationService.generateCode()).thenThrow(new IllegalStateException("generation failed"));
 
             assertThrows(IllegalStateException.class, () -> passwordResetService.requestPasswordReset(dto));
             verifyNoInteractions(verificationCodeEmailSender);
@@ -177,8 +172,7 @@ class PasswordResetServiceTest {
         void shouldThrowExceptionWhenEmailSendingFails() {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getEmail()).thenReturn(EMAIL);
-            when(user.getAccountSettings()).thenReturn(settings);
-            when(passwordResetVerificationService.generateCode(settings)).thenReturn(GENERATED_CODE);
+            when(passwordResetVerificationService.generateCode()).thenReturn(GENERATED_CODE);
             doThrow(new IllegalStateException("send failed"))
                     .when(verificationCodeEmailSender)
                     .sendPasswordResetCode(user, EMAIL, GENERATED_CODE);
@@ -201,11 +195,24 @@ class PasswordResetServiceTest {
         private PasswordResetConfirmDto dto;
 
         private AttemptsDto attemptsDto;
+        private PreparedPasswordUpdate preparedUpdate;
 
         @BeforeEach
         void setUp() {
             dto = new PasswordResetConfirmDto(EMAIL, NEW_PASSWORD, CONFIRM_NEW_PASSWORD, VERIFICATION_CODE);
             attemptsDto = new AttemptsDto(0, 5, 5);
+            preparedUpdate = new PreparedPasswordUpdate(1L, "encoded-password", null);
+        }
+
+        private void stubSuccessfulPreparation() {
+            when(user.getId()).thenReturn(1L);
+            when(passwordUpdateService.prepare(1L, NEW_PASSWORD, request)).thenReturn(preparedUpdate);
+        }
+
+        private void stubTransactionalCodeCheck() {
+            when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
+            when(accountSettingsManager.getAccountSettingsForUpdateByUserId(1L)).thenReturn(settings);
+            when(settings.getResetPasswordCode()).thenReturn(VERIFICATION_CODE);
         }
 
         @Test
@@ -213,6 +220,10 @@ class PasswordResetServiceTest {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getPassword()).thenReturn(CURRENT_PASSWORD_HASH);
             when(passwordResetVerificationService.getCurrentAttempts(EMAIL)).thenReturn(attemptsDto);
+            stubSuccessfulPreparation();
+            stubTransactionalCodeCheck();
+            when(passwordResetVerificationService.verifyCodeOrThrow(EMAIL, VERIFICATION_CODE))
+                    .thenReturn(new VerificationCodeData(VERIFICATION_CODE, null));
 
             AttemptsDto result = passwordResetService.confirmPasswordReset(dto, request);
 
@@ -222,7 +233,8 @@ class PasswordResetServiceTest {
             verify(userManagerService).getUserByIdForUpdateOrThrow(1L);
             verify(accountSettingsManager).getAccountSettingsForUpdateByUserId(1L);
             verify(passwordResetVerificationService).removeCode(settings);
-            verify(passwordUpdateService).updatePassword(user, NEW_PASSWORD, request);
+            verify(passwordUpdateService).prepare(1L, NEW_PASSWORD, request);
+            verify(passwordUpdateWriter).update(preparedUpdate);
         }
 
         @Test
@@ -230,6 +242,10 @@ class PasswordResetServiceTest {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getPassword()).thenReturn(CURRENT_PASSWORD_HASH);
             when(passwordResetVerificationService.getCurrentAttempts(EMAIL)).thenReturn(attemptsDto);
+            stubSuccessfulPreparation();
+            stubTransactionalCodeCheck();
+            when(passwordResetVerificationService.verifyCodeOrThrow(EMAIL, VERIFICATION_CODE))
+                    .thenReturn(new VerificationCodeData(VERIFICATION_CODE, null));
 
             passwordResetService.confirmPasswordReset(dto, request);
 
@@ -244,13 +260,17 @@ class PasswordResetServiceTest {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getPassword()).thenReturn(CURRENT_PASSWORD_HASH);
             when(passwordResetVerificationService.getCurrentAttempts(EMAIL)).thenReturn(attemptsDto);
+            stubSuccessfulPreparation();
+            stubTransactionalCodeCheck();
+            when(passwordResetVerificationService.verifyCodeOrThrow(EMAIL, VERIFICATION_CODE))
+                    .thenReturn(new VerificationCodeData(VERIFICATION_CODE, null));
 
             passwordResetService.confirmPasswordReset(dto, request);
 
             InOrder inOrder = inOrder(credentialValidationService, passwordResetVerificationService, passwordUpdateService);
             inOrder.verify(credentialValidationService).validateNewPassword(NEW_PASSWORD, CONFIRM_NEW_PASSWORD, CURRENT_PASSWORD_HASH);
             inOrder.verify(passwordResetVerificationService).verifyCodeOrThrow(EMAIL, VERIFICATION_CODE);
-            inOrder.verify(passwordUpdateService).updatePassword(user, NEW_PASSWORD, request);
+            inOrder.verify(passwordUpdateService).prepare(1L, NEW_PASSWORD, request);
         }
 
         @Test
@@ -310,17 +330,22 @@ class PasswordResetServiceTest {
         }
 
         @Test
-        void shouldRejectPreviouslyVerifiedCodeWhenANewerCodeWasGenerated() {
+        void shouldThrowExceptionWhenCodeWasVerifiedBeforeANewerCodeWasGenerated() {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getPassword()).thenReturn(CURRENT_PASSWORD_HASH);
             when(passwordResetVerificationService.getCurrentAttempts(EMAIL)).thenReturn(attemptsDto);
+            stubSuccessfulPreparation();
+            when(userManagerService.getUserByIdForUpdateOrThrow(1L)).thenReturn(user);
+            when(accountSettingsManager.getAccountSettingsForUpdateByUserId(1L)).thenReturn(settings);
             when(settings.getResetPasswordCode()).thenReturn(VERIFICATION_CODE + 1);
+            when(passwordResetVerificationService.verifyCodeOrThrow(EMAIL, VERIFICATION_CODE))
+                    .thenReturn(new VerificationCodeData(VERIFICATION_CODE, null));
 
             assertThrows(VerificationCodeAlreadyUsedException.class,
                     () -> passwordResetService.confirmPasswordReset(dto, request));
 
             verify(passwordResetVerificationService, never()).removeCode(settings);
-            verifyNoInteractions(passwordUpdateService);
+            verify(passwordUpdateService).prepare(1L, NEW_PASSWORD, request);
         }
 
         @Test
@@ -352,12 +377,16 @@ class PasswordResetServiceTest {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getPassword()).thenReturn(CURRENT_PASSWORD_HASH);
             when(passwordResetVerificationService.getCurrentAttempts(EMAIL)).thenReturn(attemptsDto);
+            stubSuccessfulPreparation();
+            stubTransactionalCodeCheck();
+            when(passwordResetVerificationService.verifyCodeOrThrow(EMAIL, VERIFICATION_CODE))
+                    .thenReturn(new VerificationCodeData(VERIFICATION_CODE, null));
             doThrow(new IllegalStateException("remove failed"))
                     .when(passwordResetVerificationService)
                     .removeCode(settings);
 
             assertThrows(IllegalStateException.class, () -> passwordResetService.confirmPasswordReset(dto, request));
-            verifyNoInteractions(passwordUpdateService);
+            verify(passwordUpdateService).prepare(1L, NEW_PASSWORD, request);
         }
 
         @Test
@@ -365,9 +394,12 @@ class PasswordResetServiceTest {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(user.getPassword()).thenReturn(CURRENT_PASSWORD_HASH);
             when(passwordResetVerificationService.getCurrentAttempts(EMAIL)).thenReturn(attemptsDto);
+            stubSuccessfulPreparation();
+            stubTransactionalCodeCheck();
+            when(passwordResetVerificationService.verifyCodeOrThrow(EMAIL, VERIFICATION_CODE))
+                    .thenReturn(new VerificationCodeData(VERIFICATION_CODE, null));
             doThrow(new IllegalStateException("update failed"))
-                    .when(passwordUpdateService)
-                    .updatePassword(user, NEW_PASSWORD, request);
+                    .when(passwordUpdateWriter).update(preparedUpdate);
 
             assertThrows(IllegalStateException.class, () -> passwordResetService.confirmPasswordReset(dto, request));
         }

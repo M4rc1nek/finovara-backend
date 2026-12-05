@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -26,7 +27,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -44,6 +45,7 @@ class GoogleOAuth2UserServiceTest {
     private OutboxService outboxService;
 
     @InjectMocks
+    private GoogleOAuth2UserWriter writer;
     private GoogleOAuth2UserService googleOAuth2UserService;
 
     private OAuth2User oauth2User;
@@ -57,6 +59,7 @@ class GoogleOAuth2UserServiceTest {
     void setUp() {
         oauth2User = mock(OAuth2User.class);
         when(oauth2User.getAttributes()).thenReturn(buildAttributes(NAME, EMAIL, PICTURE));
+        googleOAuth2UserService = new GoogleOAuth2UserService(userRepository, settingsFactory, writer);
     }
 
     private static Map<String, Object> buildAttributes(String name, String email, String picture) {
@@ -91,8 +94,8 @@ class GoogleOAuth2UserServiceTest {
 
         @Test
         void shouldCreateNewUser() {
-            when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
-            when(userRepository.existsByUsername(NAME)).thenReturn(false);
+            when(userRepository.existsByEmailIgnoreCase(EMAIL)).thenReturn(false);
+            when(userRepository.existsByUsernameIgnoreCase(NAME)).thenReturn(false);
             stubSaveReturnsInput();
 
             googleOAuth2UserService.synchronize(oauth2User);
@@ -112,8 +115,8 @@ class GoogleOAuth2UserServiceTest {
 
         @Test
         void shouldInitializeSettingsAndPublishUserCreatedEvent() {
-            when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
-            when(userRepository.existsByUsername(NAME)).thenReturn(false);
+            when(userRepository.existsByEmailIgnoreCase(EMAIL)).thenReturn(false);
+            when(userRepository.existsByUsernameIgnoreCase(NAME)).thenReturn(false);
             stubSaveReturnsInput();
 
             googleOAuth2UserService.synchronize(oauth2User);
@@ -132,19 +135,18 @@ class GoogleOAuth2UserServiceTest {
         }
 
         @Test
-        void shouldThrowWhenEmailAlreadyExists() {
-            when(userRepository.existsByEmail(EMAIL)).thenReturn(true);
+        void shouldThrowExceptionWhenEmailAlreadyExists() {
+            when(userRepository.existsByEmailIgnoreCase(EMAIL)).thenReturn(true);
 
-            assertThatThrownBy(() -> googleOAuth2UserService.synchronize(oauth2User))
-                    .isInstanceOf(EntityAlreadyExistsException.class);
+            assertThrows(EntityAlreadyExistsException.class, () -> googleOAuth2UserService.synchronize(oauth2User));
 
             verify(userRepository, never()).save(any());
         }
 
         @Test
         void shouldAppendSuffixWhenBaseUsernameAlreadyTaken() {
-            when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
-            when(userRepository.existsByUsername(NAME)).thenReturn(true);
+            when(userRepository.existsByEmailIgnoreCase(EMAIL)).thenReturn(false);
+            when(userRepository.existsByUsernameIgnoreCase(NAME)).thenReturn(true);
             stubSaveReturnsInput();
 
             User result = googleOAuth2UserService.synchronize(oauth2User);
@@ -158,8 +160,8 @@ class GoogleOAuth2UserServiceTest {
         @MethodSource("blankNameInputs")
         void shouldFallbackToEmailPrefixWhenNameIsBlankOrMissing(String name, String email, String expectedUsername) {
             when(oauth2User.getAttributes()).thenReturn(buildAttributes(name, email, PICTURE));
-            when(userRepository.existsByEmail(email)).thenReturn(false);
-            when(userRepository.existsByUsername(expectedUsername)).thenReturn(false);
+            when(userRepository.existsByEmailIgnoreCase(email)).thenReturn(false);
+            when(userRepository.existsByUsernameIgnoreCase(expectedUsername)).thenReturn(false);
             stubSaveReturnsInput();
 
             User result = googleOAuth2UserService.synchronize(oauth2User);
@@ -196,15 +198,14 @@ class GoogleOAuth2UserServiceTest {
         }
 
         @Test
-        void shouldUpdateEmail() {
+        void shouldKeepExistingEmailWhenGoogleEmailChanges() {
             String newEmail = "newemail@example.com";
             when(oauth2User.getAttributes()).thenReturn(buildAttributes(NAME, newEmail, PICTURE));
-            when(userRepository.existsByEmailAndIdNot(newEmail, 1L)).thenReturn(false);
             stubSaveReturnsInput();
 
             User result = googleOAuth2UserService.synchronize(oauth2User);
 
-            assertThat(result.getEmail()).isEqualTo(newEmail);
+            assertThat(result.getEmail()).isEqualTo(EMAIL);
         }
 
         @Test
@@ -212,7 +213,6 @@ class GoogleOAuth2UserServiceTest {
             existingUser.setProfileImagePath("https://old.picture/photo.jpg");
             String newPicture = "https://new.picture/photo.jpg";
             when(oauth2User.getAttributes()).thenReturn(buildAttributes(NAME, EMAIL, newPicture));
-            when(userRepository.existsByEmailAndIdNot(EMAIL, 1L)).thenReturn(false);
             stubSaveReturnsInput();
 
             User result = googleOAuth2UserService.synchronize(oauth2User);
@@ -225,7 +225,6 @@ class GoogleOAuth2UserServiceTest {
             String uploadedProfileImage = "uploads/profile-images/custom-avatar.png";
             existingUser.setProfileImagePath(uploadedProfileImage);
             when(oauth2User.getAttributes()).thenReturn(buildAttributes(NAME, EMAIL, "https://new.picture/photo.jpg"));
-            when(userRepository.existsByEmailAndIdNot(EMAIL, 1L)).thenReturn(false);
             stubSaveReturnsInput();
 
             User result = googleOAuth2UserService.synchronize(oauth2User);
@@ -238,7 +237,6 @@ class GoogleOAuth2UserServiceTest {
             String publicProfileImageUrl = "/profile-images/custom-avatar.png";
             existingUser.setProfileImagePath(publicProfileImageUrl);
             when(oauth2User.getAttributes()).thenReturn(buildAttributes(NAME, EMAIL, "https://new.picture/photo.jpg"));
-            when(userRepository.existsByEmailAndIdNot(EMAIL, 1L)).thenReturn(false);
             stubSaveReturnsInput();
 
             User result = googleOAuth2UserService.synchronize(oauth2User);
@@ -248,7 +246,6 @@ class GoogleOAuth2UserServiceTest {
 
         @Test
         void shouldNotCreateSettingsOrPublishEventForExistingUser() {
-            when(userRepository.existsByEmailAndIdNot(EMAIL, 1L)).thenReturn(false);
             stubSaveReturnsInput();
 
             googleOAuth2UserService.synchronize(oauth2User);
@@ -258,31 +255,27 @@ class GoogleOAuth2UserServiceTest {
         }
 
         @Test
-        void shouldThrowWhenEmailTakenByAnotherUser() {
-            when(userRepository.existsByEmailAndIdNot(EMAIL, 1L)).thenReturn(true);
+        void shouldSynchronizeExistingUserWithoutCheckingEmailUniqueness() {
+            stubSaveReturnsInput();
 
-            assertThatThrownBy(() -> googleOAuth2UserService.synchronize(oauth2User))
-                    .isInstanceOf(EntityAlreadyExistsException.class);
+            googleOAuth2UserService.synchronize(oauth2User);
 
-            verify(userRepository, never()).save(any());
+            verify(userRepository).save(existingUser);
         }
 
         @Test
-        void shouldUpdateUsernameWhenGoogleNameChanged() {
+        void shouldKeepExistingUsernameWhenGoogleNameChanges() {
             String newName = "New Name";
             when(oauth2User.getAttributes()).thenReturn(buildAttributes(newName, EMAIL, PICTURE));
-            when(userRepository.existsByEmailAndIdNot(EMAIL, 1L)).thenReturn(false);
-            when(userRepository.existsByUsernameAndIdNot(newName, 1L)).thenReturn(false);
             stubSaveReturnsInput();
 
             User result = googleOAuth2UserService.synchronize(oauth2User);
 
-            assertThat(result.getUsername()).isEqualTo(newName);
+            assertThat(result.getUsername()).isEqualTo(NAME);
         }
 
         @Test
         void shouldNotUpdateUsernameWhenGoogleNameUnchanged() {
-            when(userRepository.existsByEmailAndIdNot(EMAIL, 1L)).thenReturn(false);
             stubSaveReturnsInput();
 
             googleOAuth2UserService.synchronize(oauth2User);
@@ -292,16 +285,14 @@ class GoogleOAuth2UserServiceTest {
         }
 
         @Test
-        void shouldThrowWhenNewUsernameTakenByAnotherUser() {
+        void shouldKeepExistingUsernameWhenGoogleNameIsTaken() {
             String newName = "Existing Name";
             when(oauth2User.getAttributes()).thenReturn(buildAttributes(newName, EMAIL, PICTURE));
-            when(userRepository.existsByEmailAndIdNot(EMAIL, 1L)).thenReturn(false);
-            when(userRepository.existsByUsernameAndIdNot(newName, 1L)).thenReturn(true);
+            stubSaveReturnsInput();
 
-            assertThatThrownBy(() -> googleOAuth2UserService.synchronize(oauth2User))
-                    .isInstanceOf(EntityAlreadyExistsException.class);
+            User result = googleOAuth2UserService.synchronize(oauth2User);
 
-            verify(userRepository, never()).save(any());
+            assertThat(result.getUsername()).isEqualTo(NAME);
         }
     }
 }

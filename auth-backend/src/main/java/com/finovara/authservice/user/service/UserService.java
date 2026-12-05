@@ -5,9 +5,9 @@ import com.finovara.authservice.exception.unauthorized.InvalidCredentialsExcepti
 import com.finovara.authservice.security.jwt.JwtService;
 import com.finovara.authservice.settings.factory.SettingsFactory;
 import com.finovara.authservice.settings.security.twofactor.service.TwoFactorLoginService;
+import com.finovara.authservice.user.dto.UserCredentialsDto;
 import com.finovara.authservice.user.dto.UserLoginDto;
 import com.finovara.authservice.user.dto.UserRegisterDto;
-import com.finovara.authservice.user.dto.UserCredentialsDto;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.email.EmailDomainValidator;
@@ -15,7 +15,6 @@ import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.mainaccount.activity.event.secure.login.activity.LoginActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.LoginActivityStatus;
 import com.finovara.contracts.outbox.OutboxService;
-import com.finovara.contracts.user.event.account.UserCreatedEvent;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +23,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
@@ -45,11 +43,11 @@ public class UserService {
     private final OutboxService outboxService;
     private final EmailDomainValidator emailDomainValidator;
     private final TwoFactorLoginService twoFactorLoginService;
+    private final UserRegistrationWriter userRegistrationWriter;
 
     @Value("${application.upload.profile-images-default-directory}")
     private String profileImagesDefaultDirectory;
 
-    @Transactional
     public UserRegisterDto registerUser(UserRegisterDto dto) {
         if (userRepository.existsByUsernameIgnoreCase(dto.username())) {
             throw new EntityAlreadyExistsException("Username is already taken");
@@ -60,7 +58,25 @@ public class UserService {
 
         emailDomainValidator.validateDomainHasMxRecord(dto.email());
 
-        User savedUser = persistNewUser(dto);
+        String encodedPassword = passwordEncoder.encode(dto.password());
+        String defaultImagePath = Paths.get(profileImagesDefaultDirectory).resolve("UserProf.png").toString();
+        User user = User.builder()
+                .username(dto.username())
+                .email(dto.email())
+                .password(encodedPassword)
+                .passwordSet(true)
+                .profileImagePath(defaultImagePath)
+                .createdAt(LocalDateTime.now())
+                .build();
+        user.setAccountSettings(settingsFactory.createDefaultAccountSettings());
+        user.setSecuritySettings(settingsFactory.createDefaultSecuritySettings());
+
+        User savedUser;
+        try {
+            savedUser = userRegistrationWriter.createUser(user);
+        } catch (DataIntegrityViolationException exception) {
+            throw new EntityAlreadyExistsException("Username or email is already taken");
+        }
 
         String jwtToken = jwtService.generateToken(savedUser);
         return new UserRegisterDto(savedUser.getId(), savedUser.getUsername(), null,
@@ -87,32 +103,6 @@ public class UserService {
         }
 
         return twoFactorLoginService.startPasswordLogin(user.id(), sourceEventId, request, response);
-    }
-
-    private User persistNewUser(UserRegisterDto dto) {
-        try {
-            String encodedPassword = passwordEncoder.encode(dto.password());
-            String defaultImagePath = Paths.get(profileImagesDefaultDirectory).resolve("UserProf.png").toString();
-            User user = User.builder()
-                    .username(dto.username())
-                    .email(dto.email())
-                    .password(encodedPassword)
-                    .passwordSet(true)
-                    .profileImagePath(defaultImagePath)
-                    .createdAt(LocalDateTime.now())
-                    .build();
-
-            user.setAccountSettings(settingsFactory.createDefaultAccountSettings());
-            user.setSecuritySettings(settingsFactory.createDefaultSecuritySettings());
-
-            userRepository.save(user);
-
-            outboxService.save("User", user.getId().toString(), "user.created",
-                    new UserCreatedEvent(user.getId(), user.getUsername(), user.getEmail(), user.getCreatedAt()));
-            return user;
-        } catch (DataIntegrityViolationException exception) {
-            throw new EntityAlreadyExistsException("Username or email is already taken");
-        }
     }
 
     private void publishLoginActivity(Long userId, LoginActivityStatus status, HttpServletRequest request) {

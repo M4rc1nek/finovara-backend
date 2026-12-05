@@ -10,14 +10,24 @@ import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.settings.account.service.verification.CredentialValidationService;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
+import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.securitymonitoring.model.RiskTriggerType;
+import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
+import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
 import com.finovara.authservice.util.email.EmailDomainValidator;
 import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.authservice.settings.security.operationauthorization.service.AdditionalAuthorizationService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+
+import static com.finovara.contracts.user.clientdata.browser.UserBrowser.getBrowser;
+import static com.finovara.contracts.user.clientdata.ip.ClientIp.getClientIpAddress;
+import static com.finovara.contracts.user.clientdata.location.UserLocation.getLocationFromIp;
 
 @Service
 @RequiredArgsConstructor
@@ -50,7 +60,15 @@ public class EmailChangeService {
         AttemptsDto attemptsDto = emailChangeVerificationService.getCurrentAttempts(userId);
 
         riskGuardService.guard(userId, RiskTriggerType.EMAIL_CHANGED, user.getEmail(), emailChangeConfirmDto.riskVerificationSourceEventId(), request);
-        emailChangeWriter.confirmEmailChange(userId, codeData.pendingEmail(), codeData.code(), request);
+        String ipAddress = getClientIpAddress(request);
+        AccountChangeActivityEvent activity = new AccountChangeActivityEvent(userId,
+                AccountChangeActivityType.EMAIL_CHANGED, getBrowser(request), ipAddress,
+                getLocationFromIp(ipAddress), LocalDateTime.now());
+        try {
+            emailChangeWriter.confirmEmailChange(userId, codeData.pendingEmail(), codeData.code(), activity);
+        } catch (DataIntegrityViolationException exception) {
+            throw new EntityAlreadyExistsException("Email already in use");
+        }
         return attemptsDto;
     }
 

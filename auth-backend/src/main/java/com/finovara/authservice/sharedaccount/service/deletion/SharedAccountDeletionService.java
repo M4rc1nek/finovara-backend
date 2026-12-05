@@ -8,19 +8,11 @@ import com.finovara.authservice.util.deletion.AccountRemovalTemplate;
 import com.finovara.authservice.util.deletion.SharedAccountRemovalResult;
 import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
-import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
-import com.finovara.contracts.mainaccount.activity.model.SharedAccountChangeHistoryActivityType;
-import com.finovara.contracts.outbox.OutboxService;
-import com.finovara.contracts.sharedaccount.event.deletion.NotificationSharedAccountLeftEvent;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.Optional;
 
 @Slf4j
 @Service
@@ -29,49 +21,23 @@ public class SharedAccountDeletionService {
 
     private final UserManagerService userManagerService;
     private final PasswordValidator passwordValidator;
-    private final OutboxService outboxService;
     private final SharedAccountMemberRepository sharedAccountMemberRepository;
     private final AccountRemovalTemplate accountRemovalTemplate;
 
-    @Transactional
     public void leaveSharedAccount(Long actingUserId, ConfirmPasswordDto dto) {
         User actingUser = userManagerService.getUserByIdOrThrow(actingUserId);
-
-        SharedAccountMember membership = sharedAccountMemberRepository.findByUserId(actingUserId)
+        Long accountId = sharedAccountMemberRepository.findSharedAccountIdByUserId(actingUserId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User is not a member of any shared account"));
 
         passwordValidator.validatePassword(actingUser.getId(), dto);
 
-        Long accountId = membership.getSharedAccount().getId();
-
         try {
-            Optional<SharedAccountRemovalResult> removalResult = accountRemovalTemplate.handleSharedAccountRemoval(accountId, actingUserId);
-
-            Optional<User> coFounder = removalResult.map(removal -> removal.users().getParticualUser(actingUserId));
-
-            notifyCoFounderIfPresent(coFounder, accountId, actingUser);
-            publishLeftActivity(actingUserId, coFounder);
-
+            accountRemovalTemplate.handleSharedAccountLeave(accountId, actingUserId, actingUser.getUsername());
         } catch (ObjectOptimisticLockingFailureException exception) {
             log.warn("Concurrent modification detected while leaving shared account, actingUserId={}. " +
                     "The other party likely deleted/left the shared account at the same time.", actingUserId);
             throw exception;
         }
         log.info("User left shared account. actingUserId={}", actingUserId);
-    }
-
-    private void notifyCoFounderIfPresent(Optional<User> coFounder, Long accountId, User actingUser) {
-        coFounder.ifPresent(recipient ->
-                outboxService.save("User", recipient.getId().toString(), "notification.shared-account.left",
-                        new NotificationSharedAccountLeftEvent(accountId, recipient.getId(), actingUser.getUsername())));
-    }
-
-    private void publishLeftActivity(Long actingUserId, Optional<User> coFounder) {
-        String coFounderUsername = coFounder.map(User::getUsername).orElse(null);
-        String coFounderEmail = coFounder.map(User::getEmail).orElse(null);
-
-        outboxService.save("User", actingUserId.toString(), "shared-account.changed",
-                new SharedAccountChangeHistoryActivityEvent(actingUserId, SharedAccountChangeHistoryActivityType.LEFT_SHARED_ACCOUNT,
-                        null, coFounderUsername, coFounderEmail, LocalDateTime.now()));
     }
 }

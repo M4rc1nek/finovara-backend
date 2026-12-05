@@ -10,8 +10,6 @@ import com.finovara.authservice.settings.security.twofactor.cookie.TwoFactorPend
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginResponseDto;
 import com.finovara.authservice.settings.security.twofactor.dto.TwoFactorLoginUserDto;
 import com.finovara.authservice.user.dto.UserLoginDto;
-import com.finovara.authservice.user.model.User;
-import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.profile.ProfileImageUrlBuilder;
 import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.mainaccount.activity.event.secure.login.activity.LoginActivityEvent;
@@ -23,7 +21,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -36,35 +33,32 @@ import static com.finovara.contracts.user.clientdata.location.UserLocation.getLo
 @Slf4j
 public class TwoFactorLoginService {
 
-    private final UserRepository userRepository;
     private final UserManagerService userManagerService;
-    private final TwoFactorSettingsService twoFactorSettingsService;
+    private final TwoFactorLoginChallengeOperations twoFactorLoginChallengeOperations;
     private final TwoFactorPendingLoginCookie pendingLoginCookie;
     private final RiskGuardService riskGuardService;
     private final JwtService jwtService;
     private final OutboxService outboxService;
 
-    @Transactional
     public UserLoginDto startPasswordLogin(Long userId, String sourceEventId, HttpServletRequest request, HttpServletResponse response) {
-        User user = userRepository.findWithSecuritySettingsByIdForUpdate(userId)
-                .orElseThrow(() -> new InvalidCredentialsException("Incorrect email or password"));
+        TwoFactorLoginUserDto user = userManagerService.getTwoFactorLoginDataByIdOrThrow(userId);
 
-        if (user.getSecuritySettings() != null && user.getSecuritySettings().isTwoFactorEnabled()) {
-            pendingLoginCookie.add(response, user.getId(), sourceEventId,
+        if (user.twoFactorEnabled()) {
+            pendingLoginCookie.add(response, user.id(), sourceEventId,
                     TokenDelivery.RESPONSE, request.isSecure());
-            log.info("Two-factor login challenge started. userId={}", user.getId());
-            return new UserLoginDto(user.getId(), user.getUsername(), user.getEmail(), null,
-                    user.getProfileImageUrl(), null, sourceEventId, true);
+            log.info("Two-factor login challenge started. userId={}", user.id());
+            return new UserLoginDto(user.id(), user.username(), user.email(), null,
+                    ProfileImageUrlBuilder.buildProfileImageUrl(user.profileImagePath()), null, sourceEventId, true);
         }
 
         pendingLoginCookie.clear(response);
-        riskGuardService.guard(user.getId(), RiskTriggerType.LOGIN, user.getEmail(), sourceEventId, request);
-        publishLoginActivity(user.getId(), LoginActivityStatus.SUCCESSFUL, request);
-        String jwtToken = jwtService.generateToken(user);
-        log.info("Password login completed. userId={}", user.getId());
+        riskGuardService.guard(user.id(), RiskTriggerType.LOGIN, user.email(), sourceEventId, request);
+        publishLoginActivity(user.id(), LoginActivityStatus.SUCCESSFUL, request);
+        String jwtToken = jwtService.generateToken(user.id(), user.passwordSet());
+        log.info("Password login completed. userId={}", user.id());
 
-        return new UserLoginDto(user.getId(), user.getUsername(), user.getEmail(), null,
-                user.getProfileImageUrl(), jwtToken, sourceEventId, false);
+        return new UserLoginDto(user.id(), user.username(), user.email(), null,
+                ProfileImageUrlBuilder.buildProfileImageUrl(user.profileImagePath()), jwtToken, sourceEventId, false);
     }
 
     public void startLoginChallenge(Long userId, String sourceEventId, TokenDelivery tokenDelivery, HttpServletResponse response, boolean secure) {
@@ -77,7 +71,7 @@ public class TwoFactorLoginService {
         TwoFactorLoginUserDto user = userManagerService.getTwoFactorLoginDataByIdOrThrow(pending.userId());
 
         riskGuardService.guard(user.id(), RiskTriggerType.LOGIN, user.email(), pending.sourceEventId(), request);
-        if (!twoFactorSettingsService.verifyLoginChallengeCode(user.id(), code)) {
+        if (!twoFactorLoginChallengeOperations.verifyLoginChallengeCode(user.id(), code)) {
             log.warn("Two-factor login verification failed. userId={}", user.id());
             publishLoginActivity(user.id(), LoginActivityStatus.UNSUCCESSFUL, request);
             throw new InvalidCredentialsException("Invalid authenticator code");
