@@ -1,15 +1,13 @@
 package com.finovara.authservice.security.oauth2.service;
 
-import com.finovara.contracts.user.event.account.UserCreatedEvent;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.authservice.security.oauth2.dto.GoogleOAuth2UserInfo;
 import com.finovara.authservice.user.model.OAuthProvider;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.settings.factory.SettingsFactory;
-import com.finovara.contracts.outbox.OutboxService;
-import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -25,9 +23,8 @@ public class GoogleOAuth2UserService {
 
     private final UserRepository userRepository;
     private final SettingsFactory settingsFactory;
-    private final OutboxService outboxService;
+    private final GoogleOAuth2UserWriter writer;
 
-    @Transactional
     public User synchronize(OAuth2User oauth2User) {
         GoogleOAuth2UserInfo userInfo = GoogleOAuth2UserInfo.from(oauth2User.getAttributes());
 
@@ -37,7 +34,7 @@ public class GoogleOAuth2UserService {
     }
 
     private User createGoogleUser(GoogleOAuth2UserInfo userInfo) {
-        if (userRepository.existsByEmail(userInfo.email())) {
+        if (userRepository.existsByEmailIgnoreCase(userInfo.email())) {
             throw new EntityAlreadyExistsException("User already exists");
         }
 
@@ -55,14 +52,16 @@ public class GoogleOAuth2UserService {
         user.setAccountSettings(settingsFactory.createDefaultAccountSettings());
         user.setSecuritySettings(settingsFactory.createDefaultSecuritySettings());
 
-        User savedUser = userRepository.save(user);
-        outboxService.save("User", savedUser.getId().toString(), "user.created", new UserCreatedEvent(savedUser.getId(), savedUser.getUsername(), savedUser.getEmail(), savedUser.getCreatedAt()));
-        return savedUser;
+        try {
+            return writer.save(user, true);
+        } catch (DataIntegrityViolationException exception) {
+            throw new EntityAlreadyExistsException("User already exists");
+        }
     }
 
     private User synchronizeExistingGoogleUser(User user, GoogleOAuth2UserInfo userInfo) {
         synchronizeProfileImage(user, userInfo);
-        return userRepository.save(user);
+        return writer.save(user, false);
     }
 
     private void synchronizeProfileImage(User user, GoogleOAuth2UserInfo userInfo) {
@@ -83,7 +82,7 @@ public class GoogleOAuth2UserService {
 
     private String resolveUniqueUsername(String name, String email) {
         String baseUsername = normalizeUsername(name, email);
-        if (!userRepository.existsByUsername(baseUsername)) {
+        if (!userRepository.existsByUsernameIgnoreCase(baseUsername)) {
             return baseUsername;
         }
 
