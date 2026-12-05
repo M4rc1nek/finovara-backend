@@ -5,6 +5,7 @@ import com.finovara.authservice.sharedaccount.model.SharedAccount;
 import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountRepository;
+import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
@@ -44,7 +46,7 @@ class InvitationResponseServiceTest {
     @Mock private OutboxService outboxService;
     @Mock private AdditionalAuthorizationService authorizationService;
     @Mock private AdditionalAuthorizationCodeResolver codeResolver;
-    private InvitationResponseWriter writer;
+    @InjectMocks private InvitationResponseWriter writer;
     private InvitationResponseService service;
     private SharedAccountInvitation invitation;
 
@@ -83,6 +85,8 @@ class InvitationResponseServiceTest {
             UserDataDto invitee = new UserDataDto(2L, "bob", "b@x.com", null);
             SharedAccount account = SharedAccount.builder().id(20L).build();
             when(invitationRepository.findByIdAndInviteeUserId(5L, 2L)).thenReturn(Optional.of(invitation));
+            when(userRepository.findAllByIdForUpdate(List.of(1L, 2L))).thenReturn(List.of(new User(), new User()));
+            when(invitationRepository.findByIdAndInviteeUserIdForUpdate(5L, 2L)).thenReturn(Optional.of(invitation));
             when(userRepository.findBasicInfoByIds(List.of(1L, 2L))).thenReturn(List.of(inviter, invitee));
             when(sharedAccountRepository.save(any(SharedAccount.class))).thenReturn(account);
             when(invitationRepository.findAllInvolvingUsers(List.of(1L, 2L))).thenReturn(List.of());
@@ -100,6 +104,8 @@ class InvitationResponseServiceTest {
             UserDataDto inviter = new UserDataDto(1L, "anna", "a@x.com", null);
             UserDataDto invitee = new UserDataDto(2L, "bob", "b@x.com", null);
             when(invitationRepository.findByIdAndInviteeUserId(5L, 2L)).thenReturn(Optional.of(invitation));
+            when(userRepository.findAllByIdForUpdate(List.of(1L, 2L))).thenReturn(List.of(new User(), new User()));
+            when(invitationRepository.findByIdAndInviteeUserIdForUpdate(5L, 2L)).thenReturn(Optional.of(invitation));
             when(userRepository.findBasicInfoByIds(List.of(1L, 2L))).thenReturn(List.of(inviter, invitee));
             when(sharedAccountRepository.save(any(SharedAccount.class))).thenReturn(SharedAccount.builder().id(20L).build());
             doThrow(new DataIntegrityViolationException("duplicate")).when(memberService).createOwnerAndMember(any(), eq(1L), eq(2L));
@@ -116,6 +122,8 @@ class InvitationResponseServiceTest {
             UserDataDto inviter = new UserDataDto(1L, "anna", "a@x.com", null);
             UserDataDto invitee = new UserDataDto(2L, "bob", "b@x.com", null);
             when(invitationRepository.findByIdAndInviteeUserId(5L, 2L)).thenReturn(Optional.of(invitation));
+            when(userRepository.findAllByIdForUpdate(List.of(1L, 2L))).thenReturn(List.of(new User(), new User()));
+            when(invitationRepository.findByIdAndInviteeUserIdForUpdate(5L, 2L)).thenReturn(Optional.of(invitation));
             when(userRepository.findBasicInfoByIds(List.of(1L, 2L))).thenReturn(List.of(inviter, invitee));
 
             service.rejectInvite(2L, 5L, "code");
@@ -127,6 +135,8 @@ class InvitationResponseServiceTest {
         @Test
         void shouldThrowExceptionWhenInviterCannotBeLoaded() {
             when(invitationRepository.findByIdAndInviteeUserId(5L, 2L)).thenReturn(Optional.of(invitation));
+            when(userRepository.findAllByIdForUpdate(List.of(1L, 2L))).thenReturn(List.of(new User(), new User()));
+            when(invitationRepository.findByIdAndInviteeUserIdForUpdate(5L, 2L)).thenReturn(Optional.of(invitation));
             when(userRepository.findBasicInfoByIds(List.of(1L, 2L))).thenReturn(List.of(new UserDataDto(2L, "bob", "b@x.com", null)));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.rejectInvite(2L, 5L, "code"));
