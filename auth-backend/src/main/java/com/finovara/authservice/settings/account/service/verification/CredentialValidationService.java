@@ -43,9 +43,8 @@ public class CredentialValidationService {
             throw new InvalidInputException("New mail cannot be the same");
         }
 
-        if (userRepository.existsByEmail(newEmail)) {
+        if (userRepository.existsByEmailIgnoreCase(newEmail)) {
             throw new EntityAlreadyExistsException("Email already in use");
         }
     }
 }
-
