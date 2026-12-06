@@ -1,32 +1,34 @@
 package com.finovara.authservice.util.deletion;
 
 import com.finovara.authservice.sharedaccount.context.SharedAccountUsers;
-import com.finovara.authservice.sharedaccount.context.UserContextLoader;
 import com.finovara.authservice.sharedaccount.dto.SharedAccountDetailsDto;
 import com.finovara.authservice.sharedaccount.model.SharedAccount;
 import com.finovara.authservice.sharedaccount.model.SharedAccountMember;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountRepository;
 import com.finovara.authservice.user.model.User;
-import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
+import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
+import com.finovara.contracts.mainaccount.activity.model.SharedAccountChangeHistoryActivityType;
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.sharedaccount.SharedRole;
 import com.finovara.contracts.sharedaccount.event.deletion.NotificationSharedAccountDeletedEvent;
 import com.finovara.contracts.sharedaccount.event.deletion.NotificationSharedAccountLeftEvent;
-import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
-import com.finovara.contracts.mainaccount.activity.model.SharedAccountChangeHistoryActivityType;
 import com.finovara.contracts.sharedaccount.event.deletion.SharedAccountDeletedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.time.LocalDateTime;
 
 import static java.util.Optional.ofNullable;
 
@@ -35,11 +37,10 @@ import static java.util.Optional.ofNullable;
 @RequiredArgsConstructor
 public class AccountRemovalTemplate {
 
-    private final UserRepository userRepository;
     private final OutboxService outboxService;
     private final SharedAccountRepository sharedAccountRepository;
     private final SharedAccountMemberRepository sharedAccountMemberRepository;
-    private final UserContextLoader userContextLoader;
+    private final UserManagerService userManagerService;
 
     @Transactional
     public void handleSharedAccountRemovalWithNotification(
@@ -80,15 +81,21 @@ public class AccountRemovalTemplate {
         }
 
         SharedAccountDetailsDto details = getAccountDetails(accountId, actingUserId);
+        List<Long> userIds = Stream.of(details.ownerId(), details.memberId())
+                .filter(Objects::nonNull)
+                .toList();
+        List<User> usersToUpdate = userManagerService.getUsersByIdsForUpdateOrThrow(userIds);
 
         if (details.ownerId() == null || details.memberId() == null) {
             log.warn("Incomplete shared account members for accountId={}. Skipping event propagation.", accountId);
             deleteAccount(accountId, actingUserId);
-            clearHasSharedAccountFlags(Stream.of(details.ownerId(), details.memberId()).filter(Objects::nonNull).toList());
+            clearHasSharedAccountFlags(usersToUpdate);
             return Optional.empty();
         }
 
-        SharedAccountUsers users = userContextLoader.loadUsersContext(details);
+        Map<Long, User> usersById = usersToUpdate.stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+        SharedAccountUsers users = new SharedAccountUsers(usersById.get(details.ownerId()), usersById.get(details.memberId()));
 
         outboxService.save("User", details.ownerId().toString(), "shared-account.deleted",
                 new SharedAccountDeletedEvent(accountId, details.ownerId(), details.memberId(), details.remainingUserId(),
@@ -96,7 +103,7 @@ public class AccountRemovalTemplate {
                         users.member().getUsername(), users.member().getEmail()));
 
         deleteAccount(accountId, actingUserId);
-        clearHasSharedAccountFlags(List.of(details.ownerId(), details.memberId()));
+        clearHasSharedAccountFlags(usersToUpdate);
 
         log.info("Shared account removed, accountId={}, ownerId={}, memberId={}, remainingUserId={}",
                 accountId, details.ownerId(), details.memberId(), details.remainingUserId());
@@ -113,10 +120,8 @@ public class AccountRemovalTemplate {
         sharedAccountRepository.delete(sharedAccount);
     }
 
-    private void clearHasSharedAccountFlags(List<Long> userIds) {
-        if (!userIds.isEmpty()) {
-            userRepository.findAllById(userIds).forEach(user -> user.setHasSharedAccount(false));
-        }
+    private void clearHasSharedAccountFlags(List<User> users) {
+        users.forEach(user -> user.setHasSharedAccount(false));
     }
 
     private SharedAccountDetailsDto getAccountDetails(Long accountId, Long actingUserId) {
