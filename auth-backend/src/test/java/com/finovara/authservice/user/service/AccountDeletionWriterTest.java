@@ -2,6 +2,7 @@ package com.finovara.authservice.user.service;
 
 import com.finovara.authservice.sharedaccount.model.SharedAccount;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
+import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountRepository;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
@@ -40,6 +41,9 @@ class AccountDeletionWriterTest {
     private SharedAccountRepository sharedAccountRepository;
 
     @Mock
+    private SharedAccountMemberRepository sharedAccountMemberRepository;
+
+    @Mock
     private SharedAccountInvitationRepository sharedAccountInvitationRepository;
 
     @Mock
@@ -69,7 +73,11 @@ class AccountDeletionWriterTest {
         void shouldLockSharedAccountBeforeUserWhenUserBelongsToSharedAccount() {
             when(sharedAccountRepository.findByMemberUserIdForUpdate(USER_ID))
                     .thenReturn(Optional.of(SharedAccount.builder().id(SHARED_ACCOUNT_ID).build()));
-            when(userManagerService.getUserByIdForUpdateOrThrow(USER_ID)).thenReturn(user);
+            User otherUser = User.builder().id(30L).username("other").build();
+            when(sharedAccountMemberRepository.findUserIdsByAccountId(SHARED_ACCOUNT_ID))
+                    .thenReturn(List.of(USER_ID, 30L));
+            when(userManagerService.getUsersByIdsForUpdateOrThrow(List.of(USER_ID, 30L, USER_ID)))
+                    .thenReturn(List.of(user, otherUser));
             when(sharedAccountInvitationRepository.findAllInvolvingUsers(List.of(USER_ID))).thenReturn(List.of());
             when(sharedAccountInvitationRepository.findByIdsForUpdate(List.of())).thenReturn(List.of());
 
@@ -77,7 +85,8 @@ class AccountDeletionWriterTest {
 
             InOrder lockOrder = inOrder(sharedAccountRepository, userManagerService);
             lockOrder.verify(sharedAccountRepository).findByMemberUserIdForUpdate(USER_ID);
-            lockOrder.verify(userManagerService).getUserByIdForUpdateOrThrow(USER_ID);
+            lockOrder.verify(userManagerService).getUsersByIdsForUpdateOrThrow(List.of(USER_ID, 30L, USER_ID));
+            verify(sharedAccountMemberRepository).findUserIdsByAccountId(SHARED_ACCOUNT_ID);
             verify(accountRemovalTemplate).handleSharedAccountRemovalWithNotification(
                     SHARED_ACCOUNT_ID, USER_ID, "user");
         }
