@@ -22,6 +22,9 @@ public interface SharedAccountMemberRepository extends JpaRepository<SharedAccou
             """)
     List<SharedAccountMember> findMembersByAccountId(Long accountId);
 
+    @Query("SELECT m.userId FROM SharedAccountMember m WHERE m.sharedAccount.id = :accountId")
+    List<Long> findUserIdsByAccountId(Long accountId);
+
     @Query("""
             SELECT m FROM SharedAccountMember m
             WHERE m.sharedAccount.id = (
