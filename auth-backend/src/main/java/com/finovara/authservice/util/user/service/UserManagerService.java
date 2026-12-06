@@ -53,6 +53,19 @@ public class UserManagerService {
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
     }
 
+    public List<User> getUsersByIdsForUpdateOrThrow(List<Long> userIds) {
+        List<Long> orderedUserIds = userIds.stream().distinct().sorted().toList();
+        if (orderedUserIds.isEmpty()) {
+            return List.of();
+        }
+
+        List<User> users = userRepository.findAllByIdForUpdate(orderedUserIds);
+        if (users.size() != orderedUserIds.size()) {
+            throw new RequestedEntityNotFoundException("User not found");
+        }
+        return users;
+    }
+
     public TwoFactorLoginUserDto getTwoFactorLoginDataByIdOrThrow(Long userId) {
         return userRepository.findTwoFactorLoginDataById(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
