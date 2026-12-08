@@ -35,17 +35,6 @@ public class GlobalExceptionHandler {
 
     }
 
-    @ExceptionHandler(FeignException.Forbidden.class)
-    public ResponseEntity<ErrorResponseDto> handleFeignForbidden(FeignException.Forbidden exception, WebRequest webRequest) {
-        ErrorResponseDto body = new ErrorResponseDto(
-                HttpStatus.FORBIDDEN.value(),
-                HttpStatus.FORBIDDEN.getReasonPhrase(),
-                exception.getMessage(),
-                webRequest.getDescription(false).replace("uri=", "")
-        );
-        return new ResponseEntity<>(body, HttpStatus.FORBIDDEN);
-    }
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponseDto> handleAll(WebRequest webRequest) {
         ErrorResponseDto body = new ErrorResponseDto(
