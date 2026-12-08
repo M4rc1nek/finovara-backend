@@ -3,12 +3,12 @@ package com.finovara.financeservice.settings.piggybank.rondup.service;
 import com.finovara.contracts.mainaccount.activity.event.piggybank.PiggyBankActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.PiggyBankActivityType;
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
+import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.settings.piggybank.autopayments.model.PiggyBankAutomationMode;
 import com.finovara.financeservice.settings.piggybank.roundup.service.RoundUpCore;
 import com.finovara.financeservice.wallet.model.Wallet;
 import com.finovara.financeservice.wallet.service.WalletService;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,7 +27,7 @@ import static org.mockito.Mockito.*;
 class RoundUpCoreTest {
 
     @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
+    private OutboxService outboxService;
 
     @Mock
     private WalletService walletService;
@@ -40,6 +40,7 @@ class RoundUpCoreTest {
     @Test
     void shouldApplyRoundUpSuccessfully() {
         PiggyBank piggyBank = new PiggyBank();
+        piggyBank.setId(10L);
         piggyBank.setAmount(new BigDecimal("10.00"));
 
         Wallet wallet = Wallet.create(1L);
@@ -53,13 +54,14 @@ class RoundUpCoreTest {
         assertEquals(new BigDecimal("45.00"), wallet.getBalance());
 
         ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
+        verify(outboxService).save(eq("PiggyBank"), eq("10"), eq("piggybank.transaction.created"), eventCaptor.capture());
         assertEquals(PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
     }
 
     @Test
     void shouldRollbackSuccessfully() {
         PiggyBank piggyBank = new PiggyBank();
+        piggyBank.setId(10L);
         piggyBank.setAmount(new BigDecimal("20.00"));
 
         Wallet wallet = Wallet.create(1L);
@@ -73,13 +75,14 @@ class RoundUpCoreTest {
         assertEquals(new BigDecimal("15.00"), wallet.getBalance());
 
         ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
+        verify(outboxService).save(eq("PiggyBank"), eq("10"), eq("piggybank.transaction.created"), eventCaptor.capture());
         assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
     }
 
     @Test
     void shouldRollbackOnlyAvailableAmount() {
         PiggyBank piggyBank = new PiggyBank();
+        piggyBank.setId(10L);
         piggyBank.setAmount(new BigDecimal("3.00"));
 
         Wallet wallet = Wallet.create(1L);
@@ -93,13 +96,14 @@ class RoundUpCoreTest {
         assertThat(wallet.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(13));
 
         ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
+        verify(outboxService).save(eq("PiggyBank"), eq("10"), eq("piggybank.transaction.created"), eventCaptor.capture());
         assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
     }
 
     @Test
     void shouldDoNothingWhenRoundUpIsZeroOrNegative() {
         PiggyBank piggyBank = new PiggyBank();
+        piggyBank.setId(10L);
         piggyBank.setAmount(new BigDecimal("10.00"));
 
         Wallet wallet = Wallet.create(1L);
@@ -110,12 +114,13 @@ class RoundUpCoreTest {
         assertEquals(new BigDecimal("10.00"), piggyBank.getAmount());
         assertEquals(new BigDecimal("50.00"), wallet.getBalance());
 
-        verifyNoInteractions(kafkaTemplate);
+        verifyNoInteractions(outboxService);
     }
 
     @Test
     void shouldDoNothingWhenRollbackAmountIsZero() {
         PiggyBank piggyBank = new PiggyBank();
+        piggyBank.setId(10L);
         piggyBank.setAmount(BigDecimal.ZERO);
 
         Wallet wallet = Wallet.create(1L);
@@ -126,12 +131,13 @@ class RoundUpCoreTest {
         assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
         assertEquals(new BigDecimal("10.00"), wallet.getBalance());
 
-        verifyNoInteractions(kafkaTemplate);
+        verifyNoInteractions(outboxService);
     }
 
     @Test
     void shouldThrowWhenInsufficientFunds() {
         PiggyBank piggyBank = new PiggyBank();
+        piggyBank.setId(10L);
         piggyBank.setAmount(new BigDecimal("10.00"));
 
         Wallet wallet = Wallet.create(1L);
@@ -141,6 +147,6 @@ class RoundUpCoreTest {
 
         assertThrows(InvalidInputException.class, () -> roundUpCore.process(USER_ID, piggyBank, wallet, roundUp, PiggyBankAutomationMode.APPLY));
 
-        verifyNoInteractions(kafkaTemplate);
+        verifyNoInteractions(outboxService);
     }
 }
