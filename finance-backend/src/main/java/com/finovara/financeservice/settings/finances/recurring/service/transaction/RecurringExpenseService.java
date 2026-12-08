@@ -10,6 +10,7 @@ import com.finovara.financeservice.settings.finances.recurring.dto.RecurringComm
 import com.finovara.financeservice.settings.finances.recurring.dto.RecurringExpenseDto;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsSupport;
+import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsWriter;
 import com.finovara.financeservice.settings.finances.recurring.service.validator.ExpenseSettingsValidator;
 import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import com.finovara.financeservice.util.settings.SettingsManager;
@@ -26,6 +27,7 @@ import java.util.List;
 public class RecurringExpenseService {
 
     private final RecurringSettingsSupport recurringSettingsSupport;
+    private final RecurringSettingsWriter recurringSettingsWriter;
     private final ExpenseSettingsValidator expenseSettingsValidator;
     private final SettingsManager settingsManager;
     private final WalletManagerService walletManagerService;
@@ -33,21 +35,17 @@ public class RecurringExpenseService {
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
 
-    @Transactional
     public void saveExpenseSettings(Long userId, RecurringExpenseDto recurringExpenseDto) {
         authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(recurringExpenseDto.authorizationCode()));
 
-        RecurringSettings settings = recurringSettingsSupport.getSettingsForUpdate(userId, RecurringType.EXPENSE);
+        RecurringSettings settings = recurringSettingsSupport.getSettings(userId, RecurringType.EXPENSE);
         settings.setExpenseCategory(recurringExpenseDto.expenseCategory());
         settings.setRevenueCategory(null);
         settings.setPiggyBankId(null);
 
-        recurringSettingsSupport.applyCommonFields(
-                userId,
-                settings,
-                new RecurringCommonFields(recurringExpenseDto.enable(), recurringExpenseDto.amount(), recurringExpenseDto.periodType(), recurringExpenseDto.startDate(), recurringExpenseDto.endDate()),
-                SettingType.EXPENSE_RECURRING
-        );
+        RecurringCommonFields fields = new RecurringCommonFields(recurringExpenseDto.enable(), recurringExpenseDto.amount(),
+                recurringExpenseDto.periodType(), recurringExpenseDto.startDate(), recurringExpenseDto.endDate());
+        recurringSettingsSupport.updateCommonFields(settings, fields);
 
         if (settings.isEnable()) {
             ExpenseSettings expenseSettings = settingsManager.getExpenseSettingsByUserId(userId);
@@ -56,6 +54,8 @@ public class RecurringExpenseService {
 
             expenseSettingsValidator.validate(settings, expenseSettings, wallet, limits);
         }
+
+        recurringSettingsWriter.save(settings, SettingType.EXPENSE_RECURRING);
     }
 
     @Transactional(readOnly = true)
