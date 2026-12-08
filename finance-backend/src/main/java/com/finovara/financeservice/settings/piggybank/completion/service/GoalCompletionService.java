@@ -5,6 +5,8 @@ import com.finovara.contracts.user.authorization.additionalcode.resolver.Additio
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
+import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
+import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
 import com.finovara.financeservice.settings.piggybank.completion.dto.GoalCompletionDto;
 import com.finovara.financeservice.settings.piggybank.completion.model.GoalCompletionStrategy;
 import com.finovara.financeservice.settings.piggybank.model.PiggyBankSettings;
@@ -19,6 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,17 +33,15 @@ public class GoalCompletionService {
     private final PiggyBankRepository piggyBankRepository;
     private final GoalCompletionCore goalCompletionCore;
     private final WalletRepository walletRepository;
+    private final RecurringSettingsRepository recurringSettingsRepository;
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
+    private final GoalCompletionWriter goalCompletionWriter;
 
-    @Transactional
     public void setGoalCompletion(Long userId, Long piggyBankId, GoalCompletionDto goalCompletionDto) {
         piggyBankManagerService.checkPiggyBankExistsOrThrow(piggyBankId, userId);
         authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(goalCompletionDto.authorizationCode()));
-
-        PiggyBank piggyBank = piggyBankManagerService.getPiggyBankForUpdateOrThrow(piggyBankId, userId);
-        PiggyBankSettings piggyBankSettings = piggyBank.getSettings();
-        piggyBankSettings.setGoalCompletionStrategy(goalCompletionDto.strategy());
+        goalCompletionWriter.setStrategy(userId, piggyBankId, goalCompletionDto);
     }
 
     @Transactional
@@ -66,16 +69,26 @@ public class GoalCompletionService {
     public void handleGoalCompletion(Long userId) {
         Wallet wallet = walletManagerService.getWalletForUpdateOrThrow(userId);
         List<PiggyBank> piggyBanks = piggyBankRepository.findAllByUserIdWithSettings(userId);
-        for (PiggyBank piggyBank : piggyBanks) {
-            if (!PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank)) {
-                continue;
-            }
+        List<PiggyBank> completedPiggyBanks = piggyBanks.stream()
+                .filter(PiggyBankCheckGoalCompletion::isGoalCompleted)
+                .toList();
+        List<Long> piggyBankIdsToDelete = completedPiggyBanks.stream()
+                .filter(piggyBank -> piggyBank.getSettings().getGoalCompletionStrategy()
+                        == GoalCompletionStrategy.WITHDRAW_AND_DELETE)
+                .map(PiggyBank::getId)
+                .toList();
+        Map<Long, RecurringSettings> recurringSettingsByPiggyBankId = piggyBankIdsToDelete.isEmpty()
+                ? Map.of()
+                : recurringSettingsRepository.findAllByPiggyBankIdIn(piggyBankIdsToDelete).stream()
+                .collect(Collectors.toMap(RecurringSettings::getPiggyBankId, Function.identity()));
+
+        for (PiggyBank piggyBank : completedPiggyBanks) {
             GoalCompletionStrategy strategy = piggyBank.getSettings().getGoalCompletionStrategy();
             if (strategy == null) {
                 strategy = GoalCompletionStrategy.NONE;
             }
 
-            goalCompletionCore.apply(userId, piggyBank, wallet, strategy);
+            goalCompletionCore.apply(userId, piggyBank, wallet, strategy, recurringSettingsByPiggyBankId.get(piggyBank.getId()));
         }
         walletRepository.save(wallet);
     }
