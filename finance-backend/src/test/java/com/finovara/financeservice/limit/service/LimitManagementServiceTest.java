@@ -100,6 +100,7 @@ class LimitManagementServiceTest {
     private ArgumentCaptor<List<Limit>> limitsCaptor;
 
     @InjectMocks
+    private LimitManagementWriter writer;
     private LimitManagementService service;
 
     private Limit existingLimit;
@@ -109,6 +110,8 @@ class LimitManagementServiceTest {
     void setUp() {
         existingLimit = Limit.builder().id(LIMIT_ID).periodType(OTHER_PERIOD).category(OTHER_CATEGORY).amount(OLD_AMOUNT).userId(USER_ID).build();
         savedLimit = Limit.builder().id(LIMIT_ID).periodType(PERIOD).category(CATEGORY).amount(AMOUNT).userId(USER_ID).build();
+        service = new LimitManagementService(limitRepository, limitCalculateService, writer,
+                authBackendClient, additionalAuthorizationCodeResolver);
     }
 
     @Nested
@@ -343,19 +346,19 @@ class LimitManagementServiceTest {
         void shouldReturnStatsWhenActiveLimitsExist() {
             List<Limit> limits = List.of(existingLimit, savedLimit);
             when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(limits);
-            when(limitCalculateService.calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of(statsDto));
+            when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of(statsDto));
 
             List<LimitStatsDto> result = service.getLimitStats(USER_ID);
 
             assertEquals(1, result.size());
             assertSame(statsDto, result.get(0));
-            verify(limitCalculateService).calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class));
+            verify(limitCalculateService).calculateLimitStats(eq(limits), any(LocalDate.class));
         }
 
         @Test
         void shouldReturnEmptyListWhenNoActiveLimitsExist() {
             when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(List.of());
-            when(limitCalculateService.calculateLimitStats(eq(List.<Limit>of()), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of());
+            when(limitCalculateService.calculateLimitStats(eq(List.<Limit>of()), any(LocalDate.class))).thenReturn(List.of());
 
             List<LimitStatsDto> result = service.getLimitStats(USER_ID);
 

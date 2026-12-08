@@ -8,6 +8,7 @@ import com.finovara.financeservice.settings.finances.recurring.dto.RecurringComm
 import com.finovara.financeservice.settings.finances.recurring.dto.RecurringSavingsDto;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsSupport;
+import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsWriter;
 import com.finovara.financeservice.settings.finances.recurring.service.validator.RecurringSavingsValidator;
 import com.finovara.financeservice.util.wallet.WalletManagerService;
 import com.finovara.financeservice.wallet.model.Wallet;
@@ -20,31 +21,30 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecurringSavingsService {
 
     private final RecurringSettingsSupport recurringSettingsSupport;
+    private final RecurringSettingsWriter recurringSettingsWriter;
     private final RecurringSavingsValidator recurringSavingsValidator;
     private final WalletManagerService walletManagerService;
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
 
-    @Transactional
     public void saveSavingsSettings(Long userId, RecurringSavingsDto recurringSavingsDto) {
         authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(recurringSavingsDto.authorizationCode()));
 
-        RecurringSettings settings = recurringSettingsSupport.getSettingsForUpdate(userId, RecurringType.SAVINGS);
+        RecurringSettings settings = recurringSettingsSupport.getSettings(userId, RecurringType.SAVINGS);
         settings.setPiggyBankId(recurringSavingsDto.piggyBankId());
         settings.setRevenueCategory(null);
         settings.setExpenseCategory(null);
 
-        recurringSettingsSupport.applyCommonFields(
-                userId,
-                settings,
-                new RecurringCommonFields(recurringSavingsDto.enable(), recurringSavingsDto.amount(), recurringSavingsDto.periodType(), recurringSavingsDto.startDate(), recurringSavingsDto.endDate()),
-                SettingType.SAVINGS_RECURRING
-        );
+        RecurringCommonFields fields = new RecurringCommonFields(recurringSavingsDto.enable(), recurringSavingsDto.amount(),
+                recurringSavingsDto.periodType(), recurringSavingsDto.startDate(), recurringSavingsDto.endDate());
+        recurringSettingsSupport.updateCommonFields(settings, fields);
 
         if (settings.isEnable()) {
             Wallet wallet = walletManagerService.getWalletByUserIdOrThrow(userId);
             recurringSavingsValidator.validate(settings, wallet);
         }
+
+        recurringSettingsWriter.save(settings, SettingType.SAVINGS_RECURRING);
     }
 
     @Transactional(readOnly = true)

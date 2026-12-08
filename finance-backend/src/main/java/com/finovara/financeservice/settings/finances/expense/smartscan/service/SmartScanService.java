@@ -1,11 +1,8 @@
 package com.finovara.financeservice.settings.finances.expense.smartscan.service;
 
-import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
-import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
-import com.finovara.contracts.mainaccount.activity.model.SettingType;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
-import com.finovara.financeservice.expense.model.Expense;
+import com.finovara.financeservice.expense.dto.ExpenseScanData;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.settings.finances.expense.model.ExpenseSettings;
@@ -17,12 +14,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
@@ -37,33 +32,24 @@ public class SmartScanService {
     private final ExpenseRepository expenseRepository;
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
-    private final KafkaTemplate<String, Object> kafkaTemplate;
     private final ExpenseAnomalyDetector expenseAnomalyDetector;
+    private final SmartScanWriter smartScanWriter;
 
     @Value("${expense.settings.smart-scan.expense-count}")
     private int pageSize;
 
-    @Transactional
     public void saveSmartScan(Long userId, SmartScanDto smartScanDto) {
-        ExpenseSettings expenseSettings = settingsManager.getExpenseSettingsByUserId(userId);
         authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(smartScanDto.authorizationCode()));
-
-        expenseSettings.setSmartScanEnabled(smartScanDto.smartScanEnabled());
-        if (expenseSettings.isSmartScanEnabled()) {
-            kafkaTemplate.send("settings.changed", new SettingsActivityEvent(userId, SettingType.EXPENSE_SMART_SCAN, SettingActivityStatus.ENABLED, LocalDateTime.now()));
-        } else {
-            kafkaTemplate.send("settings.changed", new SettingsActivityEvent(userId, SettingType.EXPENSE_SMART_SCAN, SettingActivityStatus.DISABLED, LocalDateTime.now()));
-        }
+        smartScanWriter.save(userId, smartScanDto.smartScanEnabled());
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public SmartScanDto getSmartScan(Long userId) {
         ExpenseSettings expenseSettings = settingsManager.getExpenseSettingsByUserId(userId);
 
         return new SmartScanDto(expenseSettings.isSmartScanEnabled(), null);
     }
 
-    @Transactional
     public void handleSmartScan(Long userId, ConfirmPasswordDto confirmPasswordDto, BigDecimal newExpenseAmount, SmartScanMode mode) {
         ExpenseSettings expenseSettings = settingsManager.getExpenseSettingsByUserId(userId);
 
@@ -90,9 +76,9 @@ public class SmartScanService {
     }
 
     private BigDecimal calculateAnomalyThreshold(Long userId) {
-        List<Expense> expenses = expenseRepository.findLatestByUserId(userId, PageRequest.of(0, pageSize));
-
-        List<BigDecimal> amounts = expenses.stream().map(Expense::getAmount).toList();
+        List<ExpenseScanData> expenses = expenseRepository.findLatestExpenseAmountsByUserId(
+                userId, PageRequest.of(0, pageSize));
+        List<BigDecimal> amounts = expenses.stream().map(ExpenseScanData::amount).toList();
 
         return expenseAnomalyDetector.calculateAnomalyThreshold(amounts, ANOMALY_MULTIPLIER);
     }

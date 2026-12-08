@@ -1,27 +1,23 @@
 package com.finovara.financeservice.settings.finances.expense.smartscan.service;
 
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
-import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
-import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
 import com.finovara.financeservice.exception.conflict.ConfirmationRequiredException;
 import com.finovara.financeservice.expense.model.Expense;
+import com.finovara.financeservice.expense.dto.ExpenseScanData;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.settings.finances.expense.model.ExpenseSettings;
-import com.finovara.financeservice.settings.finances.expense.repository.ExpenseSettingsRepository;
 import com.finovara.financeservice.settings.finances.expense.smartscan.dto.SmartScanDto;
 import com.finovara.financeservice.settings.finances.expense.smartscan.dto.SmartScanMode;
 import com.finovara.financeservice.util.settings.ExpenseAnomalyDetector;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
 import com.finovara.financeservice.util.settings.SettingsManager;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -35,8 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -44,9 +40,6 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class SmartScanServiceTest {
-
-    @Mock
-    private ExpenseSettingsRepository expenseSettingsRepository;
 
     @Mock
     private ExpenseRepository expenseRepository;
@@ -58,13 +51,13 @@ class SmartScanServiceTest {
     private AuthBackendClient authBackendClient;
 
     @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
-
-    @Mock
     private ExpenseAnomalyDetector expenseAnomalyDetector;
 
     @Mock
     private AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
+
+    @Mock
+    private SmartScanWriter smartScanWriter;
 
     @InjectMocks
     private SmartScanService smartScanService;
@@ -76,7 +69,7 @@ class SmartScanServiceTest {
     @BeforeEach
     void setup() {
         expenseSettings = new ExpenseSettings();
-        when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
+        lenient().when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
         ReflectionTestUtils.setField(smartScanService, "pageSize", 4);
     }
 
@@ -89,11 +82,7 @@ class SmartScanServiceTest {
 
             smartScanService.saveSmartScan(USER_ID, dto);
 
-            assertTrue(expenseSettings.isSmartScanEnabled());
-
-            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(kafkaTemplate).send(eq("settings.changed"), eventCaptor.capture());
-            assertEquals(SettingActivityStatus.ENABLED, eventCaptor.getValue().status());
+            verify(smartScanWriter).save(USER_ID, true);
         }
 
         @Test
@@ -102,11 +91,7 @@ class SmartScanServiceTest {
 
             smartScanService.saveSmartScan(USER_ID, dto);
 
-            assertFalse(expenseSettings.isSmartScanEnabled());
-
-            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(kafkaTemplate).send(eq("settings.changed"), eventCaptor.capture());
-            assertEquals(SettingActivityStatus.DISABLED, eventCaptor.getValue().status());
+            verify(smartScanWriter).save(USER_ID, false);
         }
     }
 
@@ -162,8 +147,8 @@ class SmartScanServiceTest {
 
             when(expenseRepository.countExpensesByUserId(USER_ID)).thenReturn(4L);
 
-            List<Expense> lastExpenses = buildExpenses(BigDecimal.valueOf(100));
-            when(expenseRepository.findLatestByUserId(USER_ID, PageRequest.of(0, 4))).thenReturn(lastExpenses);
+            List<ExpenseScanData> lastExpenses = buildExpenses(BigDecimal.valueOf(100));
+            when(expenseRepository.findLatestExpenseAmountsByUserId(USER_ID, PageRequest.of(0, 4))).thenReturn(lastExpenses);
             when(expenseAnomalyDetector.calculateAnomalyThreshold(any(), any())).thenReturn(BigDecimal.valueOf(500));
 
             smartScanService.handleSmartScan(USER_ID, null, BigDecimal.valueOf(300), SmartScanMode.ADD);
@@ -177,8 +162,8 @@ class SmartScanServiceTest {
 
             when(expenseRepository.countExpensesByUserId(USER_ID)).thenReturn(4L);
 
-            List<Expense> lastExpenses = buildExpenses(BigDecimal.valueOf(100));
-            when(expenseRepository.findLatestByUserId(USER_ID, PageRequest.of(0, 4))).thenReturn(lastExpenses);
+            List<ExpenseScanData> lastExpenses = buildExpenses(BigDecimal.valueOf(100));
+            when(expenseRepository.findLatestExpenseAmountsByUserId(USER_ID, PageRequest.of(0, 4))).thenReturn(lastExpenses);
             when(expenseAnomalyDetector.calculateAnomalyThreshold(any(), any())).thenReturn(BigDecimal.valueOf(300));
             doThrow(new ConfirmationRequiredException("Password confirmation required"))
                     .when(expenseAnomalyDetector).requirePasswordConfirmation(USER_ID, null, authBackendClient);
@@ -195,8 +180,8 @@ class SmartScanServiceTest {
 
             when(expenseRepository.countExpensesByUserId(USER_ID)).thenReturn(4L);
 
-            List<Expense> lastExpenses = buildExpenses(BigDecimal.valueOf(100));
-            when(expenseRepository.findLatestByUserId(USER_ID, PageRequest.of(0, 4))).thenReturn(lastExpenses);
+            List<ExpenseScanData> lastExpenses = buildExpenses(BigDecimal.valueOf(100));
+            when(expenseRepository.findLatestExpenseAmountsByUserId(USER_ID, PageRequest.of(0, 4))).thenReturn(lastExpenses);
             when(expenseAnomalyDetector.calculateAnomalyThreshold(any(), any())).thenReturn(BigDecimal.valueOf(300));
 
             BigDecimal newExpense = BigDecimal.valueOf(400);
@@ -219,12 +204,8 @@ class SmartScanServiceTest {
             verifyNoInteractions(authBackendClient, expenseAnomalyDetector);
         }
 
-        private List<Expense> buildExpenses(BigDecimal amount) {
-            return IntStream.range(0, 4).mapToObj(i -> {
-                Expense expense = new Expense();
-                expense.setAmount(amount);
-                return expense;
-            }).toList();
+        private List<ExpenseScanData> buildExpenses(BigDecimal amount) {
+            return IntStream.range(0, 4).mapToObj(i -> new ExpenseScanData((long) i, amount)).toList();
         }
     }
 }

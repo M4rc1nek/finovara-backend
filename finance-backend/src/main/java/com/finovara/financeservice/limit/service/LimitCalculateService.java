@@ -34,7 +34,7 @@ public class LimitCalculateService {
         return calculateLimitStats(limit, userId, date);
     }
 
-    public List<LimitStatsDto> calculateLimitStats(List<Limit> limits, Long userId, LocalDate date) {
+    public List<LimitStatsDto> calculateLimitStats(List<Limit> limits,LocalDate date) {
         Map<Long, BigDecimal> spentByLimitId = limitSpendingService.calculateSpent(limits, date);
 
         return limits.stream()

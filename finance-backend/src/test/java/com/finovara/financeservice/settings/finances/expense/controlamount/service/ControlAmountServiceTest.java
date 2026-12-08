@@ -1,8 +1,6 @@
 package com.finovara.financeservice.settings.finances.expense.controlamount.service;
 
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
-import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
-import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.settings.finances.expense.controlamount.dto.ControlAmountDto;
@@ -13,16 +11,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.kafka.core.KafkaTemplate;
 
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,13 +29,13 @@ class ControlAmountServiceTest {
     private SettingsManager settingsManager;
 
     @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
-
-    @Mock
     private AuthBackendClient authBackendClient;
 
     @Mock
     private AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
+
+    @Mock
+    private ControlAmountWriter controlAmountWriter;
 
     @InjectMocks
     private ControlAmountService controlAmountService;
@@ -51,7 +47,7 @@ class ControlAmountServiceTest {
     @BeforeEach
     void setUp() {
         expenseSettings = new ExpenseSettings();
-        when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
+        lenient().when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
     }
 
     @Nested
@@ -126,12 +122,7 @@ class ControlAmountServiceTest {
 
             controlAmountService.saveExpenseAmountControl(USER_ID, dto);
 
-            assertTrue(expenseSettings.isAmountThresholdEnabled());
-            assertEquals(BigDecimal.valueOf(100), expenseSettings.getBlockedAmount());
-
-            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(kafkaTemplate).send(eq("settings.changed"), eventCaptor.capture());
-            assertEquals(SettingActivityStatus.ENABLED, eventCaptor.getValue().status());
+            verify(controlAmountWriter).save(USER_ID, true, BigDecimal.valueOf(100));
         }
 
         @Test
@@ -140,12 +131,7 @@ class ControlAmountServiceTest {
 
             controlAmountService.saveExpenseAmountControl(USER_ID, dto);
 
-            assertFalse(expenseSettings.isAmountThresholdEnabled());
-            assertEquals(BigDecimal.valueOf(50), expenseSettings.getBlockedAmount());
-
-            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(kafkaTemplate).send(eq("settings.changed"), eventCaptor.capture());
-            assertEquals(SettingActivityStatus.DISABLED, eventCaptor.getValue().status());
+            verify(controlAmountWriter).save(USER_ID, false, BigDecimal.valueOf(50));
         }
 
         @Test
@@ -154,7 +140,7 @@ class ControlAmountServiceTest {
 
             controlAmountService.saveExpenseAmountControl(USER_ID, dto);
 
-            assertEquals(BigDecimal.ZERO, expenseSettings.getBlockedAmount());
+            verify(controlAmountWriter).save(USER_ID, true, BigDecimal.ZERO);
         }
     }
 }

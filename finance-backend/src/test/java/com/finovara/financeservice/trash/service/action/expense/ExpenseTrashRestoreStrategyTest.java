@@ -123,7 +123,7 @@ class ExpenseTrashRestoreStrategyTest {
                     BigDecimal.TEN, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.TEN, LimitStatus.NONE,
                     LocalDate.now());
             when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(List.of(limit));
-            when(limitCalculateService.calculateLimitStats(eq(List.of(limit)), eq(USER_ID), any(LocalDate.class)))
+            when(limitCalculateService.calculateLimitStats(eq(List.of(limit)), any(LocalDate.class)))
                     .thenReturn(List.of(stats));
 
             strategy.restore(item);

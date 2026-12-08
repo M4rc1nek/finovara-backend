@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,8 +24,8 @@ public class SharedWalletService {
 
     private final SharedWalletRepository sharedWalletRepository;
     private final SharedWalletManager sharedWalletManager;
+    private final SharedWalletCreationWriter sharedWalletCreationWriter;
 
-    @Transactional
     @Caching(evict = {
             @CacheEvict(value = "wallet:shared", key = "#ownerId"),
             @CacheEvict(value = "wallet:shared", key = "#memberId")
@@ -36,7 +37,13 @@ public class SharedWalletService {
             return toDto(existing.get());
         }
 
-        SharedWallet wallet = sharedWalletRepository.save(SharedWallet.create(ownerId, memberId));
+        SharedWallet wallet;
+        try {
+            wallet = sharedWalletCreationWriter.create(ownerId, memberId);
+        } catch (DataIntegrityViolationException exception) {
+            wallet = sharedWalletRepository.findByOwnerIdOrMemberId(ownerId, ownerId)
+                    .orElseThrow(() -> exception);
+        }
         log.info("Created shared wallet ownerId={}, memberId={}", ownerId, memberId);
         return toDto(wallet);
     }

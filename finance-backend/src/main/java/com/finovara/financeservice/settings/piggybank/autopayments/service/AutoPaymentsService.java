@@ -1,10 +1,6 @@
 package com.finovara.financeservice.settings.piggybank.autopayments.service;
 
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
-import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
-import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
-import com.finovara.contracts.mainaccount.activity.model.SettingType;
-import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.contracts.util.calculate.CalculatePercentage;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
@@ -23,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -31,26 +26,20 @@ import java.util.List;
 @Slf4j
 public class AutoPaymentsService {
 
-    private static final String SETTINGS_CHANGED_TOPIC = "settings.changed";
-
     private final WalletManagerService walletManagerService;
     private final PiggyBankRepository piggyBankRepository;
     private final PiggyBankManagerService piggyBankManagerService;
     private final GoalCompletionService goalCompletionService;
-    private final OutboxService outboxService;
+    private final AutoPaymentsWriter autoPaymentsWriter;
     private final AutoPaymentsCore autoPaymentsCore;
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
 
-    @Transactional
     public void saveAutoPaymentsPiggyBank(Long userId, Long piggyBankId, AutoPaymentsDto autoPaymentsDto) {
-        updateAutomationSettings(userId, piggyBankId, autoPaymentsDto);
-
-        SettingActivityStatus status = autoPaymentsDto.isAutomationActive() ? SettingActivityStatus.ENABLED : SettingActivityStatus.DISABLED;
-        outboxService.save("PiggyBank", piggyBankId.toString(), SETTINGS_CHANGED_TOPIC,
-                new SettingsActivityEvent(userId, SettingType.PIGGY_BANK_AUTO_PAYMENTS, status, LocalDateTime.now()));
-        log.info("Updated auto-payment settings and queued activity for userId={}, piggyBankId={}, status={}",
-                userId, piggyBankId, status);
+        validatePercentage(autoPaymentsDto);
+        piggyBankManagerService.checkPiggyBankExistsOrThrow(piggyBankId, userId);
+        authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(autoPaymentsDto.authorizationCode()));
+        autoPaymentsWriter.save(userId, piggyBankId, autoPaymentsDto);
     }
 
     @Transactional(readOnly = true)
@@ -62,23 +51,11 @@ public class AutoPaymentsService {
         return new AutoPaymentsDto(piggyBankSettings.isAutomationActive(), piggyBankSettings.getAutomationPercentage(), null);
     }
 
-    @Transactional
     public void createAutomation(Long userId, Long piggyBankId, AutoPaymentsDto autoPaymentsDto) {
-        updateAutomationSettings(userId, piggyBankId, autoPaymentsDto);
-        log.info("Created auto-payment settings for userId={}, piggyBankId={}, active={}",
-                userId, piggyBankId, autoPaymentsDto.isAutomationActive());
-    }
-
-    private void updateAutomationSettings(Long userId, Long piggyBankId, AutoPaymentsDto autoPaymentsDto) {
         validatePercentage(autoPaymentsDto);
         piggyBankManagerService.checkPiggyBankExistsOrThrow(piggyBankId, userId);
         authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(autoPaymentsDto.authorizationCode()));
-
-        PiggyBank piggyBank = piggyBankManagerService.getPiggyBankForUpdateOrThrow(piggyBankId, userId);
-        PiggyBankSettings piggyBankSettings = piggyBank.getSettings();
-
-        piggyBankSettings.setAutomationActive(autoPaymentsDto.isAutomationActive());
-        piggyBankSettings.setAutomationPercentage(autoPaymentsDto.isAutomationActive() ? autoPaymentsDto.percentage() : BigDecimal.ZERO);
+        autoPaymentsWriter.create(userId, piggyBankId, autoPaymentsDto);
     }
 
     @Transactional

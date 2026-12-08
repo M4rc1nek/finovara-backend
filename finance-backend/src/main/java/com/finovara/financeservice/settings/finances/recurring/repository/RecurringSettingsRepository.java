@@ -21,9 +21,14 @@ public interface RecurringSettingsRepository extends JpaRepository<RecurringSett
 
     @Query("""
                 SELECT recurringSettings.id FROM RecurringSettings recurringSettings
-                WHERE recurringSettings.enable = true
-                  AND recurringSettings.nextExecutionDate IS NOT NULL
-                  AND recurringSettings.nextExecutionDate <= :today
+                WHERE (
+                    (
+                        recurringSettings.enable = true
+                        AND recurringSettings.nextExecutionDate IS NOT NULL
+                        AND recurringSettings.nextExecutionDate <= :today
+                    )
+                    OR recurringSettings.pendingSkippedCount > 0
+                )
                   AND recurringSettings.id > :lastProcessedSettingsId
                 ORDER BY recurringSettings.id
             """)
@@ -38,6 +43,10 @@ public interface RecurringSettingsRepository extends JpaRepository<RecurringSett
                   AND recurringSettings.nextExecutionDate <= :today
             """)
     Optional<RecurringSettings> findDueByIdForUpdateSkipLocked(Long settingsId, LocalDate today);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT recurringSettings FROM RecurringSettings recurringSettings WHERE recurringSettings.id = :settingsId")
+    Optional<RecurringSettings> findByIdForUpdate(Long settingsId);
 
     Optional<RecurringSettings> findByUserIdAndType(Long userId, RecurringType type);
 
@@ -67,8 +76,6 @@ public interface RecurringSettingsRepository extends JpaRepository<RecurringSett
 
     @Query("SELECT recurringSettings FROM RecurringSettings recurringSettings WHERE recurringSettings.enable = true AND recurringSettings.userId = :userId")
     List<RecurringSettings> findAllEnabledByUserId(Long userId);
-
-    boolean existsByUserIdAndType(Long userId, RecurringType type);
 
     List<RecurringSettings> findAllByPiggyBankIdIn(List<Long> piggyBankIds);
 }

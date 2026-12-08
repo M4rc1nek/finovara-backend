@@ -131,12 +131,16 @@ class SharedExpenseServiceTest {
     @InjectMocks
     private SharedExpenseService service;
 
+    @InjectMocks
+    private SharedExpenseWriter writer;
+
     private SharedLimit generalLimit;
     private SharedLimit categoryLimit;
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "pageSize", PAGE_SIZE);
+        ReflectionTestUtils.setField(service, "sharedExpenseWriter", writer);
         generalLimit = SharedLimit.builder().id(LIMIT_ID).periodType(PERIOD).category(null).amount(LIMIT_AMOUNT).build();
         categoryLimit = SharedLimit.builder().id(LIMIT_ID).periodType(PERIOD).category(CATEGORY).amount(LIMIT_AMOUNT).build();
     }
@@ -147,7 +151,6 @@ class SharedExpenseServiceTest {
         @BeforeEach
         void setUp() {
             when(request.sharedExpenseDto()).thenReturn(expenseDto);
-            when(expenseDto.category()).thenReturn(CATEGORY);
         }
 
         @Nested
@@ -182,6 +185,7 @@ class SharedExpenseServiceTest {
             @BeforeEach
             void setUp() {
                 when(expenseDto.amount()).thenReturn(AMOUNT);
+                when(expenseDto.category()).thenReturn(CATEGORY);
                 when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participants);
                 when(usernameResolver.resolve(List.of(USER_ID))).thenReturn(Map.of(USER_ID, USERNAME));
             }
@@ -359,7 +363,6 @@ class SharedExpenseServiceTest {
         @BeforeEach
         void setUp() {
             when(request.sharedExpenseDto()).thenReturn(expenseDto);
-            when(expenseDto.category()).thenReturn(CATEGORY);
         }
 
         @Nested
@@ -388,6 +391,7 @@ class SharedExpenseServiceTest {
             @BeforeEach
             void setUp() {
                 when(expenseDto.amount()).thenReturn(AMOUNT);
+                when(expenseDto.category()).thenReturn(CATEGORY);
                 when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participants);
                 existing = SharedExpense.builder()
                         .id(EXPENSE_ID)
@@ -600,7 +604,8 @@ class SharedExpenseServiceTest {
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deleteExpense(EXPENSE_ID, USER_ID));
             verify(sharedWalletService, never()).addBalanceToWallet(any(), any());
             verify(sharedExpenseRepository, never()).delete(any(SharedExpense.class));
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verify(sharedAccountParticipantsService).getParticipants(USER_ID);
+            verifyNoInteractions(outboxService);
         }
     }
 }

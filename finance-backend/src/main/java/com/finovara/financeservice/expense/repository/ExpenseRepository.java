@@ -4,6 +4,7 @@ import com.finovara.contracts.mainaccount.report.financial.dto.DailyCashDto;
 import com.finovara.contracts.mainaccount.report.financial.dto.HighestExpenseDto;
 import com.finovara.contracts.util.model.ExpenseCategory;
 import com.finovara.financeservice.expense.model.Expense;
+import com.finovara.financeservice.expense.dto.ExpenseScanData;
 import com.finovara.financeservice.expense.suggestions.dto.ExpenseSuggestionDto;
 import com.finovara.financeservice.internal.report.util.dto.ExpenseCategorySumDto;
 import com.finovara.financeservice.internal.report.util.dto.MonthlyExpenseTotalByCategoryDto;
@@ -62,6 +63,14 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     @Query("SELECT e FROM Expense e WHERE e.userId = :userId AND e.deletedAt IS NULL ORDER BY e.createdAt DESC, e.id DESC")
     List<Expense> findLatestByUserId(Long userId, Pageable pageable);
+
+    @Query("""
+            SELECT new com.finovara.financeservice.expense.dto.ExpenseScanData(e.id, e.amount)
+            FROM Expense e
+            WHERE e.userId = :userId AND e.deletedAt IS NULL
+            ORDER BY e.createdAt DESC, e.id DESC
+            """)
+    List<ExpenseScanData> findLatestExpenseAmountsByUserId(Long userId, Pageable pageable);
 
     @Query("SELECT COUNT(e) FROM Expense e WHERE e.userId = :userId AND e.deletedAt IS NULL")
     long countExpensesByUserId(Long userId);

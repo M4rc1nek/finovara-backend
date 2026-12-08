@@ -46,7 +46,6 @@ public class LargeExpenseNotificationService {
         }
     }
 
-    @Transactional
     public LargeExpenseNotificationDto getLargeExpenseNotification(Long userId) {
         SharedAccountSettings sharedAccountSettings = sharedSettingsManager.getSharedAccountSettingsByUserId(userId);
 

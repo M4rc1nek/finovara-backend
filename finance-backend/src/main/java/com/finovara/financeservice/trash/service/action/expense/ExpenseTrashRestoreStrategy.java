@@ -78,7 +78,7 @@ public class ExpenseTrashRestoreStrategy implements TrashRestoreStrategy {
 
     private void publishLimitStatsEvents(Long userId) {
         List<Limit> limits = limitRepository.findAllActiveByUserId(userId);
-        List<LimitStatsDto> stats = limitCalculateService.calculateLimitStats(limits, userId, LocalDate.now());
+        List<LimitStatsDto> stats = limitCalculateService.calculateLimitStats(limits, LocalDate.now());
         for (LimitStatsDto limitStats : stats) {
             LimitStatsEvent event = new LimitStatsEvent(userId, limitStats.limitId(), limitStats.percentage(),
                     limitStats.periodType());

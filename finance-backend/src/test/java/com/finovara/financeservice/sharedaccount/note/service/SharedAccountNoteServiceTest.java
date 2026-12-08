@@ -76,12 +76,16 @@ class SharedAccountNoteServiceTest {
     @InjectMocks
     private SharedAccountNoteService service;
 
+    @InjectMocks
+    private SharedAccountNoteWriter writer;
+
     private SharedAccountNoteDto noteDto;
     private SharedAccountNote existingNote;
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "pageSize", PAGE_SIZE);
+        ReflectionTestUtils.setField(service, "sharedAccountNoteWriter", writer);
         noteDto = new SharedAccountNoteDto(null, TOPIC, DESCRIPTION, null, null, null);
         existingNote = SharedAccountNote.builder()
                 .id(NOTE_ID)
@@ -195,7 +199,8 @@ class SharedAccountNoteServiceTest {
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.editNote(USER_ID, NOTE_ID, noteDto));
             assertEquals("Old topic", existingNote.getTopic());
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verify(sharedAccountParticipantsService).getParticipants(USER_ID);
+            verifyNoInteractions(outboxService);
         }
     }
 
@@ -263,7 +268,8 @@ class SharedAccountNoteServiceTest {
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deleteNote(USER_ID, NOTE_ID));
             verify(sharedAccountNoteRepository, never()).delete(any(SharedAccountNote.class));
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verify(sharedAccountParticipantsService).getParticipants(USER_ID);
+            verifyNoInteractions(outboxService);
         }
     }
 }

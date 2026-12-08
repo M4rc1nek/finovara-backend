@@ -54,14 +54,12 @@ public class ExpenseAnalysisService {
         }
     }
 
-    @Transactional
     public ExpenseAnalysisDto getExpenseAnalysis(Long userId) {
         SharedAccountSettings sharedAccountSettings = sharedSettingsManager.getSharedAccountSettingsByUserId(userId);
 
         return new ExpenseAnalysisDto(sharedAccountSettings.isExpenseAnalysisEnabled());
     }
 
-    @Transactional
     public void handleExpenseAnalysis(Long userId, ConfirmPasswordDto confirmPasswordDto, BigDecimal newExpenseAmount, ExpenseAnalysisMode mode) {
         SharedAccountSettings sharedAccountSettings = sharedSettingsManager.getSharedAccountSettingsByUserId(userId);
 

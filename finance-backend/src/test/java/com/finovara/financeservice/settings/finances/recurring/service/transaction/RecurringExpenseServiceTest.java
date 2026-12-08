@@ -8,10 +8,10 @@ import com.finovara.contracts.util.model.RecurringType;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.limit.model.Limit;
 import com.finovara.financeservice.settings.finances.expense.model.ExpenseSettings;
-import com.finovara.financeservice.settings.finances.recurring.dto.RecurringCommonFields;
 import com.finovara.financeservice.settings.finances.recurring.dto.RecurringExpenseDto;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsSupport;
+import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsWriter;
 import com.finovara.financeservice.settings.finances.recurring.service.validator.ExpenseSettingsValidator;
 import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import com.finovara.financeservice.util.settings.SettingsManager;
@@ -56,6 +56,9 @@ class RecurringExpenseServiceTest {
     private RecurringSettingsSupport recurringSettingsSupport;
 
     @Mock
+    private RecurringSettingsWriter recurringSettingsWriter;
+
+    @Mock
     private ExpenseSettingsValidator expenseSettingsValidator;
 
     @Mock
@@ -96,7 +99,7 @@ class RecurringExpenseServiceTest {
 
         @BeforeEach
         void setUp() {
-            when(recurringSettingsSupport.getSettingsForUpdate(USER_ID, RecurringType.EXPENSE)).thenReturn(settings);
+            when(recurringSettingsSupport.getSettings(USER_ID, RecurringType.EXPENSE)).thenReturn(settings);
             when(recurringExpenseDto.enable()).thenReturn(true);
             when(recurringExpenseDto.amount()).thenReturn(AMOUNT);
             when(recurringExpenseDto.periodType()).thenReturn(PERIOD_TYPE);
@@ -107,11 +110,9 @@ class RecurringExpenseServiceTest {
         @Test
         void shouldApplyCommonFieldsWhenSettingsAreDisabled() {
             when(settings.isEnable()).thenReturn(false);
-            RecurringCommonFields expectedFields = new RecurringCommonFields(true, AMOUNT, PERIOD_TYPE, START_DATE, END_DATE);
-
             service.saveExpenseSettings(USER_ID, recurringExpenseDto);
 
-            verify(recurringSettingsSupport).applyCommonFields(USER_ID, settings, expectedFields, SettingType.EXPENSE_RECURRING);
+            verify(recurringSettingsWriter).save(settings, SettingType.EXPENSE_RECURRING);
         }
 
         @Test
@@ -142,7 +143,7 @@ class RecurringExpenseServiceTest {
 
             InOrder inOrder = inOrder(authBackendClient, recurringSettingsSupport);
             inOrder.verify(authBackendClient).confirmAuthorizationCode(eq(USER_ID), any());
-            inOrder.verify(recurringSettingsSupport).getSettingsForUpdate(USER_ID, RecurringType.EXPENSE);
+            inOrder.verify(recurringSettingsSupport).getSettings(USER_ID, RecurringType.EXPENSE);
         }
 
         @Test
@@ -185,11 +186,11 @@ class RecurringExpenseServiceTest {
 
         @Test
         void shouldThrowExceptionWhenSettingsDoNotExist() {
-            when(recurringSettingsSupport.getSettingsForUpdate(USER_ID, RecurringType.EXPENSE)).thenThrow(new EntityNotFoundException("not found"));
+            when(recurringSettingsSupport.getSettings(USER_ID, RecurringType.EXPENSE)).thenThrow(new EntityNotFoundException("not found"));
 
             assertThrows(EntityNotFoundException.class, () -> service.saveExpenseSettings(USER_ID, recurringExpenseDto));
 
-            verify(recurringSettingsSupport, never()).applyCommonFields(any(), any(), any(), any());
+            verify(recurringSettingsWriter, never()).save(any(), any());
             verifyNoInteractions(expenseSettingsValidator);
         }
     }

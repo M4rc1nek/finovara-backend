@@ -126,6 +126,9 @@ class ExpenseServiceTest {
     @Mock
     private TrashMoverService trashMoverService;
 
+    @InjectMocks
+    private ExpenseWriter expenseWriter;
+
     @Mock
     private HttpServletRequest servletRequest;
 
@@ -150,11 +153,13 @@ class ExpenseServiceTest {
     @Captor
     private ArgumentCaptor<List<Expense>> expensesCaptor;
 
-    @InjectMocks
     private ExpenseService service;
 
     @BeforeEach
     void setUp() {
+        service = new ExpenseService(expenseRepository, countQuantityLimitService, controlAmountService,
+                smartScanService, expenseMapper,
+                expenseWriter, authBackendClient, additionalAuthorizationCodeResolver, riskGuardService);
         ReflectionTestUtils.setField(service, "pageSize", PAGE_SIZE);
     }
 
@@ -167,6 +172,16 @@ class ExpenseServiceTest {
             @BeforeEach
             void setUp() {
                 when(requestDto.expenseDto()).thenReturn(expenseDto);
+            }
+
+            @Test
+            void shouldRejectExpenseWhenQuantityLimitConfigurationIsMissing() {
+                when(expenseDto.amount()).thenReturn(AMOUNT);
+                when(requestDto.countQuantityLimitDto()).thenReturn(null);
+
+                assertThrows(MissingRequirementException.class, () -> service.addExpense(requestDto, USER_ID, servletRequest, TransactionOrigin.USER_MANUAL));
+
+                verifyNoInteractions(countQuantityLimitService, walletService, expenseRepository, outboxService);
             }
 
             @Test
@@ -219,6 +234,8 @@ class ExpenseServiceTest {
 
             @Test
             void shouldThrowExceptionWhenGeneralLimitExceeded() {
+                when(requestDto.countQuantityLimitDto()).thenReturn(countQuantityLimitDto);
+                when(countQuantityLimitDto.periodType()).thenReturn(PERIOD);
                 List<Limit> limits = List.of(generalLimit);
                 when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(limits);
                 when(limitSpendingService.calculateSpent(eq(limits), any(LocalDate.class)))
@@ -227,11 +244,15 @@ class ExpenseServiceTest {
                 assertThrows(MissingRequirementException.class, () -> service.addExpense(requestDto, USER_ID, servletRequest, TransactionOrigin.USER_MANUAL));
                 verify(expenseRepository, never()).save(any(Expense.class));
                 verify(walletService, never()).removeBalanceFromWallet(any(), any(), any(), any());
-                verifyNoInteractions(outboxService, countQuantityLimitService);
+                verifyNoInteractions(outboxService);
+                verify(countQuantityLimitService, never())
+                        .markExpenseLimitExceeded(any(), any(), any(), any(), anyBoolean());
             }
 
             @Test
             void shouldThrowExceptionWhenCategoryLimitExceeded() {
+                when(requestDto.countQuantityLimitDto()).thenReturn(countQuantityLimitDto);
+                when(countQuantityLimitDto.periodType()).thenReturn(PERIOD);
                 List<Limit> limits = List.of(categoryLimit);
                 when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(limits);
                 when(limitSpendingService.calculateSpent(eq(limits), any(LocalDate.class)))
@@ -239,11 +260,14 @@ class ExpenseServiceTest {
 
                 assertThrows(MissingRequirementException.class, () -> service.addExpense(requestDto, USER_ID, servletRequest, TransactionOrigin.USER_MANUAL));
                 verify(expenseRepository, never()).save(any(Expense.class));
-                verifyNoInteractions(outboxService, countQuantityLimitService);
+                verifyNoInteractions(outboxService);
+                verify(countQuantityLimitService, never())
+                        .markExpenseLimitExceeded(any(), any(), any(), any(), anyBoolean());
             }
 
             @Test
             void shouldThrowExceptionWhenRiskGuardRejectsExpense() {
+                when(requestDto.countQuantityLimitDto()).thenReturn(countQuantityLimitDto);
                 doThrow(new IllegalStateException()).when(riskGuardService)
                         .guard(any(), any(), any(), any(), any(), any(), any());
 
@@ -254,6 +278,7 @@ class ExpenseServiceTest {
 
             @Test
             void shouldThrowExceptionWhenAuthorizationCodeIsInvalid() {
+                when(requestDto.countQuantityLimitDto()).thenReturn(countQuantityLimitDto);
                 doThrow(new IllegalStateException()).when(authBackendClient).confirmAuthorizationCode(eq(USER_ID), any());
 
                 assertThrows(IllegalStateException.class, () -> service.addExpense(requestDto, USER_ID, servletRequest, TransactionOrigin.USER_MANUAL));
@@ -316,7 +341,9 @@ class ExpenseServiceTest {
                     verify(walletService).lockWalletForUpdate(USER_ID);
                     verify(walletService).removeBalanceFromWallet(USER_ID, AMOUNT,
                             WITHDRAWAL, EXPENSE);
-                    verify(countQuantityLimitService).handleExpenseLimitExceeded(eq(USER_ID), eq(countQuantityLimitDto), eq(PERIOD), any());
+                    verify(countQuantityLimitService).checkExpenseLimitExceeded(eq(USER_ID), eq(countQuantityLimitDto), eq(PERIOD), any());
+                    verify(countQuantityLimitService).markExpenseLimitExceeded(
+                            eq(USER_ID), eq(countQuantityLimitDto), eq(PERIOD), any(), eq(false));
                     verify(smartScanService).handleSmartScan(eq(USER_ID), any(), eq(AMOUNT), eq(SmartScanMode.ADD));
                     verify(outboxService).save(eq(EXPENSE_AGGREGATE), eq(EXPENSE_ID.toString()), eq(EXPENSE_TOPIC), any(ExpenseActivityEvent.class));
                     verify(roundUpService).handleExpenseForRoundUp(USER_ID, EXPENSE_ID, PiggyBankAutomationMode.APPLY);
@@ -355,7 +382,7 @@ class ExpenseServiceTest {
                     when(limitSpendingService.calculateSpent(eq(limits), any(LocalDate.class)))
                             .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(20), OTHER_LIMIT_ID, BigDecimal.valueOf(30)));
                     when(expenseRepository.save(any(Expense.class))).thenReturn(savedExpense);
-                    when(limitCalculateService.calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of(statsDto, otherStatsDto));
+                    when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of(statsDto, otherStatsDto));
                     when(statsDto.limitId()).thenReturn(LIMIT_ID);
                     when(statsDto.percentage()).thenReturn(BigDecimal.valueOf(30));
                     when(statsDto.periodType()).thenReturn(PERIOD);
@@ -376,7 +403,7 @@ class ExpenseServiceTest {
                     when(limitSpendingService.calculateSpent(eq(limits), any(LocalDate.class)))
                             .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(90)));
                     when(expenseRepository.save(any(Expense.class))).thenReturn(savedExpense);
-                    when(limitCalculateService.calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of());
+                    when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of());
 
                     Long result = service.addExpense(requestDto, USER_ID, servletRequest, TransactionOrigin.USER_MANUAL);
 
@@ -392,7 +419,7 @@ class ExpenseServiceTest {
                     when(limitSpendingService.calculateSpent(eq(limits), any(LocalDate.class)))
                             .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(1000)));
                     when(expenseRepository.save(any(Expense.class))).thenReturn(savedExpense);
-                    when(limitCalculateService.calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of());
+                    when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of());
 
                     Long result = service.addExpense(requestDto, USER_ID, servletRequest, TransactionOrigin.USER_MANUAL);
 
@@ -401,7 +428,6 @@ class ExpenseServiceTest {
 
                 @Test
                 void shouldThrowExceptionWhenSmartScanRejectsExpense() {
-                    when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(List.of());
                     doThrow(new IllegalStateException()).when(smartScanService)
                             .handleSmartScan(eq(USER_ID), any(), eq(AMOUNT), eq(SmartScanMode.ADD));
 
@@ -566,7 +592,7 @@ class ExpenseServiceTest {
                 when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(limits);
                 when(limitSpendingService.calculateSpent(eq(limits), any(LocalDate.class)))
                         .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(95)));
-                when(limitCalculateService.calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of());
+                when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of());
 
                 Long result = service.editExpense(requestDto, USER_ID, EXPENSE_ID, servletRequest);
 
@@ -595,7 +621,7 @@ class ExpenseServiceTest {
                 when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(limits);
                 when(limitSpendingService.calculateSpent(eq(limits), any(LocalDate.class)))
                         .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(1000)));
-                when(limitCalculateService.calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of());
+                when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of());
 
                 Long result = service.editExpense(requestDto, USER_ID, EXPENSE_ID, servletRequest);
 
@@ -610,7 +636,7 @@ class ExpenseServiceTest {
                 when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(limits);
                 when(limitSpendingService.calculateSpent(eq(limits), any(LocalDate.class)))
                         .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(20)));
-                when(limitCalculateService.calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of(statsDto));
+                when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of(statsDto));
                 when(statsDto.limitId()).thenReturn(LIMIT_ID);
                 when(statsDto.percentage()).thenReturn(BigDecimal.valueOf(20));
                 when(statsDto.periodType()).thenReturn(PERIOD);
@@ -679,7 +705,7 @@ class ExpenseServiceTest {
             List<Limit> limits = List.of(limit);
             when(expenseManagerService.getExpenseByUserIdOrThrow(EXPENSE_ID, USER_ID)).thenReturn(expense);
             when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(limits);
-            when(limitCalculateService.calculateLimitStats(eq(limits), eq(USER_ID), any(LocalDate.class))).thenReturn(List.of(statsDto));
+            when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of(statsDto));
             when(statsDto.limitId()).thenReturn(LIMIT_ID);
             when(statsDto.percentage()).thenReturn(BigDecimal.valueOf(10));
             when(statsDto.periodType()).thenReturn(PERIOD);

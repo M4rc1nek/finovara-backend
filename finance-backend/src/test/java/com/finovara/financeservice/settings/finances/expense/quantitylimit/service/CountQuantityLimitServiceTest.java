@@ -3,6 +3,7 @@ package com.finovara.financeservice.settings.finances.expense.quantitylimit.serv
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
 import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
+import com.finovara.contracts.exception.unprocessablecontent.MissingRequirementException;
 import com.finovara.financeservice.exception.conflict.QuantityLimitOperationException;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
@@ -12,13 +13,14 @@ import com.finovara.financeservice.settings.finances.expense.model.ExpenseSettin
 import com.finovara.financeservice.settings.finances.expense.repository.ExpenseSettingsRepository;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
 import com.finovara.contracts.util.PeriodType;
+import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.financeservice.util.settings.SettingsManager;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -46,10 +48,14 @@ class CountQuantityLimitServiceTest {
     private AuthBackendClient authBackendClient;
 
     @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
+    private OutboxService outboxService;
 
     @Mock
     private AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
+
+    @Spy
+    @InjectMocks
+    private CountQuantityLimitWriter countQuantityLimitWriter;
 
     @InjectMocks
     private CountQuantityLimitService countQuantityLimitService;
@@ -62,6 +68,9 @@ class CountQuantityLimitServiceTest {
     void setup() {
         expenseSettings = new ExpenseSettings();
         when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
+        countQuantityLimitService = new CountQuantityLimitService(
+                settingsManager, expenseRepository, authBackendClient,
+                countQuantityLimitValidator, additionalAuthorizationCodeResolver, countQuantityLimitWriter);
     }
 
     @Nested
@@ -79,7 +88,7 @@ class CountQuantityLimitServiceTest {
             assertEquals(5, expenseSettings.getNumberOfQuantityLimit());
 
             ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(kafkaTemplate).send(eq("settings.changed"), eventCaptor.capture());
+            verify(outboxService).save(eq("User"), eq(USER_ID.toString()), eq("settings.changed"), eventCaptor.capture());
             assertEquals(SettingActivityStatus.ENABLED, eventCaptor.getValue().status());
         }
         @Test
@@ -103,13 +112,39 @@ class CountQuantityLimitServiceTest {
             assertFalse(expenseSettings.isQuantityLimitEmergencyModeUsed());
 
             ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(kafkaTemplate).send(eq("settings.changed"), eventCaptor.capture());
+            verify(outboxService).save(eq("User"), eq(USER_ID.toString()), eq("settings.changed"), eventCaptor.capture());
             assertEquals(SettingActivityStatus.DISABLED, eventCaptor.getValue().status());
         }
 
     }
     @Nested
     class HandleExpenseLimit {
+        @Test
+        void shouldReturnTrueWhenPasswordWasVerifiedForExceededLimit() {
+            expenseSettings.setCountQuantityLimitEnabled(true);
+            expenseSettings.setQuantityLimitEmergencyModeEnabled(true);
+            when(expenseRepository.countExpensesByUserIdAndCreatedAtBetween(eq(USER_ID), any(), any())).thenReturn(5L);
+
+            CountQuantityLimitDto dto = new CountQuantityLimitDto(true, PeriodType.DAILY, 5, null);
+            ConfirmPasswordDto confirmPasswordDto = new ConfirmPasswordDto("password");
+
+            assertTrue(countQuantityLimitService.checkExpenseLimitExceeded(
+                    USER_ID, dto, PeriodType.DAILY, confirmPasswordDto));
+            verify(authBackendClient).verifyPassword(USER_ID, confirmPasswordDto);
+        }
+
+        @Test
+        void shouldReturnFalseWhenLimitIsNotExceeded() {
+            expenseSettings.setCountQuantityLimitEnabled(true);
+            when(expenseRepository.countExpensesByUserIdAndCreatedAtBetween(eq(USER_ID), any(), any())).thenReturn(4L);
+
+            CountQuantityLimitDto dto = new CountQuantityLimitDto(true, PeriodType.DAILY, 5, null);
+
+            assertFalse(countQuantityLimitService.checkExpenseLimitExceeded(
+                    USER_ID, dto, PeriodType.DAILY, null));
+            verifyNoInteractions(authBackendClient);
+        }
+
         @Test
         void shouldDoNothingWhenLimitDisabled() {
             expenseSettings.setCountQuantityLimitEnabled(false);
@@ -136,6 +171,24 @@ class CountQuantityLimitServiceTest {
 
             assertFalse(expenseSettings.isQuantityLimitEmergencyModeEnabled());
             assertTrue(expenseSettings.isQuantityLimitEmergencyModeUsed());
+        }
+
+        @Test
+        void shouldRejectRaceWhenPasswordWasNotVerifiedBeforeLimitWasExceeded() {
+            expenseSettings.setCountQuantityLimitEnabled(true);
+            expenseSettings.setQuantityLimitEmergencyModeEnabled(true);
+            when(expenseRepository.countExpensesByUserIdAndCreatedAtBetween(eq(USER_ID), any(), any())).thenReturn(5L);
+
+            CountQuantityLimitDto dto = new CountQuantityLimitDto(true, PeriodType.DAILY, 5, null);
+            ConfirmPasswordDto confirmPasswordDto = new ConfirmPasswordDto("password");
+
+            assertThrows(MissingRequirementException.class,
+                    () -> countQuantityLimitService.markExpenseLimitExceeded(
+                            USER_ID, dto, PeriodType.DAILY, confirmPasswordDto, false));
+
+            assertTrue(expenseSettings.isQuantityLimitEmergencyModeEnabled());
+            assertFalse(expenseSettings.isQuantityLimitEmergencyModeUsed());
+            verifyNoInteractions(authBackendClient);
         }
 
     }

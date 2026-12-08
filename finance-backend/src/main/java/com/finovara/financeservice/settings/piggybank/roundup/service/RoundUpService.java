@@ -1,8 +1,5 @@
 package com.finovara.financeservice.settings.piggybank.roundup.service;
 
-import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
-import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
-import com.finovara.contracts.mainaccount.activity.model.SettingType;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
@@ -17,13 +14,11 @@ import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankM
 import com.finovara.financeservice.util.wallet.WalletManagerService;
 import com.finovara.financeservice.wallet.model.Wallet;
 import lombok.RequiredArgsConstructor;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -35,12 +30,12 @@ public class RoundUpService {
     private final PiggyBankRepository piggyBankRepository;
     private final WalletManagerService walletManagerService;
     private final GoalCompletionService goalCompletionService;
-    private final KafkaTemplate<String, Object> kafkaTemplate;
     private final RoundUpCore roundUpCore;
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
+    private final RoundUpWriter roundUpWriter;
 
-    @Transactional
+    @Transactional(readOnly = true)
     public RoundUpDto getRoundUp(Long userId, Long piggyBankId) {
         PiggyBank piggyBank = piggyBankManagerService.getPiggyBankByUserIdOrThrow(piggyBankId, userId);
         PiggyBankSettings piggyBankSettings = piggyBank.getSettings();
@@ -48,19 +43,10 @@ public class RoundUpService {
         return new RoundUpDto(piggyBankSettings.isRoundUpActive(), null);
     }
 
-    @Transactional
     public void saveRoundUpPiggyBank(Long userId, Long piggyBankId, RoundUpDto dto) {
         piggyBankManagerService.checkPiggyBankExistsOrThrow(piggyBankId, userId);
         authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(dto.authorizationCode()));
-
-        PiggyBank piggyBank = piggyBankManagerService.getPiggyBankForUpdateOrThrow(piggyBankId, userId);
-        PiggyBankSettings settings = piggyBank.getSettings();
-        settings.setRoundUpActive(dto.roundUpActive());
-        if (settings.isRoundUpActive()) {
-            kafkaTemplate.send("settings.changed", new SettingsActivityEvent(userId, SettingType.PIGGY_BANK_ROUND_UP, SettingActivityStatus.ENABLED, LocalDateTime.now()));
-        } else {
-            kafkaTemplate.send("settings.changed", new SettingsActivityEvent(userId, SettingType.PIGGY_BANK_ROUND_UP, SettingActivityStatus.DISABLED, LocalDateTime.now()));
-        }
+        roundUpWriter.save(userId, piggyBankId, dto.roundUpActive());
     }
 
     @Transactional

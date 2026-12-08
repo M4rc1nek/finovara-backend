@@ -91,11 +91,15 @@ class SharedPiggyBankManagementServiceTest {
     @InjectMocks
     private SharedPiggyBankManagementService service;
 
+    @InjectMocks
+    private SharedPiggyBankManagementWriter writer;
+
     private SharedPiggyBank existingPiggyBank;
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "maxPiggyBanks", MAX_PIGGY_BANKS);
+        ReflectionTestUtils.setField(service, "sharedPiggyBankManagementWriter", writer);
         existingPiggyBank = SharedPiggyBank.builder()
                 .id(PIGGY_BANK_ID)
                 .name("Old name")
@@ -204,10 +208,8 @@ class SharedPiggyBankManagementServiceTest {
 
         @Test
         void shouldThrowExceptionWhenGoalAmountIsInvalid() {
-            when(dto.name()).thenReturn(NAME);
             when(dto.goalAmount()).thenReturn(BigDecimal.valueOf(-1));
             when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participants);
-            when(sharedPiggyBankRepository.findLowerCaseNamesByUserId(USER_ID)).thenReturn(List.of());
 
             assertThrows(InvalidInputException.class, () -> service.addPiggyBank(dto, USER_ID));
             verify(sharedPiggyBankRepository, never()).save(any(SharedPiggyBank.class));
@@ -257,10 +259,7 @@ class SharedPiggyBankManagementServiceTest {
 
         @Test
         void shouldThrowExceptionWhenGoalAmountIsInvalid() {
-            when(dto.name()).thenReturn(NAME);
             when(dto.goalAmount()).thenReturn(BigDecimal.valueOf(-1));
-            when(sharedPiggyBankManager.getSharedPiggyBankForUpdateByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(existingPiggyBank);
-            when(sharedPiggyBankRepository.existsByNameIgnoreCaseExcludingId(USER_ID, NAME, PIGGY_BANK_ID)).thenReturn(false);
 
             assertThrows(InvalidInputException.class, () -> service.editPiggyBank(USER_ID, dto, PIGGY_BANK_ID));
             assertEquals("Old name", existingPiggyBank.getName());
@@ -272,7 +271,8 @@ class SharedPiggyBankManagementServiceTest {
             when(sharedPiggyBankManager.getSharedPiggyBankForUpdateByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenThrow(new RequestedEntityNotFoundException("Piggy bank not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.editPiggyBank(USER_ID, dto, PIGGY_BANK_ID));
-            verifyNoInteractions(sharedPiggyBankRepository, sharedAccountParticipantsService, outboxService);
+            verify(sharedAccountParticipantsService).getParticipants(USER_ID);
+            verifyNoInteractions(sharedPiggyBankRepository, outboxService);
         }
     }
 
@@ -328,7 +328,8 @@ class SharedPiggyBankManagementServiceTest {
 
             assertThrows(InvalidInputException.class, () -> service.deletePiggyBank(USER_ID, PIGGY_BANK_ID));
             verify(sharedPiggyBankRepository, never()).delete(any(SharedPiggyBank.class));
-            verifyNoInteractions(outboxService, sharedAccountParticipantsService);
+            verify(sharedAccountParticipantsService).getParticipants(USER_ID);
+            verifyNoInteractions(outboxService);
         }
 
         @Test
@@ -336,7 +337,8 @@ class SharedPiggyBankManagementServiceTest {
             when(sharedPiggyBankManager.getSharedPiggyBankForUpdateByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenThrow(new RequestedEntityNotFoundException("Piggy bank not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deletePiggyBank(USER_ID, PIGGY_BANK_ID));
-            verifyNoInteractions(sharedPiggyBankRepository, outboxService, sharedAccountParticipantsService);
+            verify(sharedAccountParticipantsService).getParticipants(USER_ID);
+            verifyNoInteractions(sharedPiggyBankRepository, outboxService);
         }
     }
 }

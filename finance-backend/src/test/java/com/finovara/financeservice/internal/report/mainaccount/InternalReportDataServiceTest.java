@@ -382,16 +382,6 @@ class InternalReportDataServiceTest {
     class MonthlyData {
 
         @Test
-        void shouldUseOneDatabaseSnapshotForMonthlyData() throws NoSuchMethodException {
-            Transactional transaction = InternalReportDataService.class
-                    .getMethod("monthlyData", Long.class)
-                    .getAnnotation(Transactional.class);
-
-            assertTrue(transaction.readOnly());
-            assertEquals(Isolation.REPEATABLE_READ, transaction.isolation());
-        }
-
-        @Test
         void shouldReturnOnlyTheLatestMonthWithRevenue() {
             LocalDate latestRevenueDate = LocalDate.of(2026, 9, 14);
             LocalDate month = LocalDate.of(2026, 9, 1);

@@ -37,7 +37,7 @@ public class SharedAccountDeletionFinanceDataService {
         Long ownerId = Objects.requireNonNull(event.ownerId(), "event.ownerId must not be null");
         Long memberId = Objects.requireNonNull(event.memberId(), "event.memberId must not be null");
 
-        if (!sharedWalletRepository.existsByOwnerIdAndMemberId(ownerId, memberId)) {
+        if (sharedWalletRepository.findByOwnerIdOrMemberIdForUpdate(ownerId, memberId).isEmpty()) {
             log.info("Shared account financial data already deleted for accountId={}, ownerId={}, memberId={} " +
                     "(duplicate Kafka delivery) skipping.", event.accountId(), ownerId, memberId);
             return false;

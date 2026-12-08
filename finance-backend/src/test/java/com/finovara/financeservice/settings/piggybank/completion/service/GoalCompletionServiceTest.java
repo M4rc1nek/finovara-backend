@@ -6,6 +6,8 @@ import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.piggybank.completion.dto.GoalCompletionDto;
 import com.finovara.financeservice.settings.piggybank.completion.model.GoalCompletionStrategy;
+import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
+import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.settings.piggybank.model.PiggyBankSettings;
 import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
@@ -13,6 +15,7 @@ import com.finovara.financeservice.util.wallet.WalletManagerService;
 import com.finovara.financeservice.wallet.model.Wallet;
 import com.finovara.financeservice.wallet.repository.WalletRepository;
 import org.junit.jupiter.api.Nested;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -40,12 +43,17 @@ class GoalCompletionServiceTest {
     private GoalCompletionCore goalCompletionCore;
     @Mock
     private WalletRepository walletRepository;
+    @Mock
+    private RecurringSettingsRepository recurringSettingsRepository;
 
     @Mock
     private AuthBackendClient authBackendClient;
 
     @Mock
     private AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
+
+    @Mock
+    private GoalCompletionWriter goalCompletionWriter;
 
     @InjectMocks
     private GoalCompletionService goalCompletionService;
@@ -88,15 +96,11 @@ class GoalCompletionServiceTest {
 
         @Test
         void shouldSetStrategy() {
-            PiggyBank piggyBank = createPiggyBank(null, null, null);
-
-            when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(1L, USER_ID)).thenReturn(piggyBank);
-
             GoalCompletionDto dto = new GoalCompletionDto(GoalCompletionStrategy.WITHDRAW_AND_DELETE, null);
 
             goalCompletionService.setGoalCompletion(USER_ID, 1L, dto);
 
-            assertEquals(GoalCompletionStrategy.WITHDRAW_AND_DELETE, piggyBank.getSettings().getGoalCompletionStrategy());
+            verify(goalCompletionWriter).setStrategy(USER_ID, 1L, dto);
         }
 
     }
@@ -114,7 +118,7 @@ class GoalCompletionServiceTest {
 
             goalCompletionService.handleGoalCompletion(USER_ID);
 
-            verify(goalCompletionCore, never()).apply(anyLong(), any(), any(), any());
+            verify(goalCompletionCore, never()).apply(anyLong(), any(), any(), any(), any());
 
             verify(walletRepository).save(wallet);
         }
@@ -129,7 +133,8 @@ class GoalCompletionServiceTest {
 
             goalCompletionService.handleGoalCompletion(USER_ID);
 
-            verify(goalCompletionCore).apply(eq(USER_ID), eq(piggyBank), eq(wallet), eq(GoalCompletionStrategy.WITHDRAW_AND_KEEP));
+            verify(goalCompletionCore).apply(eq(USER_ID), eq(piggyBank), eq(wallet),
+                    eq(GoalCompletionStrategy.WITHDRAW_AND_KEEP), isNull());
 
             verify(walletRepository).save(wallet);
         }
@@ -144,7 +149,8 @@ class GoalCompletionServiceTest {
 
             goalCompletionService.handleGoalCompletion(USER_ID);
 
-            verify(goalCompletionCore).apply(eq(USER_ID), eq(piggyBank), eq(wallet), eq(GoalCompletionStrategy.NONE));
+            verify(goalCompletionCore).apply(eq(USER_ID), eq(piggyBank), eq(wallet),
+                    eq(GoalCompletionStrategy.NONE), isNull());
         }
 
         @Test
@@ -160,9 +166,35 @@ class GoalCompletionServiceTest {
 
             goalCompletionService.handleGoalCompletion(USER_ID);
 
-            verify(goalCompletionCore, times(2)).apply(anyLong(), any(), any(), any());
+            verify(goalCompletionCore, times(2)).apply(anyLong(), any(), any(), any(), any());
 
             verify(walletRepository).save(wallet);
+        }
+
+        @Test
+        void shouldLoadRecurringSettingsForCompletedPiggyBanksInOneQuery() {
+            Wallet wallet = createWallet();
+            PiggyBank first = createPiggyBank(BigDecimal.valueOf(200), BigDecimal.valueOf(200),
+                    GoalCompletionStrategy.WITHDRAW_AND_DELETE);
+            first.setId(11L);
+            PiggyBank second = createPiggyBank(BigDecimal.valueOf(300), BigDecimal.valueOf(300),
+                    GoalCompletionStrategy.WITHDRAW_AND_DELETE);
+            second.setId(12L);
+            RecurringSettings firstSettings = RecurringSettings.builder().piggyBankId(11L).build();
+            RecurringSettings secondSettings = RecurringSettings.builder().piggyBankId(12L).build();
+
+            when(walletManagerService.getWalletForUpdateOrThrow(USER_ID)).thenReturn(wallet);
+            when(piggyBankRepository.findAllByUserIdWithSettings(USER_ID)).thenReturn(List.of(first, second));
+            when(recurringSettingsRepository.findAllByPiggyBankIdIn(List.of(11L, 12L)))
+                    .thenReturn(List.of(firstSettings, secondSettings));
+
+            goalCompletionService.handleGoalCompletion(USER_ID);
+
+            verify(recurringSettingsRepository).findAllByPiggyBankIdIn(List.of(11L, 12L));
+            verify(goalCompletionCore).apply(USER_ID, first, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE,
+                    firstSettings);
+            verify(goalCompletionCore).apply(USER_ID, second, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE,
+                    secondSettings);
         }
 
     }
@@ -191,6 +223,7 @@ class GoalCompletionServiceTest {
 
     private PiggyBank createPiggyBank(BigDecimal amount, BigDecimal goal, GoalCompletionStrategy strategy) {
         PiggyBank piggyBank = new PiggyBank();
+        piggyBank.setId(1L);
         PiggyBankSettings settings = new PiggyBankSettings();
 
         piggyBank.setAmount(amount);

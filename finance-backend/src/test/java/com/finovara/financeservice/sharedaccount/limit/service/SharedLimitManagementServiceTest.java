@@ -14,6 +14,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
@@ -34,6 +35,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -103,6 +105,14 @@ class SharedLimitManagementServiceTest {
 
     @InjectMocks
     private SharedLimitManagementService service;
+
+    @InjectMocks
+    private SharedLimitManagementWriter writer;
+
+    @BeforeEach
+    void setUp() {
+        setField(service, "sharedLimitManagementWriter", writer);
+    }
 
     private void stubParticipants() {
         when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participantsResponse);
@@ -261,7 +271,7 @@ class SharedLimitManagementServiceTest {
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.createSharedLimit(limitDto, USER_ID));
 
-            verifyNoInteractions(limitExpensesValidator, sharedAccountParticipantsService, sharedLimitRepository, outboxService);
+            verifyNoInteractions(limitExpensesValidator, sharedLimitRepository, outboxService);
         }
 
         @Test
@@ -271,7 +281,7 @@ class SharedLimitManagementServiceTest {
 
             assertThrows(IllegalStateException.class, () -> service.createSharedLimit(limitDto, USER_ID));
 
-            verifyNoInteractions(sharedAccountParticipantsService, sharedLimitRepository, outboxService);
+            verifyNoInteractions(sharedLimitRepository, outboxService);
         }
 
         @Test
@@ -282,7 +292,7 @@ class SharedLimitManagementServiceTest {
             assertThrows(EntityAlreadyExistsException.class, () -> service.createSharedLimit(limitDto, USER_ID));
 
             verify(sharedLimitRepository, never()).save(any(SharedLimit.class));
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(outboxService);
         }
 
         @Test
@@ -294,7 +304,7 @@ class SharedLimitManagementServiceTest {
             assertThrows(EntityAlreadyExistsException.class, () -> service.createSharedLimit(limitDto, USER_ID));
 
             verify(sharedLimitRepository, never()).save(any(SharedLimit.class));
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(outboxService);
         }
 
         @Test
@@ -351,7 +361,7 @@ class SharedLimitManagementServiceTest {
     class EditSharedLimit {
 
         private void stubSuccessfulEdit() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.of(existingLimit));
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.of(existingLimit));
             stubParticipants();
         }
 
@@ -454,46 +464,46 @@ class SharedLimitManagementServiceTest {
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.editSharedLimit(limitDto, LIMIT_ID, USER_ID));
 
-            verifyNoInteractions(sharedLimitRepository, limitExpensesValidator, sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(sharedLimitRepository, limitExpensesValidator, outboxService);
         }
 
         @Test
         void shouldThrowExceptionWhenLimitDoesNotExist() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.empty());
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class,
                     () -> service.editSharedLimit(limitDto, LIMIT_ID, USER_ID));
 
-            verifyNoInteractions(limitExpensesValidator, sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(limitExpensesValidator, outboxService);
         }
 
         @Test
         void shouldThrowExceptionWhenValidatorFails() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.of(existingLimit));
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.of(existingLimit));
             doThrow(new IllegalStateException("limit exceeded")).when(limitExpensesValidator)
                     .validateCurrentSharedExpensesDoNotExceedLimit(USER_ID, limitDto);
 
             assertThrows(IllegalStateException.class, () -> service.editSharedLimit(limitDto, LIMIT_ID, USER_ID));
 
             verify(existingLimit, never()).setAmount(any());
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(outboxService);
         }
 
         @Test
         void shouldThrowExceptionWhenAnotherGeneralLimitAlreadyExists() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.of(existingLimit));
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.of(existingLimit));
             when(sharedLimitRepository.findGeneralLimit(eq(USER_ID), any())).thenReturn(Optional.of(savedLimit));
             when(savedLimit.getId()).thenReturn(SECOND_LIMIT_ID);
 
             assertThrows(EntityAlreadyExistsException.class, () -> service.editSharedLimit(limitDto, LIMIT_ID, USER_ID));
 
             verify(existingLimit, never()).setAmount(any());
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(outboxService);
         }
 
         @Test
         void shouldThrowExceptionWhenAnotherCategoryLimitAlreadyExists() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.of(existingLimit));
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.of(existingLimit));
             when(limitDto.category()).thenReturn(CATEGORY);
             when(sharedLimitRepository.findCategoryLimit(eq(USER_ID), any(), eq(CATEGORY))).thenReturn(Optional.of(savedLimit));
             when(savedLimit.getId()).thenReturn(SECOND_LIMIT_ID);
@@ -501,12 +511,12 @@ class SharedLimitManagementServiceTest {
             assertThrows(EntityAlreadyExistsException.class, () -> service.editSharedLimit(limitDto, LIMIT_ID, USER_ID));
 
             verify(existingLimit, never()).setAmount(any());
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(outboxService);
         }
 
         @Test
         void shouldThrowExceptionWhenLimitDtoIsNull() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.of(existingLimit));
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.of(existingLimit));
 
             assertThrows(NullPointerException.class, () -> service.editSharedLimit(null, LIMIT_ID, USER_ID));
 
@@ -516,7 +526,7 @@ class SharedLimitManagementServiceTest {
 
         @Test
         void shouldThrowExceptionWhenRepositoryLookupFails() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenThrow(new IllegalStateException("db failed"));
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenThrow(new IllegalStateException("db failed"));
 
             assertThrows(IllegalStateException.class, () -> service.editSharedLimit(limitDto, LIMIT_ID, USER_ID));
 
@@ -525,7 +535,6 @@ class SharedLimitManagementServiceTest {
 
         @Test
         void shouldThrowExceptionWhenParticipantsServiceFails() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.of(existingLimit));
             when(sharedAccountParticipantsService.getParticipants(USER_ID))
                     .thenThrow(new RequestedEntityNotFoundException("participants not found"));
 
@@ -618,7 +627,7 @@ class SharedLimitManagementServiceTest {
     class DeleteSharedLimit {
 
         private void stubSuccessfulDelete() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.of(existingLimit));
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.of(existingLimit));
             stubParticipants();
         }
 
@@ -653,32 +662,31 @@ class SharedLimitManagementServiceTest {
 
         @Test
         void shouldThrowExceptionWhenLimitDoesNotExist() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.empty());
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deleteSharedLimit(USER_ID, LIMIT_ID));
 
             verify(sharedLimitRepository, never()).delete(any(SharedLimit.class));
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(outboxService);
         }
 
         @Test
         void shouldThrowExceptionWhenRepositoryLookupFails() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenThrow(new IllegalStateException("db failed"));
+            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenThrow(new IllegalStateException("db failed"));
 
             assertThrows(IllegalStateException.class, () -> service.deleteSharedLimit(USER_ID, LIMIT_ID));
 
-            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+            verifyNoInteractions(outboxService);
         }
 
         @Test
         void shouldThrowExceptionWhenParticipantsServiceFails() {
-            when(sharedLimitRepository.findByIdAndOwnerIdOrMemberId(USER_ID, LIMIT_ID)).thenReturn(Optional.of(existingLimit));
             when(sharedAccountParticipantsService.getParticipants(USER_ID))
                     .thenThrow(new RequestedEntityNotFoundException("participants not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deleteSharedLimit(USER_ID, LIMIT_ID));
 
-            verify(sharedLimitRepository).delete(existingLimit);
+            verify(sharedLimitRepository, never()).delete(any(SharedLimit.class));
             verifyNoInteractions(outboxService);
         }
 

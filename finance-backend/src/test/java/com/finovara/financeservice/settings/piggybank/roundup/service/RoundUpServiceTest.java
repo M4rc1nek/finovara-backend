@@ -1,9 +1,7 @@
 package com.finovara.financeservice.settings.piggybank.roundup.service;
 
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
-import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
-import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
 import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
@@ -26,7 +24,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.kafka.core.KafkaTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -39,8 +36,6 @@ import static org.mockito.Mockito.*;
 class RoundUpServiceTest {
     @Mock
     private PiggyBankManagerService piggyBankManagerService;
-    @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
     @Mock
     private ExpenseManagerService expenseManagerService;
     @Mock
@@ -57,6 +52,9 @@ class RoundUpServiceTest {
 
     @Mock
     private AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
+
+    @Mock
+    private RoundUpWriter roundUpWriter;
 
     @InjectMocks
     private RoundUpService roundUpService;
@@ -86,17 +84,11 @@ class RoundUpServiceTest {
         @ParameterizedTest
         @ValueSource(booleans = {true, false})
         void shouldSaveRoundUp(boolean active) {
-            when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(piggyBankId, userId)).thenReturn(piggyBank);
-
             RoundUpDto dto = new RoundUpDto(active, null);
 
             roundUpService.saveRoundUpPiggyBank(userId, piggyBankId, dto);
 
-            assertEquals(active, piggyBank.getSettings().isRoundUpActive());
-
-            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(kafkaTemplate).send(eq("settings.changed"), eventCaptor.capture());
-            assertEquals(active ? SettingActivityStatus.ENABLED : SettingActivityStatus.DISABLED, eventCaptor.getValue().status());
+            verify(roundUpWriter).save(userId, piggyBankId, active);
         }
     }
 

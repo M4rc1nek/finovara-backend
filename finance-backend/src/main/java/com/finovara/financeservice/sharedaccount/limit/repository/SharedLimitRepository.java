@@ -13,8 +13,8 @@ import java.util.Optional;
 @Repository
 public interface SharedLimitRepository extends JpaRepository<SharedLimit, Long> {
 
-    @Query("SELECT l FROM SharedLimit l WHERE (l.ownerId = :userId OR l.memberId = :userId) AND l.id = :limitId AND l.isActive = true")
-    Optional<SharedLimit> findByIdAndOwnerIdOrMemberId(Long userId, Long limitId);
+    @Query("SELECT l FROM SharedLimit l WHERE l.id = :limitId AND (l.ownerId = :userId OR l.memberId = :userId) AND l.isActive = true")
+    Optional<SharedLimit> findByIdAndOwnerIdOrMemberId(Long limitId, Long userId);
 
     @Query("SELECT e FROM SharedLimit e WHERE e.ownerId = :ownerId AND e.memberId = :memberId")
     List<SharedLimit> findAllByOwnerIdAndMemberId(Long ownerId, Long memberId);
