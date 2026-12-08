@@ -12,4 +12,3 @@ public class InvalidVerificationCodeException extends RuntimeException {
         this.attempts = attempts;
     }
 }
-
