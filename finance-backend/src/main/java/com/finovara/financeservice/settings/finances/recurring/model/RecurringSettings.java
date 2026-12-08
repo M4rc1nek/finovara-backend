@@ -52,6 +52,12 @@ public class RecurringSettings {
     @Column(nullable = false)
     private boolean skippedNotificationSent;
 
+    @Column(name = "pending_skipped_count", nullable = false)
+    private int pendingSkippedCount;
+
+    @Column(name = "pending_last_skipped_date")
+    private LocalDate pendingLastSkippedDate;
+
     @Column(nullable = false)
     private LocalDate createdAt;
 
