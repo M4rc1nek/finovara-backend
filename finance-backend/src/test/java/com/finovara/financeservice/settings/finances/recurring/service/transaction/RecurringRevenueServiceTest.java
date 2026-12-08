@@ -6,10 +6,10 @@ import com.finovara.contracts.user.authorization.additionalcode.resolver.Additio
 import com.finovara.contracts.util.PeriodType;
 import com.finovara.contracts.util.model.RecurringType;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
-import com.finovara.financeservice.settings.finances.recurring.dto.RecurringCommonFields;
 import com.finovara.financeservice.settings.finances.recurring.dto.RecurringRevenueDto;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsSupport;
+import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsWriter;
 import com.finovara.financeservice.settings.finances.recurring.service.validator.RecurringRevenueValidator;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +44,9 @@ class RecurringRevenueServiceTest {
     private RecurringSettingsSupport recurringSettingsSupport;
 
     @Mock
+    private RecurringSettingsWriter recurringSettingsWriter;
+
+    @Mock
     private RecurringRevenueValidator recurringRevenueValidator;
 
     @Mock
@@ -66,7 +69,7 @@ class RecurringRevenueServiceTest {
 
         @BeforeEach
         void setUp() {
-            when(recurringSettingsSupport.getSettingsForUpdate(USER_ID, RecurringType.REVENUE)).thenReturn(settings);
+            when(recurringSettingsSupport.getSettings(USER_ID, RecurringType.REVENUE)).thenReturn(settings);
             when(recurringRevenueDto.enable()).thenReturn(true);
             when(recurringRevenueDto.amount()).thenReturn(AMOUNT);
             when(recurringRevenueDto.periodType()).thenReturn(PERIOD_TYPE);
@@ -77,11 +80,9 @@ class RecurringRevenueServiceTest {
         @Test
         void shouldApplyCommonFieldsWhenSettingsAreDisabled() {
             when(settings.isEnable()).thenReturn(false);
-            RecurringCommonFields expectedFields = new RecurringCommonFields(true, AMOUNT, PERIOD_TYPE, START_DATE, END_DATE);
-
             service.saveRevenueSettings(USER_ID, recurringRevenueDto);
 
-            verify(recurringSettingsSupport).applyCommonFields(USER_ID, settings, expectedFields, SettingType.REVENUE_RECURRING);
+            verify(recurringSettingsWriter).save(settings, SettingType.REVENUE_RECURRING);
         }
 
         @Test
@@ -112,7 +113,7 @@ class RecurringRevenueServiceTest {
 
             InOrder inOrder = inOrder(authBackendClient, recurringSettingsSupport);
             inOrder.verify(authBackendClient).confirmAuthorizationCode(eq(USER_ID), any());
-            inOrder.verify(recurringSettingsSupport).getSettingsForUpdate(USER_ID, RecurringType.REVENUE);
+            inOrder.verify(recurringSettingsSupport).getSettings(USER_ID, RecurringType.REVENUE);
         }
 
         @Test
@@ -147,11 +148,11 @@ class RecurringRevenueServiceTest {
 
         @Test
         void shouldThrowExceptionWhenSettingsDoNotExist() {
-            when(recurringSettingsSupport.getSettingsForUpdate(USER_ID, RecurringType.REVENUE)).thenThrow(new EntityNotFoundException("not found"));
+            when(recurringSettingsSupport.getSettings(USER_ID, RecurringType.REVENUE)).thenThrow(new EntityNotFoundException("not found"));
 
             assertThrows(EntityNotFoundException.class, () -> service.saveRevenueSettings(USER_ID, recurringRevenueDto));
 
-            verify(recurringSettingsSupport, never()).applyCommonFields(any(), any(), any(), any());
+            verify(recurringSettingsWriter, never()).save(any(), any());
             verifyNoInteractions(recurringRevenueValidator);
         }
     }
