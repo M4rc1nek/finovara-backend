@@ -2,7 +2,6 @@ package com.finovara.securitymonitoring.exception;
 
 import com.finovara.securitymonitoring.exception.badrequest.InvalidChallengeException;
 import com.finovara.securitymonitoring.exception.conflict.RiskOperationStateException;
-import feign.FeignException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -33,17 +32,6 @@ public class GlobalExceptionHandler {
         );
         return new ResponseEntity<>(body, HttpStatus.CONFLICT);
 
-    }
-
-    @ExceptionHandler(FeignException.Forbidden.class)
-    public ResponseEntity<ErrorResponseDto> handleFeignForbidden(FeignException.Forbidden exception, WebRequest webRequest) {
-        ErrorResponseDto body = new ErrorResponseDto(
-                HttpStatus.FORBIDDEN.value(),
-                HttpStatus.FORBIDDEN.getReasonPhrase(),
-                exception.getMessage(),
-                webRequest.getDescription(false).replace("uri=", "")
-        );
-        return new ResponseEntity<>(body, HttpStatus.FORBIDDEN);
     }
 
     @ExceptionHandler(Exception.class)
