@@ -6,7 +6,6 @@ import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
-import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
 import com.finovara.financeservice.settings.piggybank.completion.model.GoalCompletionStrategy;
 import com.finovara.financeservice.wallet.model.Wallet;
 import com.finovara.financeservice.wallet.service.WalletService;
@@ -17,11 +16,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.kafka.core.KafkaTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -31,13 +28,7 @@ import static org.mockito.Mockito.*;
 class GoalCompletionCoreTest {
 
     @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
-
-    @Mock
     private OutboxService outboxService;
-
-    @Mock
-    private RecurringSettingsRepository recurringSettingsRepository;
 
     @Mock
     private PiggyBankRepository piggyBankRepository;
@@ -65,41 +56,41 @@ class GoalCompletionCoreTest {
 
     @Test
     void shouldDoNothingForNoneStrategy() {
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.NONE);
+        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.NONE, null);
 
         assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
         assertEquals(BigDecimal.valueOf(200), piggyBank.getAmount());
 
-        verifyNoInteractions(kafkaTemplate, outboxService, recurringSettingsRepository, piggyBankRepository);
+        verifyNoInteractions(outboxService, piggyBankRepository);
     }
 
     @Test
     void shouldTransferMoneyAndKeepPiggyBank() {
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP);
+        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
 
         assertEquals(BigDecimal.valueOf(700), wallet.getBalance());
         assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
+        ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
+                eq("piggybank.transaction.created"), eventCaptor.capture());
+        assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING,
+                ((PiggyBankActivityEvent) eventCaptor.getValue()).type());
 
-        verifyNoInteractions(outboxService, recurringSettingsRepository, piggyBankRepository);
+        verifyNoInteractions(piggyBankRepository);
     }
 
     @Test
     void shouldTransferMoneyAndDeletePiggyBank() {
-        when(recurringSettingsRepository.findByUserIdAndPiggyBankId(USER_ID, piggyBank.getId()))
-                .thenReturn(Optional.empty());
-
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE);
+        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE, null);
 
         assertEquals(BigDecimal.valueOf(700), wallet.getBalance());
         assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
 
-        ArgumentCaptor<PiggyBankActivityEvent> kafkaCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), kafkaCaptor.capture());
-        assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING, kafkaCaptor.getValue().type());
+        verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
+                eq("piggybank.transaction.created"), argThat(event ->
+                        event instanceof PiggyBankActivityEvent activity
+                                && activity.type() == PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING));
 
         ArgumentCaptor<Object> outboxCaptor = ArgumentCaptor.forClass(Object.class);
         verify(outboxService).save(
@@ -111,7 +102,6 @@ class GoalCompletionCoreTest {
         PiggyBankActivityEvent deletedEvent = (PiggyBankActivityEvent) outboxCaptor.getValue();
         assertEquals(PiggyBankActivityType.DELETED_PIGGY_BANK, deletedEvent.type());
 
-        verify(recurringSettingsRepository).findByUserIdAndPiggyBankId(USER_ID, piggyBank.getId());
         verify(piggyBankRepository).delete(piggyBank);
     }
 
@@ -122,10 +112,7 @@ class GoalCompletionCoreTest {
                 .nextExecutionDate(LocalDate.now())
                 .build();
 
-        when(recurringSettingsRepository.findByUserIdAndPiggyBankId(USER_ID, piggyBank.getId()))
-                .thenReturn(Optional.of(settings));
-
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE);
+        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE, settings);
 
         assertFalse(settings.isEnable());
         assertNull(settings.getNextExecutionDate());
@@ -136,27 +123,25 @@ class GoalCompletionCoreTest {
     void shouldNotTransferWhenAmountIsZero() {
         piggyBank.setAmount(BigDecimal.ZERO);
 
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP);
+        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
 
         assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
         assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
+        verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
+                eq("piggybank.transaction.created"), any(PiggyBankActivityEvent.class));
     }
 
     @Test
     void shouldNotTransferWhenAmountIsNull() {
         piggyBank.setAmount(null);
 
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP);
+        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
 
         assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
         assertNull(piggyBank.getAmount());
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(kafkaTemplate).send(eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
+        verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
+                eq("piggybank.transaction.created"), any(PiggyBankActivityEvent.class));
     }
 }
