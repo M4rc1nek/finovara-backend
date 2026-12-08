@@ -13,6 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
 
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
@@ -39,7 +40,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.kafka.core.KafkaTemplate;
 
 @ExtendWith(MockitoExtension.class)
 class WalletServiceTest {
@@ -55,11 +55,11 @@ class WalletServiceTest {
     @Mock
     private WalletRepository walletRepository;
     @Mock
+    private WalletCreationWriter walletCreationWriter;
+    @Mock
     private WalletManagerService walletManagerService;
     @Mock
     private FundReservationRepository fundReservationRepository;
-    @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
     @Mock
     private OutboxService outboxService;
     @Mock
@@ -109,7 +109,6 @@ class WalletServiceTest {
 
             service.addBalanceToWallet(USER_ID, AMOUNT, DEPOSIT, REVENUE);
 
-            verifyNoInteractions(kafkaTemplate);
             ArgumentCaptor<WalletStatusActivityEvent> captor = ArgumentCaptor.forClass(WalletStatusActivityEvent.class);
             verify(outboxService).save(eq("Wallet"), eq(WALLET_ID.toString()), eq("wallet-status.changed"), captor.capture());
             assertEquals(USER_ID, captor.getValue().userId());
@@ -124,7 +123,6 @@ class WalletServiceTest {
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.addBalanceToWallet(USER_ID, AMOUNT, DEPOSIT, REVENUE));
 
-            verifyNoInteractions(kafkaTemplate);
         }
 
         @Test
@@ -134,7 +132,6 @@ class WalletServiceTest {
 
             assertThrows(InvalidInputException.class, () -> service.addBalanceToWallet(USER_ID, AMOUNT, DEPOSIT, REVENUE));
 
-            verifyNoInteractions(kafkaTemplate);
         }
     }
 
@@ -167,12 +164,14 @@ class WalletServiceTest {
         @Test
         void shouldSendBalanceChangedEventWhenWalletExists() {
             when(walletManagerService.getWalletForUpdateOrThrow(USER_ID)).thenReturn(wallet);
+            when(wallet.getId()).thenReturn(WALLET_ID);
             when(wallet.getBalance()).thenReturn(BALANCE, BALANCE_AFTER_WITHDRAWAL);
             when(wallet.getReservedAmount()).thenReturn(RESERVED);
 
             service.removeBalanceFromWallet(USER_ID, AMOUNT, WITHDRAWAL, EXPENSE);
 
-            verify(kafkaTemplate).send(eq("wallet.balance-changed"), any(WalletBalanceChangedEvent.class));
+            verify(outboxService).save(eq("Wallet"), eq(WALLET_ID.toString()), eq("wallet.balance-changed"),
+                    any(WalletBalanceChangedEvent.class));
         }
 
         @Test
@@ -181,7 +180,6 @@ class WalletServiceTest {
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.removeBalanceFromWallet(USER_ID, AMOUNT, WITHDRAWAL, EXPENSE));
 
-            verifyNoInteractions(kafkaTemplate);
         }
 
         @Test
@@ -191,7 +189,6 @@ class WalletServiceTest {
 
             assertThrows(InvalidInputException.class, () -> service.removeBalanceFromWallet(USER_ID, AMOUNT, WITHDRAWAL, EXPENSE));
 
-            verifyNoInteractions(kafkaTemplate);
         }
     }
 
@@ -296,12 +293,12 @@ class WalletServiceTest {
         @Test
         void shouldCreateAndSaveWalletWhenWalletDoesNotExist() {
             when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
-            when(walletRepository.save(any(Wallet.class))).thenReturn(wallet);
+            when(walletCreationWriter.create(USER_ID)).thenReturn(wallet);
             when(fundReservationRepository.findAllByWalletId(WALLET_ID)).thenReturn(List.of());
 
             WalletResponse result = service.getWalletWithReservations(USER_ID);
 
-            verify(walletRepository).save(any(Wallet.class));
+            verify(walletCreationWriter).create(USER_ID);
             assertEquals(new WalletResponse(WALLET_ID, USER_ID, BALANCE, RESERVED, AVAILABLE, List.of()), result);
         }
 
@@ -309,14 +306,31 @@ class WalletServiceTest {
         void shouldLoadWalletCreatedConcurrentlyWhenInsertConflicts() {
             when(walletRepository.findByUserId(USER_ID))
                     .thenReturn(Optional.empty(), Optional.of(wallet));
-            when(walletRepository.save(any(Wallet.class)))
+            when(walletCreationWriter.create(USER_ID))
                     .thenThrow(new DataIntegrityViolationException("wallet already created"));
             when(fundReservationRepository.findAllByWalletId(WALLET_ID)).thenReturn(List.of());
 
             WalletResponse result = service.getWalletWithReservations(USER_ID);
 
             assertEquals(new WalletResponse(WALLET_ID, USER_ID, BALANCE, RESERVED, AVAILABLE, List.of()), result);
-            verify(walletRepository, org.mockito.Mockito.times(2)).findByUserId(USER_ID);
+            verify(walletRepository, times(2)).findByUserId(USER_ID);
+        }
+
+    }
+
+    @Nested
+    class WalletCreationFailure {
+
+        @Test
+        void shouldPropagateWalletCreationFailureWhenNoConcurrentWalletExists() {
+            DataIntegrityViolationException exception = new DataIntegrityViolationException("unrelated integrity violation");
+            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.empty(), Optional.empty());
+            when(walletCreationWriter.create(USER_ID)).thenThrow(exception);
+
+            DataIntegrityViolationException actual = assertThrows(DataIntegrityViolationException.class,
+                    () -> service.getWalletWithReservations(USER_ID));
+
+            assertEquals(exception, actual);
         }
     }
 
