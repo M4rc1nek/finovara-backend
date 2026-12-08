@@ -485,6 +485,10 @@
             <column name="skipped_notification_sent" type="BOOLEAN">
                 <constraints nullable="false"/>
             </column>
+            <column name="pending_skipped_count" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pending_last_skipped_date" type="DATE"/>
             <column name="created_at" type="DATE">
                 <constraints nullable="false"/>
             </column>
