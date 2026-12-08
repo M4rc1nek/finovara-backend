@@ -40,7 +40,6 @@ public class GoalAchievedNotificationService {
         }
     }
 
-    @Transactional
     public GoalAchievedNotificationDto getGoalAchievedNotification(Long userId) {
         SharedAccountSettings sharedAccountSettings = sharedSettingsManager.getSharedAccountSettingsByUserId(userId);
 
@@ -71,4 +70,3 @@ public class GoalAchievedNotificationService {
         }
     }
 }
-
