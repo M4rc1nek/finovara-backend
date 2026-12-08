@@ -32,26 +32,23 @@ public class RiskChallengeService {
     private final RiskOperationRepository riskOperationRepository;
     private final AuthBackendClient authBackendClient;
     private final EmailTemplateService emailTemplateService;
+    private final RiskChallengeWriter riskChallengeWriter;
 
     @Value("${email.secure-code.expires-at-minutes}")
     private int secureCodeExpiresMinutes;
 
-    @Transactional
     public void generateAndSendEmailCode(RiskOperation operation, String recipientEmail) {
         String code = generateCode();
-
-        operation.setEmailCode(code);
-        operation.setEmailCodeExpiresAt(LocalDateTime.now().plusMinutes(secureCodeExpiresMinutes));
-        riskOperationRepository.save(operation);
+        riskChallengeWriter.saveEmailCode(operation.getId(), code,
+                LocalDateTime.now().plusMinutes(secureCodeExpiresMinutes));
 
         emailTemplateService.sendEmail(recipientEmail, EMAIL_SUBJECT, EMAIL_TEMPLATE, Map.of("code", code));
 
         log.info("Authorization code sent for riskOperationId={} userId={}", operation.getId(), operation.getUserId());
     }
 
-    @Transactional
     public ChallengeConfirmationResponse confirmPassword(Long riskOperationId, String password) {
-        RiskOperation operation = riskOperationRepository.findByIdForUpdate(riskOperationId)
+        RiskOperation operation = riskOperationRepository.findById(riskOperationId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Risk operation not found id=" + riskOperationId));
 
         if (!operation.requiresPassword()) {
@@ -64,11 +61,9 @@ public class RiskChallengeService {
             throw new InvalidChallengeException("Incorrect password for userId=" + operation.getUserId());
         }
 
-        operation.setPasswordConfirmed(true);
-        riskOperationRepository.save(operation);
-
+        ChallengeConfirmationResponse response = riskChallengeWriter.confirmPassword(riskOperationId);
         log.info("Password confirmed for riskOperationId={} userId={}", riskOperationId, operation.getUserId());
-        return toConfirmationResponse(operation);
+        return response;
     }
 
     @Transactional
@@ -90,10 +85,6 @@ public class RiskChallengeService {
         riskOperationRepository.save(operation);
 
         log.info("Email code confirmed for riskOperationId={} userId={}", riskOperationId, operation.getUserId());
-        return toConfirmationResponse(operation);
-    }
-
-    private ChallengeConfirmationResponse toConfirmationResponse(RiskOperation operation) {
         return new ChallengeConfirmationResponse(operation.getId(), operation.isFullyVerified());
     }
 
