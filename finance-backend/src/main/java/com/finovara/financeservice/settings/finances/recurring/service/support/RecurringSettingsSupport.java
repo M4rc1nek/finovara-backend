@@ -36,6 +36,14 @@ public class RecurringSettingsSupport {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void applyCommonFields(Long userId, RecurringSettings settings, RecurringCommonFields fields, SettingType settingType) {
+        updateCommonFields(settings, fields);
+
+        outboxService.save("RecurringSettings", settings.getId().toString(), SETTINGS_CHANGED_TOPIC,
+                new SettingsActivityEvent(userId, settingType,
+                        settings.isEnable() ? SettingActivityStatus.ENABLED : SettingActivityStatus.DISABLED, LocalDateTime.now()));
+    }
+
+    public void updateCommonFields(RecurringSettings settings, RecurringCommonFields fields) {
         boolean enabled = Boolean.TRUE.equals(fields.enable());
         settings.setEnable(enabled);
         settings.setAmount(fields.amount());
@@ -48,10 +56,6 @@ public class RecurringSettingsSupport {
         } else {
             settings.setNextExecutionDate(null);
         }
-
-        outboxService.save("RecurringSettings", settings.getId().toString(), SETTINGS_CHANGED_TOPIC,
-                new SettingsActivityEvent(userId, settingType,
-                        enabled ? SettingActivityStatus.ENABLED : SettingActivityStatus.DISABLED, LocalDateTime.now()));
     }
 
     private EntityNotFoundException notFound(Long userId, RecurringType type) {
