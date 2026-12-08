@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -26,7 +27,7 @@ import com.finovara.contracts.user.authorization.additionalcode.resolver.Additio
 import com.finovara.contracts.util.model.PiggyBankGoalType;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.piggybank.dto.PiggyBankDto;
-import com.finovara.financeservice.piggybank.goalplanner.service.GoalPlannerService;
+import com.finovara.financeservice.piggybank.goalplanner.service.GoalPlannerWriter;
 import com.finovara.financeservice.piggybank.mapper.PiggyBankMapper;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
@@ -74,7 +75,7 @@ class PiggyBankManagementServiceTest {
     @Mock
     private PiggyBankSettingsFactory piggyBankSettingsFactory;
     @Mock
-    private GoalPlannerService goalPlannerService;
+    private GoalPlannerWriter goalPlannerWriter;
     @Mock
     private AuthBackendClient authBackendClient;
     @Mock
@@ -92,6 +93,8 @@ class PiggyBankManagementServiceTest {
     @Mock
     private RecurringSettings recurringSettings;
 
+    private PiggyBankManagementWriter piggyBankManagementWriter;
+
     @InjectMocks
     private PiggyBankManagementService service;
 
@@ -100,6 +103,10 @@ class PiggyBankManagementServiceTest {
     @BeforeEach
     void setUp() {
         setField(service, "maxPiggyBanks", MAX_PIGGY_BANKS);
+        piggyBankManagementWriter = spy(new PiggyBankManagementWriter(
+                piggyBankRepository, piggyBankManagerService, outboxService, recurringSettingsRepository,
+                piggyBankSettingsFactory, goalPlannerWriter, walletService, trashMoverService));
+        setField(service, "piggyBankManagementWriter", piggyBankManagementWriter);
         piggyBank = PiggyBank.builder()
                 .id(PIGGY_BANK_ID)
                 .name(NAME)
@@ -275,7 +282,7 @@ class PiggyBankManagementServiceTest {
             void shouldCheckGoalCompletionWhenInputIsValid() {
                 service.editPiggyBank(USER_ID, piggyBankDto, PIGGY_BANK_ID);
 
-                verify(goalPlannerService).checkAndMarkGoalCompletion(piggyBank);
+                verify(goalPlannerWriter).checkAndMarkGoalCompletion(piggyBank);
             }
 
             @Test
@@ -297,7 +304,7 @@ class PiggyBankManagementServiceTest {
             assertThrows(EntityAlreadyExistsException.class, () -> service.editPiggyBank(USER_ID, piggyBankDto, PIGGY_BANK_ID));
 
             assertEquals(NAME, piggyBank.getName());
-            verifyNoInteractions(goalPlannerService, outboxService);
+            verifyNoInteractions(goalPlannerWriter, outboxService);
         }
 
         @Test
@@ -308,7 +315,7 @@ class PiggyBankManagementServiceTest {
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.editPiggyBank(USER_ID, piggyBankDto, PIGGY_BANK_ID));
 
-            verifyNoInteractions(goalPlannerService, outboxService);
+            verifyNoInteractions(goalPlannerWriter, outboxService);
         }
 
         @Test
@@ -318,7 +325,7 @@ class PiggyBankManagementServiceTest {
 
             assertThrows(IllegalStateException.class, () -> service.editPiggyBank(USER_ID, piggyBankDto, PIGGY_BANK_ID));
 
-            verifyNoInteractions(piggyBankManagerService, goalPlannerService, outboxService);
+            verifyNoInteractions(piggyBankManagerService, goalPlannerWriter, outboxService);
         }
     }
 
