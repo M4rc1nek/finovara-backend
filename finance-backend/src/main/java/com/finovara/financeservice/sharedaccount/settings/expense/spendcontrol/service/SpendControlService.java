@@ -44,7 +44,6 @@ public class SpendControlService {
         }
     }
 
-    @Transactional
     public SpendControlDto getSmartScan(Long userId) {
         SharedAccountSettings settings = sharedSettingsManager.getSharedAccountSettingsByUserId(userId);
 
@@ -66,4 +65,3 @@ public class SpendControlService {
         }
     }
 }
-
