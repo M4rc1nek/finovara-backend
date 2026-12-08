@@ -21,7 +21,7 @@ import com.finovara.contracts.securitymonitoring.model.RiskTriggerType;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.contracts.util.model.PiggyBankGoalType;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
-import com.finovara.financeservice.piggybank.goalplanner.service.GoalPlannerService;
+import com.finovara.financeservice.piggybank.goalplanner.service.GoalPlannerWriter;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.riskverification.service.RiskGuardService;
 import com.finovara.financeservice.settings.piggybank.completion.service.GoalCompletionService;
@@ -64,7 +64,7 @@ class PiggyBankTransactionServiceTest {
     @Mock
     private GoalCompletionService goalCompletionService;
     @Mock
-    private GoalPlannerService goalPlannerService;
+    private GoalPlannerWriter goalPlannerWriter;
     @Mock
     private WalletService walletService;
     @Mock
@@ -76,13 +76,18 @@ class PiggyBankTransactionServiceTest {
     @Mock
     private HttpServletRequest servletRequest;
 
-    @InjectMocks
+    private PiggyBankTransactionWriter piggyBankTransactionWriter;
+
     private PiggyBankTransactionService service;
 
     private PiggyBank piggyBank;
 
     @BeforeEach
     void setUp() {
+        piggyBankTransactionWriter = new PiggyBankTransactionWriter(piggyBankManagerService, outboxService,
+                goalCompletionService, goalPlannerWriter, walletService);
+        service = new PiggyBankTransactionService(piggyBankTransactionWriter, authBackendClient,
+                additionalAuthorizationCodeResolver, riskGuardService);
         piggyBank = PiggyBank.builder()
                 .id(PIGGY_BANK_ID)
                 .name("Vacation")
@@ -165,7 +170,7 @@ class PiggyBankTransactionServiceTest {
             void shouldCheckGoalPlannerCompletionWhenOriginIsUserManual() {
                 service.addBalanceToPiggyBank(USER_ID, PIGGY_BANK_ID, AMOUNT, ACTIVITY_TYPE, AUTH_CODE, SOURCE_EVENT_ID, servletRequest, MANUAL_ORIGIN);
 
-                verify(goalPlannerService).checkAndMarkGoalCompletion(piggyBank);
+                verify(goalPlannerWriter).checkAndMarkGoalCompletion(piggyBank);
             }
         }
 
@@ -200,7 +205,7 @@ class PiggyBankTransactionServiceTest {
                 service.addBalanceToPiggyBank(USER_ID, PIGGY_BANK_ID, AMOUNT, ACTIVITY_TYPE, null, SOURCE_EVENT_ID, null, AUTOMATIC_ORIGIN);
 
                 verify(goalCompletionService).handleGoalCompletion(USER_ID);
-                verify(goalPlannerService).checkAndMarkGoalCompletion(piggyBank);
+                verify(goalPlannerWriter).checkAndMarkGoalCompletion(piggyBank);
             }
         }
 
@@ -251,7 +256,7 @@ class PiggyBankTransactionServiceTest {
             assertThrows(IllegalStateException.class, () -> service.addBalanceToPiggyBank(USER_ID, PIGGY_BANK_ID, AMOUNT, ACTIVITY_TYPE,
                     null, SOURCE_EVENT_ID, null, AUTOMATIC_ORIGIN));
 
-            verifyNoInteractions(piggyBankManagerService, outboxService, goalPlannerService, goalCompletionService);
+            verifyNoInteractions(piggyBankManagerService, outboxService, goalPlannerWriter, goalCompletionService);
         }
 
         @Test
@@ -262,7 +267,7 @@ class PiggyBankTransactionServiceTest {
             assertThrows(RequestedEntityNotFoundException.class, () -> service.addBalanceToPiggyBank(USER_ID, PIGGY_BANK_ID, AMOUNT, ACTIVITY_TYPE,
                     null, SOURCE_EVENT_ID, null, AUTOMATIC_ORIGIN));
 
-            verifyNoInteractions(outboxService, goalPlannerService, goalCompletionService);
+            verifyNoInteractions(outboxService, goalPlannerWriter, goalCompletionService);
         }
     }
 
@@ -332,7 +337,7 @@ class PiggyBankTransactionServiceTest {
             void shouldCheckGoalPlannerCompletionWhenFundsAreSufficient() {
                 service.withdrawBalanceFromPiggyBank(USER_ID, PIGGY_BANK_ID, AMOUNT, AUTH_CODE, SOURCE_EVENT_ID, servletRequest);
 
-                verify(goalPlannerService).checkAndMarkGoalCompletion(piggyBank);
+                verify(goalPlannerWriter).checkAndMarkGoalCompletion(piggyBank);
             }
         }
 
@@ -346,7 +351,7 @@ class PiggyBankTransactionServiceTest {
                     SOURCE_EVENT_ID, servletRequest));
 
             assertEquals(0, new BigDecimal("50.00").compareTo(piggyBank.getAmount()));
-            verifyNoInteractions(outboxService, goalPlannerService);
+            verifyNoInteractions(outboxService, goalPlannerWriter);
         }
 
         @Test
@@ -396,7 +401,7 @@ class PiggyBankTransactionServiceTest {
             assertThrows(RequestedEntityNotFoundException.class, () -> service.withdrawBalanceFromPiggyBank(USER_ID, PIGGY_BANK_ID, AMOUNT, AUTH_CODE,
                     SOURCE_EVENT_ID, servletRequest));
 
-            verifyNoInteractions(outboxService, goalPlannerService);
+            verifyNoInteractions(outboxService, goalPlannerWriter);
         }
     }
 }
