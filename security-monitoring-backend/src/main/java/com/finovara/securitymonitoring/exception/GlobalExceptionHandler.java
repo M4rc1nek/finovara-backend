@@ -2,7 +2,6 @@ package com.finovara.securitymonitoring.exception;
 
 import com.finovara.securitymonitoring.exception.badrequest.InvalidChallengeException;
 import com.finovara.securitymonitoring.exception.conflict.RiskOperationStateException;
-import feign.FeignException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
