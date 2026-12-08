@@ -6,10 +6,10 @@ import com.finovara.contracts.user.authorization.additionalcode.resolver.Additio
 import com.finovara.contracts.util.PeriodType;
 import com.finovara.contracts.util.model.RecurringType;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
-import com.finovara.financeservice.settings.finances.recurring.dto.RecurringCommonFields;
 import com.finovara.financeservice.settings.finances.recurring.dto.RecurringSavingsDto;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsSupport;
+import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsWriter;
 import com.finovara.financeservice.settings.finances.recurring.service.validator.RecurringSavingsValidator;
 import com.finovara.financeservice.util.wallet.WalletManagerService;
 import com.finovara.financeservice.wallet.model.Wallet;
@@ -52,6 +52,9 @@ class RecurringSavingsServiceTest {
     private RecurringSettingsSupport recurringSettingsSupport;
 
     @Mock
+    private RecurringSettingsWriter recurringSettingsWriter;
+
+    @Mock
     private RecurringSavingsValidator recurringSavingsValidator;
 
     @Mock
@@ -80,7 +83,7 @@ class RecurringSavingsServiceTest {
 
         @BeforeEach
         void setUp() {
-            when(recurringSettingsSupport.getSettingsForUpdate(USER_ID, RecurringType.SAVINGS)).thenReturn(settings);
+            when(recurringSettingsSupport.getSettings(USER_ID, RecurringType.SAVINGS)).thenReturn(settings);
             when(recurringSavingsDto.piggyBankId()).thenReturn(PIGGY_BANK_ID);
             when(recurringSavingsDto.enable()).thenReturn(true);
             when(recurringSavingsDto.amount()).thenReturn(AMOUNT);
@@ -92,11 +95,9 @@ class RecurringSavingsServiceTest {
         @Test
         void shouldApplyCommonFieldsWhenSettingsAreDisabled() {
             when(settings.isEnable()).thenReturn(false);
-            RecurringCommonFields expectedFields = new RecurringCommonFields(true, AMOUNT, PERIOD_TYPE, START_DATE, END_DATE);
-
             service.saveSavingsSettings(USER_ID, recurringSavingsDto);
 
-            verify(recurringSettingsSupport).applyCommonFields(USER_ID, settings, expectedFields, SettingType.SAVINGS_RECURRING);
+            verify(recurringSettingsWriter).save(settings, SettingType.SAVINGS_RECURRING);
         }
 
         @Test
@@ -127,7 +128,7 @@ class RecurringSavingsServiceTest {
 
             InOrder inOrder = inOrder(authBackendClient, recurringSettingsSupport);
             inOrder.verify(authBackendClient).confirmAuthorizationCode(eq(USER_ID), any());
-            inOrder.verify(recurringSettingsSupport).getSettingsForUpdate(USER_ID, RecurringType.SAVINGS);
+            inOrder.verify(recurringSettingsSupport).getSettings(USER_ID, RecurringType.SAVINGS);
         }
 
         @Test
@@ -164,11 +165,11 @@ class RecurringSavingsServiceTest {
 
         @Test
         void shouldThrowExceptionWhenSettingsDoNotExist() {
-            when(recurringSettingsSupport.getSettingsForUpdate(USER_ID, RecurringType.SAVINGS)).thenThrow(new EntityNotFoundException("not found"));
+            when(recurringSettingsSupport.getSettings(USER_ID, RecurringType.SAVINGS)).thenThrow(new EntityNotFoundException("not found"));
 
             assertThrows(EntityNotFoundException.class, () -> service.saveSavingsSettings(USER_ID, recurringSavingsDto));
 
-            verify(recurringSettingsSupport, never()).applyCommonFields(any(), any(), any(), any());
+            verify(recurringSettingsWriter, never()).save(any(), any());
             verifyNoInteractions(recurringSavingsValidator, walletManagerService);
         }
     }
