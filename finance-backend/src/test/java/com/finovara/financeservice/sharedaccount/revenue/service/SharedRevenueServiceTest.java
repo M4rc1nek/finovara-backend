@@ -79,11 +79,15 @@ class SharedRevenueServiceTest {
     @InjectMocks
     private SharedRevenueService service;
 
+    @InjectMocks
+    private SharedRevenueWriter writer;
+
     private SharedRevenue existing;
 
     @BeforeEach
     void setUp() {
         setField(service, "pageSize", PAGE_SIZE);
+        setField(service, "sharedRevenueWriter", writer);
         existing = SharedRevenue.builder()
                 .id(REVENUE_ID)
                 .amount(EXISTING_AMOUNT)
