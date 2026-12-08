@@ -18,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,9 +33,9 @@ import java.util.List;
 public class WalletService implements UserDataDeletable {
 
     private final WalletRepository walletRepository;
+    private final WalletCreationWriter walletCreationWriter;
     private final WalletManagerService walletManagerService;
     private final FundReservationRepository fundReservationRepository;
-    private final KafkaTemplate<String, Object> kafkaTemplate;
     private final OutboxService outboxService;
 
     @Transactional
@@ -60,7 +60,8 @@ public class WalletService implements UserDataDeletable {
         publishStatusChange(userId, wallet, type, reason, amount);
         log.info("Withdrawing balance from wallet for userId: {}", userId);
 
-        kafkaTemplate.send("wallet.balance-changed", new WalletBalanceChangedEvent(userId, previousBalance, wallet.getBalance(), LocalDateTime.now()));
+        outboxService.save("Wallet", wallet.getId().toString(), "wallet.balance-changed",
+                new WalletBalanceChangedEvent(userId, previousBalance, wallet.getBalance(), LocalDateTime.now()));
 
         return returnNewWalletDto(userId, wallet);
     }
@@ -86,11 +87,9 @@ public class WalletService implements UserDataDeletable {
         }
     }
 
-    @Transactional
     @Cacheable(value = "wallet:user", key = "#userId")
     public WalletResponse getWalletWithReservations(Long userId) {
-        Wallet wallet = walletRepository.findByUserId(userId)
-                .orElseGet(() -> walletRepository.save(Wallet.create(userId)));
+        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() -> createWalletOrLoadConcurrent(userId));
 
         BigDecimal available = wallet.getBalance().subtract(wallet.getReservedAmount());
 
@@ -99,6 +98,14 @@ public class WalletService implements UserDataDeletable {
                 .map(fundReservation -> new FundReservationDto(fundReservation.getId(), fundReservation.getCategory(), fundReservation.getAmount(), null)).toList();
 
         return new WalletResponse(wallet.getId(), userId, wallet.getBalance(), wallet.getReservedAmount(), available, reservations);
+    }
+
+    private Wallet createWalletOrLoadConcurrent(Long userId) {
+        try {
+            return walletCreationWriter.create(userId);
+        } catch (DataIntegrityViolationException exception) {
+            return walletRepository.findByUserId(userId).orElseThrow(() -> exception);
+        }
     }
 
     @Override
