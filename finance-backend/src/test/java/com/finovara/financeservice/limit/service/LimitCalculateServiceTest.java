@@ -165,7 +165,7 @@ class LimitCalculateServiceTest {
             when(limitMapper.mapLimitStatsToDto(eq(generalLimit), eq(secondSpent), eq(BigDecimal.valueOf(10)), any(BigDecimal.class), any(LimitStatus.class), eq(DATE)))
                     .thenReturn(otherStatsDto);
 
-            List<LimitStatsDto> result = service.calculateLimitStats(limits, USER_ID, DATE);
+            List<LimitStatsDto> result = service.calculateLimitStats(limits, DATE);
 
             assertEquals(List.of(statsDto, otherStatsDto), result);
             verify(limitSpendingService).calculateSpent(limits, DATE);
@@ -176,7 +176,7 @@ class LimitCalculateServiceTest {
             List<Limit> limits = List.of();
             when(limitSpendingService.calculateSpent(limits, DATE)).thenReturn(Map.of());
 
-            List<LimitStatsDto> result = service.calculateLimitStats(limits, USER_ID, DATE);
+            List<LimitStatsDto> result = service.calculateLimitStats(limits, DATE);
 
             assertTrue(result.isEmpty());
             verifyNoInteractions(limitMapper);
@@ -191,7 +191,7 @@ class LimitCalculateServiceTest {
                     eq(LIMIT_AMOUNT), any(BigDecimal.class), any(LimitStatus.class), eq(DATE)))
                     .thenReturn(statsDto);
 
-            List<LimitStatsDto> result = service.calculateLimitStats(limits, USER_ID, DATE);
+            List<LimitStatsDto> result = service.calculateLimitStats(limits, DATE);
 
             assertEquals(List.of(statsDto), result);
         }
