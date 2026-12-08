@@ -31,7 +31,7 @@ public class SharedLimitCalculateService {
     }
 
     public SharedLimitStatsDto calculateLimitStats(Long userId, Long limitId, LocalDate date) {
-        SharedLimit limit = limitRepository.findByIdAndOwnerIdOrMemberId(userId, limitId)
+        SharedLimit limit = limitRepository.findByIdAndOwnerIdOrMemberId(limitId, userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Active Limit not found"));
 
         return calculateLimitStats(limit, userId, date);
