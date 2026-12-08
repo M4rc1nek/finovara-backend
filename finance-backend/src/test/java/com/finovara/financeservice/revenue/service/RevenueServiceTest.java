@@ -113,10 +113,14 @@ class RevenueServiceTest {
     private ArgumentCaptor<List<Revenue>> revenuesCaptor;
 
     @InjectMocks
+    private RevenueWriter revenueWriter;
+
     private RevenueService service;
 
     @BeforeEach
     void setUp() {
+        service = new RevenueService(revenueRepository, revenueMapper, revenueWriter, authBackendClient,
+                additionalAuthorizationCodeResolver, riskGuardService);
         ReflectionTestUtils.setField(service, "pageSize", PAGE_SIZE);
     }
 
