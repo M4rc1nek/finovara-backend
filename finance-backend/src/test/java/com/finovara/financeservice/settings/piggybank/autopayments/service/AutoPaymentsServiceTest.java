@@ -1,9 +1,6 @@
 package com.finovara.financeservice.settings.piggybank.autopayments.service;
 
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
-import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
-import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
-import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
@@ -24,14 +21,12 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -47,8 +42,6 @@ class AutoPaymentsServiceTest {
     @Mock
     private WalletManagerService walletManagerService;
     @Mock
-    private OutboxService outboxService;
-    @Mock
     private AutoPaymentsCore autoPaymentsCore;
     @Mock
     private GoalCompletionService goalCompletionService;
@@ -58,6 +51,9 @@ class AutoPaymentsServiceTest {
 
     @Mock
     private AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
+
+    @Mock
+    private AutoPaymentsWriter autoPaymentsWriter;
 
     @InjectMocks
     private AutoPaymentsService autoPaymentsService;
@@ -82,57 +78,47 @@ class AutoPaymentsServiceTest {
 
         @Test
         void shouldActivateAutomationWithPercentage() {
-            when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_ID, USER_ID)).thenReturn(piggyBank);
+            AutoPaymentsDto dto = new AutoPaymentsDto(true, BigDecimal.valueOf(20), null);
 
-            autoPaymentsService.createAutomation(USER_ID, PIGGY_ID, new AutoPaymentsDto(true, BigDecimal.valueOf(20), null));
+            autoPaymentsService.createAutomation(USER_ID, PIGGY_ID, dto);
 
-            assertTrue(piggyBank.getSettings().isAutomationActive());
-            assertThat(piggyBank.getSettings().getAutomationPercentage()).isEqualByComparingTo(BigDecimal.valueOf(20));
-            verifyNoInteractions(outboxService);
+            verify(autoPaymentsWriter).create(USER_ID, PIGGY_ID, dto);
         }
 
         @Test
         void shouldDeactivateAutomationAndResetPercentage() {
-            when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_ID, USER_ID)).thenReturn(piggyBank);
+            AutoPaymentsDto dto = new AutoPaymentsDto(false, BigDecimal.ZERO, null);
 
-            autoPaymentsService.createAutomation(USER_ID, PIGGY_ID, new AutoPaymentsDto(false, BigDecimal.ZERO, null));
+            autoPaymentsService.createAutomation(USER_ID, PIGGY_ID, dto);
 
-            assertFalse(piggyBank.getSettings().isAutomationActive());
-            assertEquals(BigDecimal.ZERO, piggyBank.getSettings().getAutomationPercentage());
+            verify(autoPaymentsWriter).create(USER_ID, PIGGY_ID, dto);
         }
 
         @Test
         void shouldSaveDisabledAutomationWithZeroPercentage() {
-            when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_ID, USER_ID)).thenReturn(piggyBank);
+            AutoPaymentsDto dto = new AutoPaymentsDto(false, BigDecimal.ZERO, null);
 
-            autoPaymentsService.saveAutoPaymentsPiggyBank(
-                    USER_ID, PIGGY_ID, new AutoPaymentsDto(false, BigDecimal.ZERO, null));
+            autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, dto);
 
-            assertFalse(piggyBank.getSettings().isAutomationActive());
-            assertEquals(BigDecimal.ZERO, piggyBank.getSettings().getAutomationPercentage());
-            verify(outboxService).save(eq("PiggyBank"), eq(PIGGY_ID.toString()), eq("settings.changed"), any());
+            verify(autoPaymentsWriter).save(USER_ID, PIGGY_ID, dto);
         }
 
         @Test
         void shouldSaveAutomationAndCreateActivity() {
-            when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_ID, USER_ID)).thenReturn(piggyBank);
+            AutoPaymentsDto dto = new AutoPaymentsDto(true, BigDecimal.TEN, null);
 
-            autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, new AutoPaymentsDto(true, BigDecimal.TEN, null));
+            autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, dto);
 
-            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(outboxService).save(eq("PiggyBank"), eq(PIGGY_ID.toString()), eq("settings.changed"), eventCaptor.capture());
-            assertThat(eventCaptor.getValue().status()).isEqualTo(SettingActivityStatus.ENABLED);
+            verify(autoPaymentsWriter).save(USER_ID, PIGGY_ID, dto);
         }
 
         @Test
         void shouldCreateDisabledActivityWhenAutomationIsDisabled() {
-            when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_ID, USER_ID)).thenReturn(piggyBank);
+            AutoPaymentsDto dto = new AutoPaymentsDto(false, null, null);
 
-            autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, new AutoPaymentsDto(false, null, null));
+            autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, dto);
 
-            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
-            verify(outboxService).save(eq("PiggyBank"), eq(PIGGY_ID.toString()), eq("settings.changed"), eventCaptor.capture());
-            assertThat(eventCaptor.getValue().status()).isEqualTo(SettingActivityStatus.DISABLED);
+            verify(autoPaymentsWriter).save(USER_ID, PIGGY_ID, dto);
         }
 
         @Test
