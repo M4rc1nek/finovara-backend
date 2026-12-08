@@ -8,6 +8,7 @@ import com.finovara.financeservice.settings.finances.recurring.dto.RecurringComm
 import com.finovara.financeservice.settings.finances.recurring.dto.RecurringRevenueDto;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsSupport;
+import com.finovara.financeservice.settings.finances.recurring.service.support.RecurringSettingsWriter;
 import com.finovara.financeservice.settings.finances.recurring.service.validator.RecurringRevenueValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,29 +19,28 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecurringRevenueService {
 
     private final RecurringSettingsSupport recurringSettingsSupport;
+    private final RecurringSettingsWriter recurringSettingsWriter;
     private final RecurringRevenueValidator recurringRevenueValidator;
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
 
-    @Transactional
     public void saveRevenueSettings(Long userId, RecurringRevenueDto recurringRevenueDto) {
         authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(recurringRevenueDto.authorizationCode()));
 
-        RecurringSettings settings = recurringSettingsSupport.getSettingsForUpdate(userId, RecurringType.REVENUE);
+        RecurringSettings settings = recurringSettingsSupport.getSettings(userId, RecurringType.REVENUE);
         settings.setRevenueCategory(recurringRevenueDto.revenueCategory());
         settings.setExpenseCategory(null);
         settings.setPiggyBankId(null);
 
-        recurringSettingsSupport.applyCommonFields(
-                userId,
-                settings,
-                new RecurringCommonFields(recurringRevenueDto.enable(), recurringRevenueDto.amount(), recurringRevenueDto.periodType(), recurringRevenueDto.startDate(), recurringRevenueDto.endDate()),
-                SettingType.REVENUE_RECURRING
-        );
+        RecurringCommonFields fields = new RecurringCommonFields(recurringRevenueDto.enable(), recurringRevenueDto.amount(),
+                recurringRevenueDto.periodType(), recurringRevenueDto.startDate(), recurringRevenueDto.endDate());
+        recurringSettingsSupport.updateCommonFields(settings, fields);
 
         if (settings.isEnable()) {
             recurringRevenueValidator.validate(settings);
         }
+
+        recurringSettingsWriter.save(settings, SettingType.REVENUE_RECURRING);
     }
 
     @Transactional(readOnly = true)
