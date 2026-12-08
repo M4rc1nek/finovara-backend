@@ -20,6 +20,7 @@ import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.sharedaccount.event.deletion.SharedAccountDeletedEvent;
 import com.finovara.financeservice.sharedaccount.expense.repository.SharedExpenseRepository;
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
+import com.finovara.financeservice.sharedaccount.wallet.model.SharedWallet;
 import com.finovara.financeservice.sharedaccount.wallet.repository.SharedWalletRepository;
 import com.finovara.financeservice.wallet.service.WalletService;
 import java.math.BigDecimal;
@@ -75,7 +76,8 @@ class SharedAccountDeletionFinanceDataServiceTest {
 
             @Test
             void shouldReturnFalseWhenDataWasAlreadyDeleted() {
-                when(sharedWalletRepository.existsByOwnerIdAndMemberId(OWNER_ID, MEMBER_ID)).thenReturn(false);
+                when(sharedWalletRepository.findByOwnerIdOrMemberIdForUpdate(OWNER_ID, MEMBER_ID))
+                        .thenReturn(java.util.Optional.empty());
 
                 boolean result = service.deleteData(event);
 
@@ -84,7 +86,8 @@ class SharedAccountDeletionFinanceDataServiceTest {
 
             @Test
             void shouldSkipRefundAndDeletionWhenDataWasAlreadyDeleted() {
-                when(sharedWalletRepository.existsByOwnerIdAndMemberId(OWNER_ID, MEMBER_ID)).thenReturn(false);
+                when(sharedWalletRepository.findByOwnerIdOrMemberIdForUpdate(OWNER_ID, MEMBER_ID))
+                        .thenReturn(java.util.Optional.empty());
 
                 service.deleteData(event);
 
@@ -96,7 +99,8 @@ class SharedAccountDeletionFinanceDataServiceTest {
 
                 @BeforeEach
                 void setUp() {
-                    when(sharedWalletRepository.existsByOwnerIdAndMemberId(OWNER_ID, MEMBER_ID)).thenReturn(true);
+                    when(sharedWalletRepository.findByOwnerIdOrMemberIdForUpdate(OWNER_ID, MEMBER_ID))
+                            .thenReturn(java.util.Optional.of(SharedWallet.create(OWNER_ID, MEMBER_ID)));
                 }
 
                 @Test
