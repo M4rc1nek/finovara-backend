@@ -6,7 +6,7 @@ import com.finovara.authservice.sharedaccount.model.SharedAccountMember;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
 import com.finovara.authservice.user.mapper.UserDataMapper;
 import com.finovara.authservice.user.model.User;
-import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.sharedaccount.SharedAccountMemberInfoDto;
 import com.finovara.contracts.sharedaccount.SharedRole;
@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 public class SharedAccountMemberService {
 
     private final SharedAccountMemberRepository sharedAccountMemberRepository;
-    private final UserRepository userRepository;
+    private final UserManagerService userManagerService;
     private final UserDataMapper userDataMapper;
 
     @Transactional
@@ -36,7 +36,7 @@ public class SharedAccountMemberService {
                 buildUserToSharedAccount(sharedAccount, ownerUserId, SharedRole.OWNER, now),
                 buildUserToSharedAccount(sharedAccount, memberUserId, SharedRole.MEMBER, now)));
 
-        userRepository.findAllById(List.of(ownerUserId, memberUserId))
+        userManagerService.getUsersByIds(List.of(ownerUserId, memberUserId))
                 .forEach(user -> user.setHasSharedAccount(true));
     }
 
@@ -75,8 +75,8 @@ public class SharedAccountMemberService {
     }
 
     private Map<Long, User> loadUsersById(List<SharedAccountMember> members) {
-        Map<Long, User> usersById = userRepository
-                .findAllById(members.stream().map(SharedAccountMember::getUserId).toList())
+        Map<Long, User> usersById = userManagerService
+                .getUsersByIds(members.stream().map(SharedAccountMember::getUserId).toList())
                 .stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
 
