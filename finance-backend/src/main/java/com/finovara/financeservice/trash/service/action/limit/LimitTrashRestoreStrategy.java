@@ -7,6 +7,7 @@ import com.finovara.contracts.mainaccount.activity.model.LimitActivityType;
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.financeservice.limit.model.Limit;
 import com.finovara.financeservice.limit.repository.LimitRepository;
+import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import com.finovara.financeservice.trash.model.TrashEntityType;
 import com.finovara.financeservice.trash.model.TrashItem;
 import com.finovara.financeservice.trash.service.TrashRestoreStrategy;
@@ -20,6 +21,7 @@ import java.time.LocalDateTime;
 public class LimitTrashRestoreStrategy implements TrashRestoreStrategy {
 
     private final LimitRepository limitRepository;
+    private final LimitManagerService limitManagerService;
     private final OutboxService outboxService;
 
     @Override
@@ -42,8 +44,8 @@ public class LimitTrashRestoreStrategy implements TrashRestoreStrategy {
 
     private void validateNoDuplicate(TrashItem item, Limit limit) {
         boolean duplicate = limit.getCategory() == null
-                ? limitRepository.findGeneralLimit(item.getUserId(), limit.getPeriodType()).isPresent()
-                : limitRepository.findCategoryLimit(item.getUserId(), limit.getPeriodType(), limit.getCategory()).isPresent();
+                ? limitManagerService.findGeneralLimit(item.getUserId(), limit.getPeriodType()).isPresent()
+                : limitManagerService.findCategoryLimit(item.getUserId(), limit.getPeriodType(), limit.getCategory()).isPresent();
         if (!duplicate) {
             return;
         }
