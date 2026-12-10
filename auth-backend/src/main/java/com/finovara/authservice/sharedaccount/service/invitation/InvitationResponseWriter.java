@@ -4,7 +4,8 @@ import com.finovara.authservice.sharedaccount.model.SharedAccount;
 import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountRepository;
-import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.user.service.UserManagerService;
+import com.finovara.authservice.util.sharedaccount.invitation.SharedAccountInvitationManager;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
@@ -33,10 +34,11 @@ import java.util.stream.Collectors;
 public class InvitationResponseWriter {
 
     private final SharedAccountInvitationRepository sharedAccountInvitationRepository;
+    private final SharedAccountInvitationManager sharedAccountInvitationManager;
     private final SharedAccountRepository sharedAccountRepository;
     private final InvitationValidator invitationValidator;
     private final SharedAccountMemberService sharedAccountMemberService;
-    private final UserRepository userRepository;
+    private final UserManagerService userManagerService;
     private final OutboxService outboxService;
 
     @Transactional
@@ -66,7 +68,7 @@ public class InvitationResponseWriter {
         } catch (DataIntegrityViolationException exception) {
             throw new EntityAlreadyExistsException("One of the users already belongs to a shared account");
         }
-        List<SharedAccountInvitation> sharedAccountInvitations = sharedAccountInvitationRepository.findAllInvolvingUsers(List.of(inviterUserId, inviteeUserId));
+        List<SharedAccountInvitation> sharedAccountInvitations = sharedAccountInvitationManager.getAllInvolvingUsers(List.of(inviterUserId, inviteeUserId));
         sharedAccountInvitationRepository.deleteAll(sharedAccountInvitations);
 
         log.info("Accepted invitation id={}, created sharedAccountId={} for inviterUserId={} and inviteeUserId={}",
@@ -142,13 +144,11 @@ public class InvitationResponseWriter {
     }
 
     private void lockUsers(Long inviterUserId, Long inviteeUserId) {
-        if (userRepository.findAllByIdForUpdate(List.of(inviterUserId, inviteeUserId)).size() != 2) {
-            throw new RequestedEntityNotFoundException("User not found");
-        }
+        userManagerService.getUsersByIdsForUpdateOrThrow(List.of(inviterUserId, inviteeUserId));
     }
 
     private Map<Long, UserDataDto> loadUsers(Long firstUserId, Long secondUserId) {
-        return userRepository.findBasicInfoByIds(List.of(firstUserId, secondUserId))
+        return userManagerService.getUserDataByIds(List.of(firstUserId, secondUserId))
                 .stream()
                 .collect(Collectors.toMap(UserDataDto::id, Function.identity()));
     }
