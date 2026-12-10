@@ -36,6 +36,7 @@ import com.finovara.financeservice.settings.finances.recurring.repository.Recurr
 import com.finovara.financeservice.settings.piggybank.model.PiggyBankSettings;
 import com.finovara.financeservice.trash.service.TrashMoverService;
 import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
+import com.finovara.financeservice.util.settings.recurring.RecurringSettingsManager;
 import com.finovara.financeservice.wallet.service.WalletService;
 import java.math.BigDecimal;
 import java.util.List;
@@ -71,6 +72,8 @@ class PiggyBankManagementServiceTest {
     @Mock
     private RecurringSettingsRepository recurringSettingsRepository;
     @Mock
+    private RecurringSettingsManager recurringSettingsManager;
+    @Mock
     private PiggyBankMapper piggyBankMapper;
     @Mock
     private PiggyBankSettingsFactory piggyBankSettingsFactory;
@@ -104,7 +107,7 @@ class PiggyBankManagementServiceTest {
     void setUp() {
         setField(service, "maxPiggyBanks", MAX_PIGGY_BANKS);
         piggyBankManagementWriter = spy(new PiggyBankManagementWriter(
-                piggyBankRepository, piggyBankManagerService, outboxService, recurringSettingsRepository,
+                piggyBankRepository, piggyBankManagerService, outboxService, recurringSettingsManager,
                 piggyBankSettingsFactory, goalPlannerWriter, walletService, trashMoverService));
         setField(service, "piggyBankManagementWriter", piggyBankManagementWriter);
         piggyBank = PiggyBank.builder()
@@ -342,7 +345,7 @@ class PiggyBankManagementServiceTest {
                     .goalType(GOAL_TYPE)
                     .userId(USER_ID)
                     .build();
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(piggyBank, second));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(piggyBank, second));
             when(piggyBankMapper.mapToPiggyBankDto(same(piggyBank), anyDouble(), anyBoolean())).thenReturn(piggyBankDto);
             when(piggyBankMapper.mapToPiggyBankDto(same(second), anyDouble(), anyBoolean())).thenReturn(otherPiggyBankDto);
 
@@ -353,7 +356,7 @@ class PiggyBankManagementServiceTest {
 
         @Test
         void shouldReturnEmptyListWhenUserHasNoPiggyBanks() {
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of());
 
             List<PiggyBankDto> result = service.getAllPiggyBanks(USER_ID);
 
@@ -411,7 +414,7 @@ class PiggyBankManagementServiceTest {
             assertThrows(InvalidInputException.class, () -> service.deletePiggyBank(USER_ID, PIGGY_BANK_ID, AUTH_CODE));
 
             verify(piggyBankRepository, never()).delete(any(PiggyBank.class));
-            verify(recurringSettingsRepository).findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID);
+            verify(recurringSettingsManager).findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID);
             verifyNoInteractions(outboxService);
         }
 
@@ -433,7 +436,7 @@ class PiggyBankManagementServiceTest {
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deletePiggyBank(USER_ID, PIGGY_BANK_ID, AUTH_CODE));
 
             verify(piggyBankRepository, never()).delete(any(PiggyBank.class));
-            verify(recurringSettingsRepository).findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID);
+            verify(recurringSettingsManager).findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID);
             verifyNoInteractions(outboxService);
         }
 
