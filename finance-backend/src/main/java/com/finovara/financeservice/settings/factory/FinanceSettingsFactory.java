@@ -7,6 +7,7 @@ import com.finovara.financeservice.settings.finances.expense.model.ExpenseSettin
 import com.finovara.financeservice.settings.finances.expense.repository.ExpenseSettingsRepository;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
+import com.finovara.financeservice.util.settings.SettingsManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -26,6 +27,7 @@ public class FinanceSettingsFactory {
 
     private final ExpenseSettingsRepository expenseSettingsRepository;
     private final RecurringSettingsRepository recurringSettingsRepository;
+    private final SettingsManager settingsManager;
 
     @Transactional
     public void createDefaultSettingsIfNotExist(Long userId) {
@@ -37,8 +39,7 @@ public class FinanceSettingsFactory {
     public void deleteSettingsIfExist(Long userId) {
         List<RecurringSettings> recurringSettings = recurringSettingsRepository.findAllByUserId(userId);
         if (!recurringSettings.isEmpty() && expenseSettingsRepository.existsByUserId(userId)) {
-            ExpenseSettings expenseSettings = expenseSettingsRepository.findByUserId(userId)
-                    .orElseThrow(()-> new RequestedEntityNotFoundException("Expense settings not found for userId = " + userId));
+            ExpenseSettings expenseSettings = settingsManager.getExpenseSettingsByUserId(userId);
             recurringSettingsRepository.deleteAll(recurringSettings);
             expenseSettingsRepository.delete(expenseSettings);
         }
