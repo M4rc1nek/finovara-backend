@@ -39,6 +39,10 @@ public class UserManagerService {
         return userRepository.findBasicInfoByIds(userIds);
     }
 
+    public List<User> getUsersByIds(List<Long> userIds) {
+        return userRepository.findAllById(userIds);
+    }
+
     public List<Long> getAllUserIds() {
         return userRepository.findAllUserIds();
     }
