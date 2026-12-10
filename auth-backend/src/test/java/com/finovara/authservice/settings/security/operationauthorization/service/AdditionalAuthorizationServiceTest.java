@@ -1,10 +1,10 @@
 package com.finovara.authservice.settings.security.operationauthorization.service;
 
 import com.finovara.authservice.settings.security.SecuritySettings;
-import com.finovara.authservice.settings.security.SecuritySettingsRepository;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationRequest;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationSettingsResponse;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
+import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
 import com.finovara.contracts.user.authorization.dto.ConfirmAuthorizationCodeDto;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
 import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.activity.AccountChangeActivityEvent;
@@ -44,7 +44,7 @@ class AdditionalAuthorizationServiceTest {
     private static final String LOCATION = "Localhost";
 
     @Mock
-    private SecuritySettingsRepository securitySettingsRepository;
+    private SecuritySettingsManager securitySettingsManager;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -131,8 +131,7 @@ class AdditionalAuthorizationServiceTest {
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.saveAdditionalAuthorization(USER_ID, request, httpServletRequest));
 
-            verify(securitySettingsRepository, never()).findByUserId(any());
-            verify(securitySettingsRepository, never()).save(any());
+            verify(securitySettingsManager, never()).getSecuritySettingsByUserId(any());
             verifyNoInteractions(outboxService);
         }
     }
@@ -142,7 +141,7 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldReturnEnabledTrueWhenAdditionalAuthorizationEnabled() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(true);
 
             AdditionalAuthorizationSettingsResponse response = additionalAuthorizationService.getAdditionalAuthorizationSettings(USER_ID);
@@ -152,7 +151,7 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldReturnEnabledFalseWhenAdditionalAuthorizationDisabled() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(false);
 
             AdditionalAuthorizationSettingsResponse response = additionalAuthorizationService.getAdditionalAuthorizationSettings(USER_ID);
@@ -173,7 +172,7 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldRegenerateCodeWhenAdditionalAuthorizationEnabled() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(true);
 
             additionalAuthorizationService.regenerateCode(USER_ID, confirmPasswordDto);
@@ -183,7 +182,7 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldThrowExceptionWhenAdditionalAuthorizationNotEnabled() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(false);
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.regenerateCode(USER_ID, confirmPasswordDto));
@@ -195,7 +194,7 @@ class AdditionalAuthorizationServiceTest {
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.regenerateCode(USER_ID, confirmPasswordDto));
 
-            verify(securitySettingsRepository, never()).findByUserId(any());
+            verify(securitySettingsManager, never()).getSecuritySettingsByUserId(any());
         }
     }
 
@@ -204,7 +203,7 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldReturnTrueWhenAdditionalAuthorizationVisible() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationVisible()).thenReturn(true);
 
             Boolean result = additionalAuthorizationService.visibleAdditionalAuthorization(USER_ID);
@@ -214,7 +213,7 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldReturnFalseWhenAdditionalAuthorizationNotVisible() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationVisible()).thenReturn(false);
 
             Boolean result = additionalAuthorizationService.visibleAdditionalAuthorization(USER_ID);
@@ -228,18 +227,17 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldReturnWithoutValidationWhenAdditionalAuthorizationDisabled() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(false);
 
             additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, null);
 
             verify(passwordEncoder, never()).matches(any(), any());
-            verify(securitySettingsRepository, never()).save(any());
         }
 
         @Test
         void shouldThrowExceptionWhenDtoIsNullAndAuthorizationIsEnabled() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(true);
 
             assertThrows(InvalidPasswordException.class, () -> additionalAuthorizationService.confirmAdditionalAuthorizationCode(USER_ID, null));
@@ -250,7 +248,7 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldThrowExceptionWhenCodeIsNullAndAuthorizationIsEnabled() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(true);
             ConfirmAuthorizationCodeDto dto = new ConfirmAuthorizationCodeDto(null);
 
@@ -261,7 +259,7 @@ class AdditionalAuthorizationServiceTest {
 
         @Test
         void shouldThrowExceptionWhenCodeDoesNotMatch() {
-            when(securitySettingsRepository.findByUserId(USER_ID)).thenReturn(securitySettings);
+            when(securitySettingsManager.getSecuritySettingsByUserId(USER_ID)).thenReturn(securitySettings);
             when(securitySettings.isAdditionalAuthorizationEnabled()).thenReturn(true);
             when(securitySettings.getAdditionalAuthorizationCode()).thenReturn("encodedCode");
             ConfirmAuthorizationCodeDto dto = new ConfirmAuthorizationCodeDto("123456");
