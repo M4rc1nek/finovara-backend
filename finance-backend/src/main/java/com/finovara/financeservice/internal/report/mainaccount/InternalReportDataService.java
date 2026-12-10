@@ -11,18 +11,19 @@ import com.finovara.financeservice.internal.report.util.dto.ExpenseCategorySumDt
 import com.finovara.financeservice.internal.report.util.dto.MonthlyExpenseTotalByCategoryDto;
 import com.finovara.financeservice.internal.report.util.dto.RevenueCategorySumDto;
 import com.finovara.financeservice.revenue.repository.RevenueRepository;
+import com.finovara.financeservice.util.wallet.WalletManagerService;
 import com.finovara.financeservice.wallet.model.Wallet;
-import com.finovara.financeservice.wallet.repository.WalletRepository;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,7 +33,7 @@ public class InternalReportDataService {
 
     private final ExpenseRepository expenseRepository;
     private final RevenueRepository revenueRepository;
-    private final WalletRepository walletRepository;
+    private final WalletManagerService walletManagerService;
 
     public List<HighestExpenseDto> highestExpenses(Long userId, LocalDate from, LocalDate to, int pageSize) {
         return expenseRepository.findHighestExpensesByUserIdAndPeriod(userId, from, to, PageRequest.of(0, pageSize));
@@ -69,7 +70,7 @@ public class InternalReportDataService {
     }
 
     public BigDecimal walletBalance(Long userId) {
-        return walletRepository.findByUserId(userId)
+        return walletManagerService.findWalletByUserId(userId)
                 .map(Wallet::getBalance)
                 .orElse(BigDecimal.ZERO);
     }
