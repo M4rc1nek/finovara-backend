@@ -23,10 +23,10 @@ class NotificationEmailSettingsServiceTest {
     private static final Long USER_ID = 55L;
 
     @Mock
-    private NotificationEmailSettingsRepository notificationEmailSettingsRepository;
+    private NotificationEmailSettings settings;
 
     @Mock
-    private NotificationEmailSettings settings;
+    private NotificationEmailSettingsRepository notificationEmailSettingsRepository;
 
     private NotificationEmailSettingsService service;
 
