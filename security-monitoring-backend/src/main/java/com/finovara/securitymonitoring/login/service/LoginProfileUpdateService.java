@@ -7,6 +7,7 @@ import com.finovara.contracts.mainaccount.activity.model.LoginActivityStatus;
 import com.finovara.securitymonitoring.clientdata.model.ClientData;
 import com.finovara.securitymonitoring.login.model.LoginProfile;
 import com.finovara.securitymonitoring.login.repository.LoginProfileRepository;
+import com.finovara.securitymonitoring.util.login.LoginProfileManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.time.LocalDateTime;
 public class LoginProfileUpdateService implements UserDataDeletable {
 
     private final LoginProfileRepository loginProfileRepository;
+    private final LoginProfileManager loginProfileManager;
 
     @Transactional
     public void handleLoginEvent(LoginActivityEvent event) {
@@ -58,7 +60,7 @@ public class LoginProfileUpdateService implements UserDataDeletable {
     @Override
     @Transactional
     public void deleteByUserId(Long userId) {
-        LoginProfile profile = loginProfileRepository.findByUserId(userId)
+        LoginProfile profile = loginProfileManager.findByUserId(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Login profile not found for userId=" + userId));
         loginProfileRepository.delete(profile);
         log.info("Deleted login profile for userId={}", userId);
