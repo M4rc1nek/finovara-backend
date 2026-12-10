@@ -31,7 +31,7 @@ public class SharedWalletService {
             @CacheEvict(value = "wallet:shared", key = "#memberId")
     })
     public SharedWalletDto createSharedWallet(Long ownerId, Long memberId) {
-        Optional<SharedWallet> existing = sharedWalletRepository.findByOwnerIdOrMemberId(ownerId, ownerId);
+        Optional<SharedWallet> existing = sharedWalletManager.findWalletByOwnerIdOrMemberId(ownerId, ownerId);
         if (existing.isPresent()) {
             log.info("Shared wallet already exists for ownerId={}, memberId={}, returning existing", ownerId, memberId);
             return toDto(existing.get());
@@ -41,7 +41,7 @@ public class SharedWalletService {
         try {
             wallet = sharedWalletCreationWriter.create(ownerId, memberId);
         } catch (DataIntegrityViolationException exception) {
-            wallet = sharedWalletRepository.findByOwnerIdOrMemberId(ownerId, ownerId)
+            wallet = sharedWalletManager.findWalletByOwnerIdOrMemberId(ownerId, ownerId)
                     .orElseThrow(() -> exception);
         }
         log.info("Created shared wallet ownerId={}, memberId={}", ownerId, memberId);
