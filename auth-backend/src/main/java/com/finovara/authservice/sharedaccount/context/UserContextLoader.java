@@ -2,7 +2,7 @@ package com.finovara.authservice.sharedaccount.context;
 
 import com.finovara.authservice.sharedaccount.dto.SharedAccountDetailsDto;
 import com.finovara.authservice.user.model.User;
-import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -17,11 +17,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class UserContextLoader {
 
-    private final UserRepository userRepository;
+    private final UserManagerService userManagerService;
 
     public SharedAccountUsers loadUsersContext(SharedAccountDetailsDto details) {
 
-        Map<Long, User> usersById = userRepository.findAllById(List.of(details.ownerId(), details.memberId()))
+        Map<Long, User> usersById = userManagerService.getUsersByIds(List.of(details.ownerId(), details.memberId()))
                 .stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
 
