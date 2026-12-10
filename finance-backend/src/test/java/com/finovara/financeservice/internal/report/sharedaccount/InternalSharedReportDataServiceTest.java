@@ -20,6 +20,7 @@ import com.finovara.financeservice.sharedaccount.expense.repository.SharedExpens
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
 import com.finovara.financeservice.sharedaccount.wallet.model.SharedWallet;
 import com.finovara.financeservice.sharedaccount.wallet.repository.SharedWalletRepository;
+import com.finovara.financeservice.util.sharedaccount.wallet.SharedWalletManager;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,6 +61,9 @@ class InternalSharedReportDataServiceTest {
 
     @Mock
     private SharedWalletRepository sharedWalletRepository;
+
+    @Mock
+    private SharedWalletManager sharedWalletManager;
 
     @Mock
     private HighestExpenseDto highestExpense;
@@ -331,19 +335,19 @@ class InternalSharedReportDataServiceTest {
         @Test
         void shouldReturnBalanceWhenSharedWalletExists() {
             BigDecimal balance = new BigDecimal("123.45");
-            when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID)).thenReturn(Optional.of(sharedWallet));
+            when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID)).thenReturn(Optional.of(sharedWallet));
             when(sharedWallet.getBalance()).thenReturn(balance);
 
             BigDecimal result = service.walletBalance(OWNER_ID, MEMBER_ID);
 
             assertEquals(balance, result);
-            verify(sharedWalletRepository).findByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID);
-            verifyNoMoreInteractions(sharedWalletRepository);
+            verify(sharedWalletManager).findWalletByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID);
+            verifyNoMoreInteractions(sharedWalletManager);
         }
 
         @Test
         void shouldReturnZeroWhenSharedWalletDoesNotExist() {
-            when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID)).thenReturn(Optional.empty());
+            when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID)).thenReturn(Optional.empty());
 
             BigDecimal result = service.walletBalance(OWNER_ID, MEMBER_ID);
 
@@ -352,7 +356,7 @@ class InternalSharedReportDataServiceTest {
 
         @Test
         void shouldReturnZeroWhenSharedWalletBalanceIsNull() {
-            when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID)).thenReturn(Optional.of(sharedWallet));
+            when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID)).thenReturn(Optional.of(sharedWallet));
             when(sharedWallet.getBalance()).thenReturn(null);
 
             BigDecimal result = service.walletBalance(OWNER_ID, MEMBER_ID);
@@ -363,7 +367,7 @@ class InternalSharedReportDataServiceTest {
         @Test
         void shouldReturnNegativeBalanceWhenSharedWalletBalanceIsNegative() {
             BigDecimal balance = new BigDecimal("-50.00");
-            when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID)).thenReturn(Optional.of(sharedWallet));
+            when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, MEMBER_ID)).thenReturn(Optional.of(sharedWallet));
             when(sharedWallet.getBalance()).thenReturn(balance);
 
             BigDecimal result = service.walletBalance(OWNER_ID, MEMBER_ID);
