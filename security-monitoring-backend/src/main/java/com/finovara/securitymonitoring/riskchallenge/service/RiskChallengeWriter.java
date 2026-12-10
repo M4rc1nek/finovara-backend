@@ -5,6 +5,7 @@ import com.finovara.securitymonitoring.exception.conflict.RiskOperationStateExce
 import com.finovara.securitymonitoring.riskchallenge.dto.ChallengeConfirmationResponse;
 import com.finovara.securitymonitoring.riskengine.model.RiskOperation;
 import com.finovara.securitymonitoring.riskengine.repository.RiskOperationRepository;
+import com.finovara.securitymonitoring.util.riskoperation.RiskOperationManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import java.time.LocalDateTime;
 public class RiskChallengeWriter {
 
     private final RiskOperationRepository riskOperationRepository;
+    private final RiskOperationManager riskOperationManager;
 
     @Transactional
     public void saveEmailCode(Long riskOperationId, String code, LocalDateTime expiresAt) {
@@ -38,8 +40,7 @@ public class RiskChallengeWriter {
     }
 
     private RiskOperation findForUpdate(Long riskOperationId) {
-        return riskOperationRepository.findByIdForUpdate(riskOperationId)
-                .orElseThrow(() -> new RequestedEntityNotFoundException("Risk operation not found id=" + riskOperationId));
+        return riskOperationManager.getByIdForUpdateOrThrow(riskOperationId);
     }
 
     private ChallengeConfirmationResponse toConfirmationResponse(RiskOperation operation) {
