@@ -11,6 +11,7 @@ import com.finovara.financeservice.sharedaccount.expense.repository.SharedExpens
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
 import com.finovara.financeservice.sharedaccount.wallet.model.SharedWallet;
 import com.finovara.financeservice.sharedaccount.wallet.repository.SharedWalletRepository;
+import com.finovara.financeservice.util.sharedaccount.wallet.SharedWalletManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class InternalSharedReportDataService {
     private final SharedExpenseRepository expenseRepository;
     private final SharedRevenueRepository revenueRepository;
     private final SharedWalletRepository sharedWalletRepository;
+    private final SharedWalletManager sharedWalletManager;
 
     public List<HighestExpenseDto> highestExpenses(Long ownerId, Long memberId, LocalDate from, LocalDate to, int pageSize) {
         return expenseRepository.findHighestExpensesByOwnerIdOrMemberIdAndPeriod(ownerId, memberId, from, to, PageRequest.of(0, pageSize));
@@ -64,7 +66,7 @@ public class InternalSharedReportDataService {
     }
 
     public BigDecimal walletBalance(Long ownerId, Long memberId) {
-        return sharedWalletRepository.findByOwnerIdOrMemberId(ownerId, memberId)
+        return sharedWalletManager.findWalletByOwnerIdOrMemberId(ownerId, memberId)
                 .map(SharedWallet::getBalance)
                 .orElse(BigDecimal.ZERO);
     }
