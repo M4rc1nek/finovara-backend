@@ -25,6 +25,7 @@ import com.finovara.financeservice.internal.report.util.dto.RevenueCategorySumDt
 import com.finovara.financeservice.revenue.repository.RevenueRepository;
 import com.finovara.financeservice.wallet.model.Wallet;
 import com.finovara.financeservice.wallet.repository.WalletRepository;
+import com.finovara.financeservice.util.wallet.WalletManagerService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,6 +67,9 @@ class InternalReportDataServiceTest {
 
     @Mock
     private WalletRepository walletRepository;
+
+    @Mock
+    private WalletManagerService walletManagerService;
 
     @Mock
     private HighestExpenseDto highestExpense;
@@ -337,19 +341,19 @@ class InternalReportDataServiceTest {
         @Test
         void shouldReturnBalanceWhenWalletExists() {
             BigDecimal balance = new BigDecimal("123.45");
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.of(wallet));
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.of(wallet));
             when(wallet.getBalance()).thenReturn(balance);
 
             BigDecimal result = service.walletBalance(USER_ID);
 
             assertEquals(balance, result);
-            verify(walletRepository).findByUserId(USER_ID);
-            verifyNoMoreInteractions(walletRepository);
+            verify(walletManagerService).findWalletByUserId(USER_ID);
+            verifyNoMoreInteractions(walletManagerService);
         }
 
         @Test
         void shouldReturnZeroWhenWalletDoesNotExist() {
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.empty());
 
             BigDecimal result = service.walletBalance(USER_ID);
 
@@ -358,7 +362,7 @@ class InternalReportDataServiceTest {
 
         @Test
         void shouldReturnZeroWhenWalletBalanceIsNull() {
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.of(wallet));
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.of(wallet));
             when(wallet.getBalance()).thenReturn(null);
 
             BigDecimal result = service.walletBalance(USER_ID);
@@ -369,7 +373,7 @@ class InternalReportDataServiceTest {
         @Test
         void shouldReturnNegativeBalanceWhenWalletBalanceIsNegative() {
             BigDecimal balance = new BigDecimal("-50.00");
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.of(wallet));
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.of(wallet));
             when(wallet.getBalance()).thenReturn(balance);
 
             BigDecimal result = service.walletBalance(USER_ID);
