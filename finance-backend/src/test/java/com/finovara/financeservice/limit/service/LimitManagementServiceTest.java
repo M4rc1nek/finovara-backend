@@ -110,7 +110,7 @@ class LimitManagementServiceTest {
     void setUp() {
         existingLimit = Limit.builder().id(LIMIT_ID).periodType(OTHER_PERIOD).category(OTHER_CATEGORY).amount(OLD_AMOUNT).userId(USER_ID).build();
         savedLimit = Limit.builder().id(LIMIT_ID).periodType(PERIOD).category(CATEGORY).amount(AMOUNT).userId(USER_ID).build();
-        service = new LimitManagementService(limitRepository, limitCalculateService, writer,
+        service = new LimitManagementService(limitRepository, limitManagerService, limitCalculateService, writer,
                 authBackendClient, additionalAuthorizationCodeResolver);
     }
 
@@ -122,7 +122,7 @@ class LimitManagementServiceTest {
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitDto.category()).thenReturn(CATEGORY);
             when(limitDto.amount()).thenReturn(AMOUNT);
-            when(limitRepository.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
+            when(limitManagerService.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
             when(limitRepository.save(any(Limit.class))).thenReturn(savedLimit);
 
             Long result = service.createLimit(limitDto, USER_ID);
@@ -133,7 +133,7 @@ class LimitManagementServiceTest {
             assertEquals(CATEGORY, limitCaptor.getValue().getCategory());
             assertEquals(AMOUNT, limitCaptor.getValue().getAmount());
             assertEquals(USER_ID, limitCaptor.getValue().getUserId());
-            verify(limitRepository, never()).findGeneralLimit(any(), any());
+            verify(limitManagerService, never()).findGeneralLimit(any(), any());
         }
 
         @Test
@@ -141,7 +141,7 @@ class LimitManagementServiceTest {
             Limit generalSaved = Limit.builder().id(LIMIT_ID).periodType(PERIOD).category(null).amount(AMOUNT).userId(USER_ID).build();
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitDto.amount()).thenReturn(AMOUNT);
-            when(limitRepository.findGeneralLimit(USER_ID, PERIOD)).thenReturn(Optional.empty());
+            when(limitManagerService.findGeneralLimit(USER_ID, PERIOD)).thenReturn(Optional.empty());
             when(limitRepository.save(any(Limit.class))).thenReturn(generalSaved);
 
             Long result = service.createLimit(limitDto, USER_ID);
@@ -149,7 +149,7 @@ class LimitManagementServiceTest {
             assertEquals(LIMIT_ID, result);
             verify(limitRepository).save(limitCaptor.capture());
             assertEquals(null, limitCaptor.getValue().getCategory());
-            verify(limitRepository, never()).findCategoryLimit(any(), any(), any());
+            verify(limitManagerService, never()).findCategoryLimit(any(), any(), any());
         }
 
         @Test
@@ -157,7 +157,7 @@ class LimitManagementServiceTest {
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitDto.category()).thenReturn(CATEGORY);
             when(limitDto.amount()).thenReturn(AMOUNT);
-            when(limitRepository.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
+            when(limitManagerService.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
             when(limitRepository.save(any(Limit.class))).thenReturn(savedLimit);
 
             service.createLimit(limitDto, USER_ID);
@@ -171,7 +171,7 @@ class LimitManagementServiceTest {
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitDto.category()).thenReturn(CATEGORY);
             when(limitDto.amount()).thenReturn(AMOUNT);
-            when(limitRepository.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
+            when(limitManagerService.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
             when(limitRepository.save(any(Limit.class))).thenReturn(savedLimit);
 
             service.createLimit(limitDto, USER_ID);
@@ -187,7 +187,7 @@ class LimitManagementServiceTest {
         void shouldThrowExceptionWhenCategoryLimitAlreadyExists() {
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitDto.category()).thenReturn(CATEGORY);
-            when(limitRepository.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.of(existingLimit));
+            when(limitManagerService.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.of(existingLimit));
 
             assertThrows(EntityAlreadyExistsException.class, () -> service.createLimit(limitDto, USER_ID));
             verify(limitRepository, never()).save(any(Limit.class));
@@ -197,7 +197,7 @@ class LimitManagementServiceTest {
         @Test
         void shouldThrowExceptionWhenGeneralLimitAlreadyExists() {
             when(limitDto.periodType()).thenReturn(PERIOD);
-            when(limitRepository.findGeneralLimit(USER_ID, PERIOD)).thenReturn(Optional.of(existingLimit));
+            when(limitManagerService.findGeneralLimit(USER_ID, PERIOD)).thenReturn(Optional.of(existingLimit));
 
             assertThrows(EntityAlreadyExistsException.class, () -> service.createLimit(limitDto, USER_ID));
             verify(limitRepository, never()).save(any(Limit.class));
@@ -231,7 +231,7 @@ class LimitManagementServiceTest {
             when(limitDto.category()).thenReturn(CATEGORY);
             when(limitDto.amount()).thenReturn(AMOUNT);
             when(limitManagerService.getLimitByUserIdOrThrow(USER_ID, LIMIT_ID)).thenReturn(existingLimit);
-            when(limitRepository.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
+            when(limitManagerService.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
 
             Long result = service.editLimit(limitDto, LIMIT_ID, USER_ID);
 
@@ -246,13 +246,13 @@ class LimitManagementServiceTest {
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitDto.amount()).thenReturn(AMOUNT);
             when(limitManagerService.getLimitByUserIdOrThrow(USER_ID, LIMIT_ID)).thenReturn(existingLimit);
-            when(limitRepository.findGeneralLimit(USER_ID, PERIOD)).thenReturn(Optional.empty());
+            when(limitManagerService.findGeneralLimit(USER_ID, PERIOD)).thenReturn(Optional.empty());
 
             Long result = service.editLimit(limitDto, LIMIT_ID, USER_ID);
 
             assertEquals(LIMIT_ID, result);
             assertEquals(null, existingLimit.getCategory());
-            verify(limitRepository, never()).findCategoryLimit(any(), any(), any());
+            verify(limitManagerService, never()).findCategoryLimit(any(), any(), any());
         }
 
         @Test
@@ -262,7 +262,7 @@ class LimitManagementServiceTest {
             when(limitDto.category()).thenReturn(CATEGORY);
             when(limitDto.amount()).thenReturn(AMOUNT);
             when(limitManagerService.getLimitByUserIdOrThrow(USER_ID, LIMIT_ID)).thenReturn(existingLimit);
-            when(limitRepository.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.of(sameLimit));
+            when(limitManagerService.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.of(sameLimit));
 
             Long result = service.editLimit(limitDto, LIMIT_ID, USER_ID);
 
@@ -276,7 +276,7 @@ class LimitManagementServiceTest {
             when(limitDto.category()).thenReturn(CATEGORY);
             when(limitDto.amount()).thenReturn(AMOUNT);
             when(limitManagerService.getLimitByUserIdOrThrow(USER_ID, LIMIT_ID)).thenReturn(existingLimit);
-            when(limitRepository.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
+            when(limitManagerService.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.empty());
 
             service.editLimit(limitDto, LIMIT_ID, USER_ID);
 
@@ -293,7 +293,7 @@ class LimitManagementServiceTest {
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitDto.category()).thenReturn(CATEGORY);
             when(limitManagerService.getLimitByUserIdOrThrow(USER_ID, LIMIT_ID)).thenReturn(existingLimit);
-            when(limitRepository.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.of(anotherLimit));
+            when(limitManagerService.findCategoryLimit(USER_ID, PERIOD, CATEGORY)).thenReturn(Optional.of(anotherLimit));
 
             assertThrows(EntityAlreadyExistsException.class, () -> service.editLimit(limitDto, LIMIT_ID, USER_ID));
             assertEquals(OLD_AMOUNT, existingLimit.getAmount());
@@ -305,7 +305,7 @@ class LimitManagementServiceTest {
             Limit anotherLimit = Limit.builder().id(OTHER_LIMIT_ID).periodType(PERIOD).category(null).amount(OLD_AMOUNT).userId(USER_ID).build();
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitManagerService.getLimitByUserIdOrThrow(USER_ID, LIMIT_ID)).thenReturn(existingLimit);
-            when(limitRepository.findGeneralLimit(USER_ID, PERIOD)).thenReturn(Optional.of(anotherLimit));
+            when(limitManagerService.findGeneralLimit(USER_ID, PERIOD)).thenReturn(Optional.of(anotherLimit));
 
             assertThrows(EntityAlreadyExistsException.class, () -> service.editLimit(limitDto, LIMIT_ID, USER_ID));
             assertEquals(OLD_AMOUNT, existingLimit.getAmount());
@@ -345,7 +345,7 @@ class LimitManagementServiceTest {
         @Test
         void shouldReturnStatsWhenActiveLimitsExist() {
             List<Limit> limits = List.of(existingLimit, savedLimit);
-            when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(limits);
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(limits);
             when(limitCalculateService.calculateLimitStats(eq(limits), any(LocalDate.class))).thenReturn(List.of(statsDto));
 
             List<LimitStatsDto> result = service.getLimitStats(USER_ID);
@@ -357,7 +357,7 @@ class LimitManagementServiceTest {
 
         @Test
         void shouldReturnEmptyListWhenNoActiveLimitsExist() {
-            when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(List.of());
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(List.of());
             when(limitCalculateService.calculateLimitStats(eq(List.<Limit>of()), any(LocalDate.class))).thenReturn(List.of());
 
             List<LimitStatsDto> result = service.getLimitStats(USER_ID);
