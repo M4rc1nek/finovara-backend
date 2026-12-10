@@ -8,11 +8,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class WalletManagerService {
 
     private final WalletRepository walletRepository;
+
+    public Optional<Wallet> findWalletByUserId(Long userId) {
+        return walletRepository.findByUserId(userId);
+    }
 
     public Wallet getWalletByUserIdOrThrow(Long userId) {
         return walletRepository.findByUserId(userId)
