@@ -4,7 +4,7 @@ import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
 import com.finovara.authservice.user.model.User;
-import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.outbox.OutboxService;
@@ -23,7 +23,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class InvitationPersistenceWriter {
 
-    private final UserRepository userRepository;
+    private final UserManagerService userManagerService;
     private final SharedAccountInvitationRepository invitationRepository;
     private final SharedAccountMemberRepository memberRepository;
     private final OutboxService outboxService;
@@ -31,9 +31,7 @@ public class InvitationPersistenceWriter {
     @Transactional
     public void send(Long inviterUserId, Long inviteeUserId, LocalDateTime expiresAt, LocalDateTime createdAt,
                      UserDataDto inviter, UserDataDto invitee) {
-        if (userRepository.findAllByIdForUpdate(List.of(inviterUserId, inviteeUserId)).size() != 2) {
-            throw new RequestedEntityNotFoundException("User not found");
-        }
+        userManagerService.getUsersByIdsForUpdateOrThrow(List.of(inviterUserId, inviteeUserId));
 
         if (memberRepository.existsByUserIdIn(List.of(inviterUserId, inviteeUserId))) {
             throw new EntityAlreadyExistsException("One of the users already belongs to a shared account");
