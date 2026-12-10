@@ -9,6 +9,8 @@ import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
+import com.finovara.financeservice.util.settings.recurring.RecurringSettingsManager;
+import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import com.finovara.financeservice.util.transaction.piggybank.PiggyBankCalculator;
 import com.finovara.financeservice.util.transaction.piggybank.PiggyBankCheckGoalCompletion;
 import com.finovara.financeservice.util.transaction.piggybank.PiggyBankValidator;
@@ -30,6 +32,8 @@ public class PiggyBankManagementService implements UserDataDeletable {
 
     private final PiggyBankRepository piggyBankRepository;
     private final RecurringSettingsRepository recurringSettingsRepository;
+    private final PiggyBankManagerService piggyBankManagerService;
+    private final RecurringSettingsManager recurringSettingsManager;
     private final PiggyBankMapper piggyBankMapper;
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
@@ -49,7 +53,7 @@ public class PiggyBankManagementService implements UserDataDeletable {
 
     @Transactional(readOnly = true)
     public List<PiggyBankDto> getAllPiggyBanks(Long userId) {
-        return piggyBankRepository.findAllByUserId(userId).stream()
+        return piggyBankManagerService.getPiggyBanksByUserId(userId).stream()
                 .map(piggyBank -> piggyBankMapper.mapToPiggyBankDto(piggyBank, PiggyBankCalculator.calculateProgress(piggyBank),
                         PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank)))
                 .toList();
@@ -66,7 +70,7 @@ public class PiggyBankManagementService implements UserDataDeletable {
         List<PiggyBank> piggyBanks = piggyBankRepository.findAllByUserIdIncludingDeleted(userId);
         List<Long> piggyBankIds = piggyBanks.stream().map(PiggyBank::getId).toList();
         List<RecurringSettings> settings =
-                piggyBankIds.isEmpty() ? List.of() : recurringSettingsRepository.findAllByPiggyBankIdIn(piggyBankIds);
+                piggyBankIds.isEmpty() ? List.of() : recurringSettingsManager.getAllByPiggyBankIds(piggyBankIds);
         settings.forEach(setting -> {
             setting.setEnable(false);
             setting.setPiggyBankId(null);
