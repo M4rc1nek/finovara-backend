@@ -21,7 +21,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SharedLimitCalculateService {
     private final FinancialPeriodService financialPeriodService;
-    private final SharedLimitRepository limitRepository;
+    private final SharedLimitRepository sharedLimitRepository;
     private final SharedLimitSpendingService sharedLimitSpendingService;
     private final SharedLimitMapper limitMapper;
 
@@ -31,7 +31,7 @@ public class SharedLimitCalculateService {
     }
 
     public SharedLimitStatsDto calculateLimitStats(Long userId, Long limitId, LocalDate date) {
-        SharedLimit limit = limitRepository.findByIdAndOwnerIdOrMemberId(limitId, userId)
+        SharedLimit limit = sharedLimitRepository.findByIdAndOwnerIdOrMemberId(limitId, userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Active Limit not found"));
 
         return calculateLimitStats(limit, userId, date);
