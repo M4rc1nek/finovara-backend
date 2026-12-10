@@ -12,6 +12,7 @@ import com.finovara.financeservice.sharedaccount.revenue.model.SharedRevenue;
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
 import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettings;
 import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettingsRepository;
+import com.finovara.financeservice.util.sharedaccount.settings.SharedSettingsManager;
 import com.finovara.financeservice.sharedaccount.wallet.repository.SharedWalletRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -30,6 +31,7 @@ public class SharedAccountFinanceDeleter {
     private final SharedLimitRepository sharedLimitRepository;
     private final SharedAccountNoteRepository sharedAccountNoteRepository;
     private final SharedAccountSettingsRepository sharedAccountSettingsRepository;
+    private final SharedSettingsManager sharedSettingsManager;
 
     @Transactional
     public void deleteAll(Long ownerId, Long memberId) {
@@ -68,7 +70,7 @@ public class SharedAccountFinanceDeleter {
     }
 
     private void deleteSettings(Long ownerId, Long memberId) {
-        List<SharedAccountSettings> settings = sharedAccountSettingsRepository.findAllByOwnerIdAndMemberId(ownerId, memberId);
+        List<SharedAccountSettings> settings = sharedSettingsManager.getAllByOwnerIdAndMemberId(ownerId, memberId);
         sharedAccountSettingsRepository.deleteAll(settings);
     }
 
