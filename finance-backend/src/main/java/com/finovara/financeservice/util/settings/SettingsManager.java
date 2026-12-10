@@ -15,5 +15,5 @@ public class SettingsManager {
         return expenseSettingsRepository.findByUserId(userId).
                 orElseThrow(() -> new RequestedEntityNotFoundException("Expense settings not found"));
     }
-}
 
+}
