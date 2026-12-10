@@ -152,7 +152,7 @@ class RecurringExpenseServiceTest {
             when(settings.isEnable()).thenReturn(true);
             when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
             when(walletManagerService.getWalletByUserIdOrThrow(USER_ID)).thenReturn(wallet);
-            when(limitManagerService.getLimitsByUserId(USER_ID)).thenReturn(limits);
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(limits);
 
             service.saveExpenseSettings(USER_ID, recurringExpenseDto);
 
@@ -165,7 +165,7 @@ class RecurringExpenseServiceTest {
             when(settings.isEnable()).thenReturn(true);
             when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
             when(walletManagerService.getWalletByUserIdOrThrow(USER_ID)).thenReturn(wallet);
-            when(limitManagerService.getLimitsByUserId(USER_ID)).thenReturn(limits);
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(limits);
             doThrow(new InvalidInputException("invalid")).when(expenseSettingsValidator).validate(settings, expenseSettings, wallet, limits);
 
             assertThrows(InvalidInputException.class, () -> service.saveExpenseSettings(USER_ID, recurringExpenseDto));

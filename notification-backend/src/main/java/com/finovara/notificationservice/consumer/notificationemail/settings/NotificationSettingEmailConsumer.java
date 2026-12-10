@@ -6,7 +6,7 @@ import com.finovara.contracts.user.event.account.UserCreatedEvent;
 import com.finovara.contracts.user.event.account.UserAccountDeletedEvent;
 import com.finovara.notificationservice.notificationemail.model.ActionEmailNotificationType;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
-import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.notificationemail.util.EmailNotifier;
 import com.finovara.notificationservice.notificationemail.settings.NotificationEmailSettingsService;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +21,7 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class NotificationSettingEmailConsumer {
-    private final NotificationEmailSettingsRepository notificationEmailSettingsRepository;
+    private final NotificationEmailSettingsManager notificationEmailSettingsManager;
     private final NotificationEmailSettingsService notificationEmailSettingsService;
     private final EmailNotifier emailNotifier;
 
@@ -32,14 +32,14 @@ public class NotificationSettingEmailConsumer {
 
     @KafkaListener(topics = "notification.email.send")
     public void sendEmail(SendEmailEvent event) {
-        notificationEmailSettingsRepository.findByUserId(event.userId())
+        notificationEmailSettingsManager.findByUserId(event.userId())
                 .filter(settings -> isEnabled(settings, event.eventType()))
                 .ifPresent(settings -> processEmail(event));
     }
 
     @KafkaListener(topics = "user-account.deleted", groupId = "notification-email-settings-delete")
     public void deleteSettings(UserAccountDeletedEvent event) {
-        notificationEmailSettingsRepository.findByUserId(event.userId())
+        notificationEmailSettingsManager.findByUserId(event.userId())
                 .ifPresent(notificationEmailSettingsService::deleteSettings);
     }
 

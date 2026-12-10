@@ -3,7 +3,7 @@ package com.finovara.authservice.sharedaccount.service.invitation;
 import com.finovara.authservice.sharedaccount.dto.InvitationResponse;
 import com.finovara.authservice.sharedaccount.dto.SharedAccountStatusDto;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
-import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
+import com.finovara.authservice.util.sharedaccount.member.SharedAccountMemberManager;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
@@ -19,7 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class InvitationService {
 
-    private final SharedAccountMemberRepository sharedAccountMemberRepository;
+    private final SharedAccountMemberManager sharedAccountMemberManager;
     private final UserRepository userRepository;
     private final SharedAccountInvitationRepository sharedAccountInvitationRepository;
     private final InvitationOperations invitationOperations;
@@ -43,7 +43,7 @@ public class InvitationService {
     }
 
     public SharedAccountStatusDto hasSharedAccount(Long userId) {
-        return sharedAccountMemberRepository.findByUserId(userId)
+        return sharedAccountMemberManager.findByUserId(userId)
                 .map(member -> new SharedAccountStatusDto(true, member.getSharedAccount().getId()))
                 .orElseGet(() -> new SharedAccountStatusDto(false, null));
     }

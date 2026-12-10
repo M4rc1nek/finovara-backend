@@ -1,7 +1,7 @@
 package com.finovara.authservice.settings.security.operationauthorization.service;
 
 import com.finovara.authservice.settings.security.SecuritySettings;
-import com.finovara.authservice.settings.security.SecuritySettingsRepository;
+import com.finovara.authservice.util.settings.security.SecuritySettingsManager;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationRequest;
 import com.finovara.authservice.settings.security.operationauthorization.dto.AdditionalAuthorizationSettingsResponse;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
@@ -26,7 +26,7 @@ import static com.finovara.contracts.user.clientdata.location.UserLocation.getLo
 public class AdditionalAuthorizationService {
 
     private final PasswordEncoder passwordEncoder;
-    private final SecuritySettingsRepository securitySettingsRepository;
+    private final SecuritySettingsManager securitySettingsManager;
     private final PasswordValidator passwordValidator;
     private final AdditionalAuthorizationWriter writer;
 
@@ -45,25 +45,25 @@ public class AdditionalAuthorizationService {
     }
 
     public AdditionalAuthorizationSettingsResponse getAdditionalAuthorizationSettings(Long userId) {
-        SecuritySettings securitySettings = securitySettingsRepository.findByUserId(userId);
+        SecuritySettings securitySettings = securitySettingsManager.getSecuritySettingsByUserId(userId);
         return new AdditionalAuthorizationSettingsResponse(securitySettings.isAdditionalAuthorizationEnabled());
     }
 
     public void regenerateCode(Long userId, ConfirmPasswordDto confirmPasswordDto) {
         passwordValidator.validatePassword(userId, confirmPasswordDto);
 
-        SecuritySettings securitySettings = securitySettingsRepository.findByUserId(userId);
+        SecuritySettings securitySettings = securitySettingsManager.getSecuritySettingsByUserId(userId);
         if (!securitySettings.isAdditionalAuthorizationEnabled()) {
             throw new InvalidPasswordException("Additional authorization is not enabled");
         }
     }
 
     public Boolean visibleAdditionalAuthorization(Long userId) {
-        return securitySettingsRepository.findByUserId(userId).isAdditionalAuthorizationVisible();
+        return securitySettingsManager.getSecuritySettingsByUserId(userId).isAdditionalAuthorizationVisible();
     }
 
     public void confirmAdditionalAuthorizationCode(Long userId, ConfirmAuthorizationCodeDto confirmAuthorizationCodeDto) {
-        SecuritySettings securitySettings = securitySettingsRepository.findByUserId(userId);
+        SecuritySettings securitySettings = securitySettingsManager.getSecuritySettingsByUserId(userId);
 
         if (!securitySettings.isAdditionalAuthorizationEnabled()) {
             return;

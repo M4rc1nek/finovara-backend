@@ -12,6 +12,10 @@ public class SecuritySettingsManager {
 
     private final SecuritySettingsRepository securitySettingsRepository;
 
+    public SecuritySettings getSecuritySettingsByUserId(Long userId) {
+        return securitySettingsRepository.findByUserId(userId);
+    }
+
     public SecuritySettings getSecuritySettingsForUpdateOrThrow(Long userId) {
         return securitySettingsRepository.findByUserIdForUpdate(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Security settings not found"));

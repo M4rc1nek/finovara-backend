@@ -30,6 +30,7 @@ import com.finovara.financeservice.sharedaccount.participants.SharedAccountParti
 import com.finovara.financeservice.sharedaccount.participants.SharedAccountParticipantsService;
 import com.finovara.financeservice.sharedaccount.wallet.service.SharedWalletService;
 import com.finovara.financeservice.util.limit.validator.LimitExpensesValidator;
+import com.finovara.financeservice.util.sharedaccount.limit.SharedLimitManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -60,6 +61,9 @@ class SharedLimitManagementServiceTest {
 
     @Mock
     private SharedLimitRepository sharedLimitRepository;
+
+    @Mock
+    private SharedLimitManager sharedLimitManager;
 
     @Mock
     private SharedLimitCalculateService sharedLimitCalculateService;
@@ -558,7 +562,7 @@ class SharedLimitManagementServiceTest {
 
         @Test
         void shouldReturnEmptyListWhenNoLimitsExist() {
-            when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+            when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
             List<SharedLimitStatsDto> result = service.getSharedLimitStats(USER_ID);
 
@@ -569,7 +573,7 @@ class SharedLimitManagementServiceTest {
         @Test
         void shouldReturnCalculatedStatsWhenLimitsExist() {
             List<SharedLimit> limits = List.of(existingLimit, savedLimit);
-            when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+            when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
             when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participantsResponse);
             when(sharedLimitCalculateService.calculateLimitStats(eq(limits), eq(participantsResponse), any(LocalDate.class)))
                     .thenReturn(List.of(firstStats, secondStats));
@@ -582,7 +586,7 @@ class SharedLimitManagementServiceTest {
         @Test
         void shouldUseTodayWhenCalculatingStats() {
             List<SharedLimit> limits = List.of(existingLimit);
-            when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+            when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
             when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participantsResponse);
 
             service.getSharedLimitStats(USER_ID);
@@ -593,7 +597,7 @@ class SharedLimitManagementServiceTest {
 
         @Test
         void shouldThrowExceptionWhenRepositoryFails() {
-            when(sharedLimitRepository.findAllByUserId(USER_ID)).thenThrow(new IllegalStateException("db failed"));
+            when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenThrow(new IllegalStateException("db failed"));
 
             assertThrows(IllegalStateException.class, () -> service.getSharedLimitStats(USER_ID));
 
@@ -602,7 +606,7 @@ class SharedLimitManagementServiceTest {
 
         @Test
         void shouldThrowExceptionWhenParticipantsServiceFails() {
-            when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of(existingLimit));
+            when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of(existingLimit));
             when(sharedAccountParticipantsService.getParticipants(USER_ID))
                     .thenThrow(new RequestedEntityNotFoundException("participants not found"));
 
@@ -614,7 +618,7 @@ class SharedLimitManagementServiceTest {
         @Test
         void shouldThrowExceptionWhenCalculateServiceFails() {
             List<SharedLimit> limits = List.of(existingLimit);
-            when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+            when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
             when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participantsResponse);
             when(sharedLimitCalculateService.calculateLimitStats(eq(limits), eq(participantsResponse), any(LocalDate.class)))
                     .thenThrow(new RequestedEntityNotFoundException("Active Limit not found"));

@@ -7,6 +7,7 @@ import com.finovara.financeservice.limit.dto.LimitDto;
 import com.finovara.financeservice.limit.dto.LimitStatsDto;
 import com.finovara.financeservice.limit.model.Limit;
 import com.finovara.financeservice.limit.repository.LimitRepository;
+import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LimitManagementService implements UserDataDeletable {
     private final LimitRepository limitRepository;
+    private final LimitManagerService limitManagerService;
     private final LimitCalculateService limitCalculateService;
     private final LimitManagementWriter writer;
     private final AuthBackendClient authBackendClient;
@@ -41,7 +43,7 @@ public class LimitManagementService implements UserDataDeletable {
 
     @Transactional(readOnly = true)
     public List<LimitStatsDto> getLimitStats(Long userId) {
-        List<Limit> limits = limitRepository.findAllActiveByUserId(userId);
+        List<Limit> limits = limitManagerService.getActiveLimitsByUserId(userId);
         return limitCalculateService.calculateLimitStats(limits, LocalDate.now());
     }
 

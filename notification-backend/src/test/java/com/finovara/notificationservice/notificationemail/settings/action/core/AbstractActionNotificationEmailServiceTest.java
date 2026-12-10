@@ -7,6 +7,7 @@ import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.dto.NotificationEmailDto;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
 import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -36,6 +37,9 @@ class AbstractActionNotificationEmailServiceTest {
     private NotificationEmailSettingsRepository notificationEmailSettingsRepository;
 
     @Mock
+    private NotificationEmailSettingsManager notificationEmailSettingsManager;
+
+    @Mock
     private AuthBackendClient authBackendClient;
 
     @Mock
@@ -53,10 +57,11 @@ class AbstractActionNotificationEmailServiceTest {
             extends AbstractActionNotificationEmailService<NotificationEmailDto, NotificationEmailDto> {
 
         TestActionNotificationEmailService(NotificationEmailSettingsRepository repository,
+                                           NotificationEmailSettingsManager settingsManager,
                                            AuthBackendClient authBackendClient,
                                            AdditionalAuthorizationCodeResolver resolver,
                                            OutboxService outboxService) {
-            super(repository, authBackendClient, resolver, outboxService);
+            super(repository, settingsManager, authBackendClient, resolver, outboxService);
         }
 
         @Override
@@ -77,7 +82,8 @@ class AbstractActionNotificationEmailServiceTest {
     @BeforeEach
     void setUp() {
         service = new TestActionNotificationEmailService(
-                notificationEmailSettingsRepository, authBackendClient, additionalAuthorizationCodeResolver, outboxService);
+                notificationEmailSettingsRepository, notificationEmailSettingsManager, authBackendClient,
+                additionalAuthorizationCodeResolver, outboxService);
     }
 
     @Nested
@@ -86,7 +92,7 @@ class AbstractActionNotificationEmailServiceTest {
         @Test
         void shouldConfirmAuthorizationCodeWhenSaving() {
             NotificationEmailDto dto = new NotificationEmailDto(true, AUTH_CODE);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
 
             service.saveEmailNotification(USER_ID, dto);
 
@@ -97,7 +103,7 @@ class AbstractActionNotificationEmailServiceTest {
         @Test
         void shouldEnableSettingWhenDtoEnabledIsTrue() {
             NotificationEmailDto dto = new NotificationEmailDto(true, AUTH_CODE);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
 
             service.saveEmailNotification(USER_ID, dto);
 
@@ -107,7 +113,7 @@ class AbstractActionNotificationEmailServiceTest {
         @Test
         void shouldDisableSettingWhenDtoEnabledIsFalse() {
             NotificationEmailDto dto = new NotificationEmailDto(false, AUTH_CODE);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
 
             service.saveEmailNotification(USER_ID, dto);
 
@@ -117,7 +123,7 @@ class AbstractActionNotificationEmailServiceTest {
         @Test
         void shouldPersistSettingsAfterApplyingChange() {
             NotificationEmailDto dto = new NotificationEmailDto(true, AUTH_CODE);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
 
             service.saveEmailNotification(USER_ID, dto);
 
@@ -127,7 +133,7 @@ class AbstractActionNotificationEmailServiceTest {
         @Test
         void shouldThrowExceptionWhenSettingsNotFound() {
             NotificationEmailDto dto = new NotificationEmailDto(true, AUTH_CODE);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.saveEmailNotification(USER_ID, dto));
         }
@@ -135,7 +141,7 @@ class AbstractActionNotificationEmailServiceTest {
         @Test
         void shouldNotSaveSettingsWhenNotFound() {
             NotificationEmailDto dto = new NotificationEmailDto(true, AUTH_CODE);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.saveEmailNotification(USER_ID, dto));
 
@@ -148,7 +154,7 @@ class AbstractActionNotificationEmailServiceTest {
 
         @Test
         void shouldReturnDtoWhenSettingsExist() {
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
             when(notificationEmailSettings.isNotifyOnUsernameChange()).thenReturn(true);
 
             NotificationEmailDto result = service.getEmailNotification(USER_ID);
@@ -158,7 +164,7 @@ class AbstractActionNotificationEmailServiceTest {
 
         @Test
         void shouldReturnDisabledDtoWhenSettingIsFalse() {
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
             when(notificationEmailSettings.isNotifyOnUsernameChange()).thenReturn(false);
 
             NotificationEmailDto result = service.getEmailNotification(USER_ID);
@@ -168,7 +174,7 @@ class AbstractActionNotificationEmailServiceTest {
 
         @Test
         void shouldThrowExceptionWhenSettingsNotFound() {
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getEmailNotification(USER_ID));
         }

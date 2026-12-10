@@ -8,6 +8,7 @@ import com.finovara.financeservice.settings.finances.recurring.model.RecurringSe
 import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
 import com.finovara.financeservice.trash.model.TrashEntityType;
 import com.finovara.financeservice.trash.model.TrashItem;
+import com.finovara.financeservice.util.settings.recurring.RecurringSettingsManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,8 @@ class PiggyBankTrashRestoreStrategyTest {
     @Mock
     private RecurringSettingsRepository recurringSettingsRepository;
     @Mock
+    private RecurringSettingsManager recurringSettingsManager;
+    @Mock
     private OutboxService outboxService;
 
     @InjectMocks
@@ -65,7 +68,7 @@ class PiggyBankTrashRestoreStrategyTest {
         void shouldRestoreRecurringSettingWhenFlagIsTrue() {
             when(piggyBankRepository.existsByNameIgnoreCaseExcludingId(USER_ID, "Trip", PIGGY_BANK_ID))
                     .thenReturn(false);
-            when(recurringSettingsRepository.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
+            when(recurringSettingsManager.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
                     .thenReturn(Optional.of(recurringSettings));
             item.setRestoreRecurringEnabled(true);
 
@@ -80,7 +83,7 @@ class PiggyBankTrashRestoreStrategyTest {
         void shouldKeepRecurringSettingDisabledWhenFlagIsFalse() {
             when(piggyBankRepository.existsByNameIgnoreCaseExcludingId(USER_ID, "Trip", PIGGY_BANK_ID))
                     .thenReturn(false);
-            when(recurringSettingsRepository.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
+            when(recurringSettingsManager.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
                     .thenReturn(Optional.of(recurringSettings));
             item.setRestoreRecurringEnabled(false);
 
@@ -94,7 +97,7 @@ class PiggyBankTrashRestoreStrategyTest {
         void shouldKeepRecurringSettingDisabledWhenFlagIsNull() {
             when(piggyBankRepository.existsByNameIgnoreCaseExcludingId(USER_ID, "Trip", PIGGY_BANK_ID))
                     .thenReturn(false);
-            when(recurringSettingsRepository.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
+            when(recurringSettingsManager.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
                     .thenReturn(Optional.of(recurringSettings));
             strategy.restore(item);
 
@@ -106,12 +109,12 @@ class PiggyBankTrashRestoreStrategyTest {
         void shouldSkipRecurringRestoreWhenSettingsAreMissing() {
             when(piggyBankRepository.existsByNameIgnoreCaseExcludingId(USER_ID, "Trip", PIGGY_BANK_ID))
                     .thenReturn(false);
-            when(recurringSettingsRepository.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
+            when(recurringSettingsManager.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
                     .thenReturn(Optional.empty());
 
             strategy.restore(item);
 
-            verify(recurringSettingsRepository).findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID);
+            verify(recurringSettingsManager).findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID);
             verify(recurringSettingsRepository, never()).save(any());
         }
 

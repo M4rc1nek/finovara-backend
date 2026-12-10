@@ -9,6 +9,7 @@ import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.deletion.AccountRemovalTemplate;
 import com.finovara.authservice.util.user.service.UserManagerService;
+import com.finovara.authservice.util.sharedaccount.invitation.SharedAccountInvitationManager;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.contracts.user.event.account.UserAccountDeletedEvent;
@@ -32,6 +33,7 @@ public class AccountDeletionWriter {
     private final SharedAccountRepository sharedAccountRepository;
     private final SharedAccountMemberRepository sharedAccountMemberRepository;
     private final SharedAccountInvitationRepository sharedAccountInvitationRepository;
+    private final SharedAccountInvitationManager sharedAccountInvitationManager;
     private final AccountRemovalTemplate accountRemovalTemplate;
     private final UserManagerService userManagerService;
 
@@ -50,7 +52,7 @@ public class AccountDeletionWriter {
                 .findFirst()
                 .orElseThrow(() -> new RequestedEntityNotFoundException("User not found"));
         List<SharedAccountInvitation> invitations =
-                sharedAccountInvitationRepository.findAllInvolvingUsers(List.of(userId));
+                sharedAccountInvitationManager.getAllInvolvingUsers(List.of(userId));
         List<SharedAccountInvitation> invitationsForUpdate = sharedAccountInvitationRepository
                 .findByIdsForUpdate(invitations.stream().map(SharedAccountInvitation::getId).sorted().toList());
 

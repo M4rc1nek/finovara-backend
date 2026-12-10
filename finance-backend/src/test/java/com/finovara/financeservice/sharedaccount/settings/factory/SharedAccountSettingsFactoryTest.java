@@ -2,6 +2,7 @@ package com.finovara.financeservice.sharedaccount.settings.factory;
 
 import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettings;
 import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettingsRepository;
+import com.finovara.financeservice.util.sharedaccount.settings.SharedSettingsManager;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +28,9 @@ class SharedAccountSettingsFactoryTest {
     private SharedAccountSettingsRepository sharedAccountSettingsRepository;
 
     @Mock
+    private SharedSettingsManager sharedSettingsManager;
+
+    @Mock
     private SharedAccountSettingsWriter sharedAccountSettingsWriter;
 
     @InjectMocks
@@ -46,7 +50,7 @@ class SharedAccountSettingsFactoryTest {
         void shouldIgnoreUniqueConflictWhenSettingsAlreadyExist() {
             DataIntegrityViolationException exception = new DataIntegrityViolationException("duplicate");
             doThrow(exception).when(sharedAccountSettingsWriter).createDefault(OWNER_ID, MEMBER_ID);
-            when(sharedAccountSettingsRepository.findAllByOwnerIdAndMemberId(OWNER_ID, MEMBER_ID))
+            when(sharedSettingsManager.getAllByOwnerIdAndMemberId(OWNER_ID, MEMBER_ID))
                     .thenReturn(List.of(SharedAccountSettings.builder().ownerId(OWNER_ID).memberId(MEMBER_ID).build()));
 
             factory.createDefaultSharedAccountSettingsIfNotExist(OWNER_ID, MEMBER_ID);
@@ -56,7 +60,7 @@ class SharedAccountSettingsFactoryTest {
         void shouldRethrowIntegrityFailureWhenMatchingSettingsAreAbsent() {
             DataIntegrityViolationException exception = new DataIntegrityViolationException("constraint");
             doThrow(exception).when(sharedAccountSettingsWriter).createDefault(OWNER_ID, MEMBER_ID);
-            when(sharedAccountSettingsRepository.findAllByOwnerIdAndMemberId(OWNER_ID, MEMBER_ID))
+            when(sharedSettingsManager.getAllByOwnerIdAndMemberId(OWNER_ID, MEMBER_ID))
                     .thenReturn(List.of());
 
             assertThrows(DataIntegrityViolationException.class,

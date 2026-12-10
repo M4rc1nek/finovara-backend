@@ -6,6 +6,7 @@ import com.finovara.contracts.mainaccount.activity.model.SettingType;
 import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
 import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.notificationemail.settings.action.core.AbstractActionNotificationEmailService;
 import com.finovara.notificationservice.notificationemail.settings.action.wallet.lowbalance.dto.WalletLowBalanceDto;
 import org.springframework.stereotype.Service;
@@ -13,11 +14,12 @@ import org.springframework.stereotype.Service;
 @Service
 public class NotifyWalletLowBalanceServiceAction extends AbstractActionNotificationEmailService<WalletLowBalanceDto, WalletLowBalanceDto> {
 
-    public NotifyWalletLowBalanceServiceAction(NotificationEmailSettingsRepository repository,
+    public NotifyWalletLowBalanceServiceAction(NotificationEmailSettingsRepository notificationEmailSettingsRepository,
+                                               NotificationEmailSettingsManager notificationEmailSettingsManager,
                                                AuthBackendClient authBackendClient,
                                                OutboxService outboxService,
                                                AdditionalAuthorizationCodeResolver resolver) {
-        super(repository, authBackendClient, resolver, outboxService);
+        super(notificationEmailSettingsRepository, notificationEmailSettingsManager, authBackendClient, resolver, outboxService);
     }
 
     @Override

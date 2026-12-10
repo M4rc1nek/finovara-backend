@@ -6,7 +6,7 @@ import com.finovara.contracts.user.authorization.dto.UserDataResponse;
 import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.model.ActionEmailNotificationType;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
-import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.notificationemail.util.EmailNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class NewLoginNotificationHandlerTest {
     private static final LocalDateTime LOGIN_TIME = LocalDateTime.of(2026, 11, 5, 10, 15, 30);
 
     @Mock
-    private NotificationEmailSettingsRepository settingsRepository;
+    private NotificationEmailSettingsManager settingsManager;
 
     @Mock
     private AuthBackendClient authBackendClient;
@@ -44,7 +44,7 @@ class NewLoginNotificationHandlerTest {
 
     @BeforeEach
     void setUp() {
-        handler = new NewLoginNotificationHandler(settingsRepository, authBackendClient, emailNotifier);
+        handler = new NewLoginNotificationHandler(settingsManager, authBackendClient, emailNotifier);
     }
 
     @Test
@@ -52,13 +52,13 @@ class NewLoginNotificationHandlerTest {
         handler.handle(new LoginActivityEvent(USER_ID, LoginActivityStatus.UNSUCCESSFUL,
                 "browser", "192.0.2.1", "Warsaw, Poland", LOGIN_TIME));
 
-        verifyNoInteractions(settingsRepository, authBackendClient, emailNotifier);
+        verifyNoInteractions(settingsManager, authBackendClient, emailNotifier);
     }
 
     @Test
     void shouldNotLookUpUserWhenNotificationIsDisabled() {
         NotificationEmailSettings settings = settings(false);
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
 
         handler.handle(successfulLogin("192.0.2.1", "Warsaw, Poland"));
 
@@ -67,7 +67,7 @@ class NewLoginNotificationHandlerTest {
 
     @Test
     void shouldSendLoginDetailsWhenNotificationIsEnabled() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings(true)));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings(true)));
         when(authBackendClient.getUserData(USER_ID)).thenReturn(
                 new UserDataResponse(USER_ID, Optional.of("Jan"), Optional.of(EMAIL)));
         ArgumentCaptor<Map<String, String>> placeholdersCaptor = ArgumentCaptor.forClass(Map.class);
@@ -83,7 +83,7 @@ class NewLoginNotificationHandlerTest {
 
     @Test
     void shouldApplyPolishDaylightSavingTimeToLoginDate() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings(true)));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings(true)));
         when(authBackendClient.getUserData(USER_ID)).thenReturn(
                 new UserDataResponse(USER_ID, Optional.of("Jan"), Optional.of(EMAIL)));
         ArgumentCaptor<Map<String, String>> placeholdersCaptor = ArgumentCaptor.forClass(Map.class);
@@ -98,7 +98,7 @@ class NewLoginNotificationHandlerTest {
 
     @Test
     void shouldEscapeValuesBeforeAddingThemToHtmlTemplate() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings(true)));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings(true)));
         when(authBackendClient.getUserData(USER_ID)).thenReturn(
                 new UserDataResponse(USER_ID, Optional.of("<script>"), Optional.of(EMAIL)));
         ArgumentCaptor<Map<String, String>> placeholdersCaptor = ArgumentCaptor.forClass(Map.class);
@@ -113,7 +113,7 @@ class NewLoginNotificationHandlerTest {
 
     @Test
     void shouldNotSendWhenUserHasNoEmail() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings(true)));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings(true)));
         when(authBackendClient.getUserData(USER_ID)).thenReturn(
                 new UserDataResponse(USER_ID, Optional.of("Jan"), Optional.empty()));
 

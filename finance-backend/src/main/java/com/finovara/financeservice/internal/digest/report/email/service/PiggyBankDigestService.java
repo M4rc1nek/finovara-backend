@@ -3,6 +3,7 @@ package com.finovara.financeservice.internal.digest.report.email.service;
 import com.finovara.contracts.mainaccount.report.digest.finance.PiggyBankSummaryDto;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
+import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import com.finovara.financeservice.util.transaction.piggybank.PiggyBankCheckGoalCompletion;
 
 import lombok.RequiredArgsConstructor;
@@ -19,9 +20,10 @@ import java.util.Objects;
 public class PiggyBankDigestService {
 
     private final PiggyBankRepository piggyBankRepository;
+    private final PiggyBankManagerService piggyBankManagerService;
 
     public PiggyBankSummaryDto calculateSummary(Long userId, LocalDate from, LocalDate to) {
-        List<PiggyBank> piggyBanks = piggyBankRepository.findAllByUserId(userId);
+        List<PiggyBank> piggyBanks = piggyBankManagerService.getPiggyBanksByUserId(userId);
 
         return new PiggyBankSummaryDto(
                 quantityOfPiggyBanks(userId, from, to),

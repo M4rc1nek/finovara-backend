@@ -5,7 +5,7 @@ import com.finovara.contracts.user.authorization.dto.UserDataResponse;
 import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.model.ActionEmailNotificationType;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
-import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.notificationemail.util.EmailNotifier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,12 +20,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class LowBalanceNotificationHandler {
 
-    private final NotificationEmailSettingsRepository notificationEmailSettingsRepository;
+    private final NotificationEmailSettingsManager notificationEmailSettingsManager;
     private final EmailNotifier emailNotifier;
     private final AuthBackendClient authBackendClient;
 
     public void handle(WalletBalanceChangedEvent event) {
-        notificationEmailSettingsRepository.findByUserId(event.userId())
+        notificationEmailSettingsManager.findByUserId(event.userId())
                 .filter(NotificationEmailSettings::isNotifyOnWalletLowBalance)
                 .filter(settings -> settings.getWalletLowBalanceThreshold() != null)
                 .filter(settings -> crossedBelowThreshold(event, settings))

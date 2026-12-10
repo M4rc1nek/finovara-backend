@@ -9,6 +9,7 @@ import com.finovara.financeservice.expense.dto.ExpenseDto;
 import com.finovara.financeservice.expense.dto.ExpenseRequestDto;
 import com.finovara.financeservice.expense.service.ExpenseService;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
+import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import com.finovara.financeservice.piggybank.service.PiggyBankTransactionService;
 import com.finovara.financeservice.revenue.dto.RevenueDto;
 import com.finovara.financeservice.revenue.service.RevenueService;
@@ -41,7 +42,7 @@ public class RecurringExecutionService {
     private final RevenueService revenueService;
     private final ExpenseService expenseService;
     private final PiggyBankTransactionService piggyBankTransactionService;
-    private final PiggyBankRepository piggyBankRepository;
+    private final PiggyBankManagerService piggyBankManagerService;
     private final ExpenseSettingsValidator expenseSettingsValidator;
     private final RecurringRevenueValidator recurringRevenueValidator;
     private final RecurringSavingsValidator recurringSavingsValidator;
@@ -57,7 +58,7 @@ public class RecurringExecutionService {
 
         return switch (settings.getType()) {
             case EXPENSE -> new RecurringExecutionContext(wallet, settingsManager.getExpenseSettingsByUserId(userId),
-                    limitManagerService.getLimitsByUserId(userId), false);
+                    limitManagerService.getActiveLimitsByUserId(userId), false);
             case SAVINGS -> new RecurringExecutionContext(wallet, null, List.of(), piggyBankExists(settings));
             case REVENUE -> new RecurringExecutionContext(wallet, null, List.of(), false);
         };
@@ -144,7 +145,7 @@ public class RecurringExecutionService {
 
     private boolean piggyBankExists(RecurringSettings settings) {
         return settings.getPiggyBankId() != null
-                && piggyBankRepository.findByIdAndUserId(settings.getPiggyBankId(), settings.getUserId()).isPresent();
+                && piggyBankManagerService.findPiggyBankByUserId(settings.getPiggyBankId(), settings.getUserId()).isPresent();
     }
 
     private void executeSavings(RecurringSettings settings) {

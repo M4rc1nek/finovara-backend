@@ -7,8 +7,9 @@ import com.finovara.authservice.sharedaccount.model.SharedAccount;
 import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
 import com.finovara.authservice.sharedaccount.model.SharedAccountMember;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
-import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
+import com.finovara.authservice.util.sharedaccount.member.SharedAccountMemberManager;
 import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
@@ -29,6 +30,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,8 +44,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class InvitationServiceTest {
 
-    @Mock private SharedAccountMemberRepository memberRepository;
+    @Mock private SharedAccountMemberManager memberManager;
     @Mock private UserRepository userRepository;
+    @Mock private UserManagerService userManagerService;
     @Mock private SharedAccountInvitationRepository invitationRepository;
     @Mock private InvitationValidator invitationValidator;
     @Mock private InvitationPersistenceWriter persistenceWriter;
@@ -54,7 +57,7 @@ class InvitationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new InvitationService(memberRepository, userRepository, invitationRepository, operations,
+        service = new InvitationService(memberManager, userRepository, invitationRepository, operations,
                 authorizationService, codeResolver);
         ReflectionTestUtils.setField(service, "pageSize", 20);
         ReflectionTestUtils.setField(service, "invitationPageSize", 10);
@@ -85,7 +88,7 @@ class InvitationServiceTest {
         @Test
         void shouldReturnActiveStatusWhenMembershipExists() {
             SharedAccount account = SharedAccount.builder().id(5L).build();
-            when(memberRepository.findByUserId(1L)).thenReturn(Optional.of(SharedAccountMember.builder().sharedAccount(account).build()));
+            when(memberManager.findByUserId(1L)).thenReturn(Optional.of(SharedAccountMember.builder().sharedAccount(account).build()));
 
             SharedAccountStatusDto result = service.hasSharedAccount(1L);
 
@@ -95,12 +98,12 @@ class InvitationServiceTest {
 
         @Test
         void shouldReturnInactiveStatusWhenMembershipDoesNotExist() {
-            when(memberRepository.findByUserId(1L)).thenReturn(Optional.empty());
+            when(memberManager.findByUserId(1L)).thenReturn(Optional.empty());
 
             SharedAccountStatusDto result = service.hasSharedAccount(1L);
 
             assertFalse(result.hasSharedAccount());
-            assertEquals(null, result.accountId());
+            assertNull(result.accountId());
         }
     }
 
@@ -110,7 +113,7 @@ class InvitationServiceTest {
         void shouldSaveInvitationAndPublishEventsWhenUsersExist() {
             UserDataDto inviter = new UserDataDto(1L, "anna", "a@x.com", null);
             UserDataDto invitee = new UserDataDto(2L, "bob", "b@x.com", null);
-            when(userRepository.findBasicInfoByIds(List.of(1L, 2L))).thenReturn(List.of(inviter, invitee));
+            when(userManagerService.getUserDataByIds(List.of(1L, 2L))).thenReturn(List.of(inviter, invitee));
 
             service.sendInvitation(1L, 2L, "code");
 
@@ -120,7 +123,7 @@ class InvitationServiceTest {
 
         @Test
         void shouldThrowExceptionWhenInviterDoesNotExist() {
-            when(userRepository.findBasicInfoByIds(List.of(1L, 2L))).thenReturn(List.of(new UserDataDto(2L, "bob", "b@x.com", null)));
+            when(userManagerService.getUserDataByIds(List.of(1L, 2L))).thenReturn(List.of(new UserDataDto(2L, "bob", "b@x.com", null)));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.sendInvitation(1L, 2L, "code"));
             verify(invitationRepository, never()).save(any());
@@ -130,7 +133,7 @@ class InvitationServiceTest {
         void shouldThrowExceptionWhenDuplicateInvitationIsDetectedByDatabase() {
             UserDataDto inviter = new UserDataDto(1L, "anna", "a@x.com", null);
             UserDataDto invitee = new UserDataDto(2L, "bob", "b@x.com", null);
-            when(userRepository.findBasicInfoByIds(List.of(1L, 2L))).thenReturn(List.of(inviter, invitee));
+            when(userManagerService.getUserDataByIds(List.of(1L, 2L))).thenReturn(List.of(inviter, invitee));
             doThrow(new DataIntegrityViolationException("duplicate"))
                     .when(persistenceWriter).send(eq(1L), eq(2L), any(), any(), eq(inviter), eq(invitee));
 

@@ -9,6 +9,7 @@ import com.finovara.financeservice.sharedaccount.revenue.dto.SharedRevenueRespon
 import com.finovara.financeservice.sharedaccount.revenue.mapper.SharedRevenueMapper;
 import com.finovara.financeservice.sharedaccount.revenue.model.SharedRevenue;
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
+import com.finovara.financeservice.util.sharedaccount.revenue.SharedRevenueManager;
 import com.finovara.financeservice.util.sharedaccount.SharedUsernameResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,7 @@ public class SharedRevenueService {
 
     private final SharedRevenueMapper sharedRevenueMapper;
     private final SharedRevenueRepository sharedRevenueRepository;
+    private final SharedRevenueManager sharedRevenueManager;
     private final SharedAccountParticipantsService sharedAccountParticipantsService;
     private final SharedUsernameResolver usernameResolver;
     private final SharedRevenueWriter sharedRevenueWriter;
@@ -70,8 +72,7 @@ public class SharedRevenueService {
     }
 
     public SharedRevenue getSharedRevenueByUserIdOrThrow(Long userId, Long revenueId) {
-        return sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(revenueId, userId)
-                .orElseThrow(() -> new RequestedEntityNotFoundException("Revenue not found"));
+        return sharedRevenueManager.getByUserIdOrThrow(userId, revenueId);
     }
 
     private void validateAmount(BigDecimal amount) {

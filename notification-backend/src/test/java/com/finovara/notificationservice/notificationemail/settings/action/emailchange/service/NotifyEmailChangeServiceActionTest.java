@@ -9,6 +9,7 @@ import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.dto.NotificationEmailDto;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
 import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class NotifyEmailChangeServiceActionTest {
     private NotificationEmailSettingsRepository notificationEmailSettingsRepository;
 
     @Mock
+    private NotificationEmailSettingsManager notificationEmailSettingsManager;
+
+    @Mock
     private AuthBackendClient authBackendClient;
 
     @Mock
@@ -53,7 +57,8 @@ class NotifyEmailChangeServiceActionTest {
 
     @BeforeEach
     void setUp() {
-        service = new NotifyEmailChangeServiceAction(notificationEmailSettingsRepository, authBackendClient, outboxService, additionalAuthorizationCodeResolver);
+        service = new NotifyEmailChangeServiceAction(notificationEmailSettingsRepository, notificationEmailSettingsManager,
+                authBackendClient, outboxService, additionalAuthorizationCodeResolver);
     }
 
     @Nested
@@ -133,7 +138,7 @@ class NotifyEmailChangeServiceActionTest {
         @Test
         void shouldPersistSettingsAndPublishActivityEventWhenSettingsExist() {
             NotificationEmailDto dto = new NotificationEmailDto(true, "code");
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
 
             service.saveEmailNotification(USER_ID, dto);
 

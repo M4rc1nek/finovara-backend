@@ -6,6 +6,8 @@ import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettingsR
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 @RequiredArgsConstructor
 public class SharedSettingsManager {
@@ -15,5 +17,8 @@ public class SharedSettingsManager {
         return sharedAccountSettings.findByOwnerIdOrMemberId(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Shared account settings not found"));
     }
-}
 
+    public List<SharedAccountSettings> getAllByOwnerIdAndMemberId(Long ownerId, Long memberId) {
+        return sharedAccountSettings.findAllByOwnerIdAndMemberId(ownerId, memberId);
+    }
+}

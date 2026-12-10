@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -22,10 +21,4 @@ public interface SharedWalletRepository extends JpaRepository<SharedWallet, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT sw FROM SharedWallet sw WHERE sw.ownerId = :ownerId OR sw.memberId = :memberId")
     Optional<SharedWallet> findByOwnerIdOrMemberIdForUpdate(Long ownerId, Long memberId);
-
-    @Query("SELECT sw FROM SharedWallet sw WHERE sw.ownerId = :userId OR sw.memberId = :userId")
-    SharedWallet findByUserId(Long userId);
-
-    boolean existsByOwnerIdAndMemberId(Long ownerId, Long memberId);
-
 }

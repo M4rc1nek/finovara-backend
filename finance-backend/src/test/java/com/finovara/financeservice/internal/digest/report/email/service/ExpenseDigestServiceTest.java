@@ -6,7 +6,7 @@ import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.internal.digest.report.email.dto.ExpenseSummary;
 import com.finovara.financeservice.limit.model.Limit;
-import com.finovara.financeservice.limit.repository.LimitRepository;
+import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,14 +39,14 @@ class ExpenseDigestServiceTest {
     private ExpenseRepository expenseRepository;
 
     @Mock
-    private LimitRepository limitRepository;
+    private LimitManagerService limitManagerService;
 
     private ExpenseDigestService service;
 
     @BeforeEach
     void setUp() {
-        service = new ExpenseDigestService(expenseRepository, limitRepository);
-        when(limitRepository.findGeneralLimit(USER_ID, PeriodType.MONTHLY)).thenReturn(Optional.empty());
+        service = new ExpenseDigestService(expenseRepository, limitManagerService);
+        when(limitManagerService.findGeneralLimit(USER_ID, PeriodType.MONTHLY)).thenReturn(Optional.empty());
     }
 
     private Expense expense(BigDecimal amount, ExpenseCategory category, LocalDate createdAt) {
@@ -144,7 +145,7 @@ class ExpenseDigestServiceTest {
             Limit limit = mock(Limit.class);
             when(limit.getAmount()).thenReturn(new BigDecimal("200"));
 
-            when(limitRepository.findGeneralLimit(USER_ID, PeriodType.MONTHLY)).thenReturn(Optional.of(limit));
+            when(limitManagerService.findGeneralLimit(USER_ID, PeriodType.MONTHLY)).thenReturn(Optional.of(limit));
             when(expenseRepository.sumExpensesByUserAndDateRange(eq(USER_ID), any(LocalDate.class), any(LocalDate.class))).thenReturn(Optional.of(new BigDecimal("50")));
             when(expenseRepository.findTopExpenseCategoriesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
             when(expenseRepository.findTopExpensesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
@@ -160,7 +161,7 @@ class ExpenseDigestServiceTest {
             Limit limit = mock(Limit.class);
             when(limit.getAmount()).thenReturn(new BigDecimal("100"));
 
-            when(limitRepository.findGeneralLimit(USER_ID, PeriodType.MONTHLY)).thenReturn(Optional.of(limit));
+            when(limitManagerService.findGeneralLimit(USER_ID, PeriodType.MONTHLY)).thenReturn(Optional.of(limit));
             when(expenseRepository.sumExpensesByUserAndDateRange(eq(USER_ID), any(LocalDate.class), any(LocalDate.class))).thenReturn(Optional.of(new BigDecimal("300")));
             when(expenseRepository.findTopExpenseCategoriesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
             when(expenseRepository.findTopExpensesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
@@ -178,9 +179,10 @@ class ExpenseDigestServiceTest {
             when(expenseRepository.findTopExpensesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
             when(expenseRepository.countDistinctExpenseDaysByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(0L);
 
-            service.calculateSummary(USER_ID, FROM, TO);
+            ExpenseSummary result = service.calculateSummary(USER_ID, FROM, TO);
 
-            assertEquals(Optional.empty(), limitRepository.findGeneralLimit(USER_ID, PeriodType.MONTHLY));
+            verify(limitManagerService).findGeneralLimit(USER_ID, PeriodType.MONTHLY);
+            assertEquals(BigDecimal.ZERO, result.sum());
         }
     }
 }

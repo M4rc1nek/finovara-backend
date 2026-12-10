@@ -6,6 +6,7 @@ import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.dto.NotificationEmailDto;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
 import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -33,6 +34,9 @@ class NotifyUsernameChangeServiceActionTest {
     private NotificationEmailSettingsRepository notificationEmailSettingsRepository;
 
     @Mock
+    private NotificationEmailSettingsManager notificationEmailSettingsManager;
+
+    @Mock
     private AuthBackendClient authBackendClient;
 
     @Mock
@@ -48,7 +52,8 @@ class NotifyUsernameChangeServiceActionTest {
 
     @BeforeEach
     void setUp() {
-        action = new NotifyUsernameChangeServiceAction(notificationEmailSettingsRepository, authBackendClient, outboxService, additionalAuthorizationCodeResolver);
+        action = new NotifyUsernameChangeServiceAction(notificationEmailSettingsRepository, notificationEmailSettingsManager,
+                authBackendClient, outboxService, additionalAuthorizationCodeResolver);
     }
 
     @Nested
@@ -120,7 +125,7 @@ class NotifyUsernameChangeServiceActionTest {
         void shouldApplySettingAndTriggerKafkaEventWhenSaving() {
             NotificationEmailDto dto = new NotificationEmailDto(true, AUTH_CODE);
 
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(notificationEmailSettings));
 
             action.saveEmailNotification(USER_ID, dto);
 

@@ -5,6 +5,7 @@ import com.finovara.contracts.mainaccount.activity.event.secure.accountchange.ac
 import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
 import com.finovara.securitymonitoring.accountchange.model.AccountChangeProfile;
 import com.finovara.securitymonitoring.accountchange.repository.AccountChangeProfileRepository;
+import com.finovara.securitymonitoring.util.accountchange.AccountChangeProfileManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,9 @@ class AccountChangeProfileUpdateServiceTest {
 
     @Mock
     private AccountChangeProfileRepository accountChangeProfileRepository;
+
+    @Mock
+    private AccountChangeProfileManager accountChangeProfileManager;
 
     @Mock
     private AccountChangeActivityEvent event;
@@ -455,27 +459,27 @@ class AccountChangeProfileUpdateServiceTest {
 
         @Test
         void shouldDeleteProfileWhenUserIdProvided() {
-            when(accountChangeProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
+            when(accountChangeProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
 
             service.deleteByUserId(USER_ID);
 
-            verify(accountChangeProfileRepository).findByUserId(USER_ID);
+            verify(accountChangeProfileManager).findByUserId(USER_ID);
             verify(accountChangeProfileRepository).delete(profile);
         }
 
         @Test
         void shouldDeleteProfileWhenUserIdIsNull() {
-            when(accountChangeProfileRepository.findByUserId(null)).thenReturn(Optional.of(profile));
+            when(accountChangeProfileManager.findByUserId(null)).thenReturn(Optional.of(profile));
 
             service.deleteByUserId(null);
 
-            verify(accountChangeProfileRepository).findByUserId(null);
+            verify(accountChangeProfileManager).findByUserId(null);
             verify(accountChangeProfileRepository).delete(profile);
         }
 
         @Test
         void shouldThrowExceptionWhenProfileNotFoundOnDelete() {
-            when(accountChangeProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(accountChangeProfileManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deleteByUserId(USER_ID));
             verify(accountChangeProfileRepository, never()).delete(any(AccountChangeProfile.class));

@@ -5,7 +5,7 @@ import com.finovara.contracts.mainaccount.transaction.event.wallet.WalletBalance
 import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.model.ActionEmailNotificationType;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
-import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.notificationemail.util.EmailNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class LowBalanceNotificationHandlerTest {
     private static final String USERNAME = "kasia";
 
     @Mock
-    private NotificationEmailSettingsRepository settingsRepository;
+    private NotificationEmailSettingsManager settingsManager;
 
     @Mock
     private EmailNotifier emailNotifier;
@@ -47,12 +47,12 @@ class LowBalanceNotificationHandlerTest {
 
     @BeforeEach
     void setUp() {
-        handler = new LowBalanceNotificationHandler(settingsRepository, emailNotifier, authBackendClient);
+        handler = new LowBalanceNotificationHandler(settingsManager, emailNotifier, authBackendClient);
     }
 
     @Test
     void shouldDoNothingWhenSettingsNotFound() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
         handler.handle(balanceChanged(300, 170));
 
@@ -61,7 +61,7 @@ class LowBalanceNotificationHandlerTest {
 
     @Test
     void shouldDoNothingWhenNotificationIsDisabled() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
         when(settings.isNotifyOnWalletLowBalance()).thenReturn(false);
 
         handler.handle(balanceChanged(300, 170));
@@ -71,7 +71,7 @@ class LowBalanceNotificationHandlerTest {
 
     @Test
     void shouldDoNothingWhenThresholdIsNull() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
         when(settings.isNotifyOnWalletLowBalance()).thenReturn(true);
         when(settings.getWalletLowBalanceThreshold()).thenReturn(null);
 
@@ -82,7 +82,7 @@ class LowBalanceNotificationHandlerTest {
 
     @Test
     void shouldDoNothingWhenBalanceWasAlreadyBelowThreshold() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
         when(settings.isNotifyOnWalletLowBalance()).thenReturn(true);
         when(settings.getWalletLowBalanceThreshold()).thenReturn(BigDecimal.valueOf(300));
 
@@ -93,7 +93,7 @@ class LowBalanceNotificationHandlerTest {
 
     @Test
     void shouldDoNothingWhenUserEmailIsMissing() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
         when(settings.isNotifyOnWalletLowBalance()).thenReturn(true);
         when(settings.getWalletLowBalanceThreshold()).thenReturn(BigDecimal.valueOf(300));
         when(authBackendClient.getUserData(USER_ID)).thenReturn(
@@ -138,7 +138,7 @@ class LowBalanceNotificationHandlerTest {
 
     @Test
     void shouldUseDefaultUsernameWhenMissing() {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
         when(settings.isNotifyOnWalletLowBalance()).thenReturn(true);
         when(settings.getWalletLowBalanceThreshold()).thenReturn(BigDecimal.valueOf(300));
         when(authBackendClient.getUserData(USER_ID)).thenReturn(
@@ -152,7 +152,7 @@ class LowBalanceNotificationHandlerTest {
     }
 
     private void givenEnabledSettings(BigDecimal threshold) {
-        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
         when(settings.isNotifyOnWalletLowBalance()).thenReturn(true);
         when(settings.getWalletLowBalanceThreshold()).thenReturn(threshold);
         when(authBackendClient.getUserData(USER_ID)).thenReturn(

@@ -6,7 +6,7 @@ import com.finovara.contracts.user.authorization.dto.UserDataResponse;
 import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.model.ActionEmailNotificationType;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
-import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.notificationemail.util.EmailNotifier;
 import com.finovara.notificationservice.util.time.PolishTime;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +23,7 @@ import java.util.Map;
 public class NewLoginNotificationHandler {
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
-    private final NotificationEmailSettingsRepository notificationEmailSettingsRepository;
+    private final NotificationEmailSettingsManager notificationEmailSettingsManager;
     private final AuthBackendClient authBackendClient;
     private final EmailNotifier emailNotifier;
 
@@ -32,7 +32,7 @@ public class NewLoginNotificationHandler {
             return;
         }
 
-        notificationEmailSettingsRepository.findByUserId(event.userId())
+        notificationEmailSettingsManager.findByUserId(event.userId())
                 .filter(NotificationEmailSettings::isNotifyOnNewLogin)
                 .ifPresent(settings -> sendNotification(event));
     }

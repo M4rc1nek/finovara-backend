@@ -119,7 +119,7 @@ class RoundUpServiceTest {
 
         @Test
         void shouldApplyRoundUpWhenPiggyBankActive() {
-            when(piggyBankRepository.findAllByUserIdWithSettings(userId)).thenReturn(List.of(piggyBank));
+            when(piggyBankManagerService.getPiggyBanksByUserIdWithSettings(userId)).thenReturn(List.of(piggyBank));
 
             roundUpService.handleExpenseForRoundUp(userId, 1L, PiggyBankAutomationMode.APPLY);
 
@@ -129,7 +129,7 @@ class RoundUpServiceTest {
 
         @Test
         void shouldRollbackRoundUpWhenPiggyBankActive() {
-            when(piggyBankRepository.findAllByUserIdWithSettings(userId)).thenReturn(List.of(piggyBank));
+            when(piggyBankManagerService.getPiggyBanksByUserIdWithSettings(userId)).thenReturn(List.of(piggyBank));
 
             roundUpService.handleExpenseForRoundUp(userId, 1L, PiggyBankAutomationMode.ROLLBACK);
 
@@ -139,7 +139,7 @@ class RoundUpServiceTest {
 
         @Test
         void shouldNotApplyRoundUpWhenNoPiggyBanksAvailable() {
-            when(piggyBankRepository.findAllByUserIdWithSettings(userId)).thenReturn(List.of());
+            when(piggyBankManagerService.getPiggyBanksByUserIdWithSettings(userId)).thenReturn(List.of());
 
             roundUpService.handleExpenseForRoundUp(userId, 1L, PiggyBankAutomationMode.APPLY);
 
@@ -148,7 +148,7 @@ class RoundUpServiceTest {
 
         @Test
         void shouldThrowExceptionWhenWalletMissing() {
-            when(piggyBankRepository.findAllByUserIdWithSettings(userId)).thenReturn(List.of());
+            when(piggyBankManagerService.getPiggyBanksByUserIdWithSettings(userId)).thenReturn(List.of());
 
             when(walletManagerService.getWalletForUpdateOrThrow(userId)).thenThrow(new RequestedEntityNotFoundException("Wallet not found for this user"));
 
@@ -161,7 +161,7 @@ class RoundUpServiceTest {
         void shouldNotApplyRoundUpWhenPiggyBankInactive() {
             piggyBank.getSettings().setRoundUpActive(false);
 
-            when(piggyBankRepository.findAllByUserIdWithSettings(userId)).thenReturn(List.of(piggyBank));
+            when(piggyBankManagerService.getPiggyBanksByUserIdWithSettings(userId)).thenReturn(List.of(piggyBank));
 
             roundUpService.handleExpenseForRoundUp(userId, 1L, PiggyBankAutomationMode.APPLY);
 

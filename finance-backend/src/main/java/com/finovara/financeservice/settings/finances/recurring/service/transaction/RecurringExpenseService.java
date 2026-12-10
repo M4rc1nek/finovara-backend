@@ -50,7 +50,7 @@ public class RecurringExpenseService {
         if (settings.isEnable()) {
             ExpenseSettings expenseSettings = settingsManager.getExpenseSettingsByUserId(userId);
             Wallet wallet = walletManagerService.getWalletByUserIdOrThrow(userId);
-            List<Limit> limits = limitManagerService.getLimitsByUserId(userId);
+            List<Limit> limits = limitManagerService.getActiveLimitsByUserId(userId);
 
             expenseSettingsValidator.validate(settings, expenseSettings, wallet, limits);
         }

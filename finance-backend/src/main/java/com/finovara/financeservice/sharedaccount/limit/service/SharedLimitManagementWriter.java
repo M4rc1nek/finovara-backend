@@ -28,8 +28,7 @@ public class SharedLimitManagementWriter {
     private final OutboxService outboxService;
 
     @Transactional
-    public Long createSharedLimit(SharedLimitDto limitDto, Long userId,
-                                  SharedAccountParticipantsResponse participants) {
+    public Long createSharedLimit(SharedLimitDto limitDto, Long userId, SharedAccountParticipantsResponse participants) {
         sharedWalletService.lockWalletForUpdate(userId);
         limitExpensesValidator.validateCurrentSharedExpensesDoNotExceedLimit(userId, limitDto);
         throwIfLimitAlreadyExists(userId, limitDto, null);

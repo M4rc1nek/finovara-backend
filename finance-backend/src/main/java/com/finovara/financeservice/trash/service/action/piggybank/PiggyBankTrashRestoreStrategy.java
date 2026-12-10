@@ -9,6 +9,7 @@ import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
+import com.finovara.financeservice.util.settings.recurring.RecurringSettingsManager;
 import com.finovara.financeservice.trash.model.TrashEntityType;
 import com.finovara.financeservice.trash.model.TrashItem;
 import com.finovara.financeservice.trash.service.TrashRestoreStrategy;
@@ -23,6 +24,7 @@ import java.util.Optional;
 public class PiggyBankTrashRestoreStrategy implements TrashRestoreStrategy {
 
     private final PiggyBankRepository piggyBankRepository;
+    private final RecurringSettingsManager recurringSettingsManager;
     private final RecurringSettingsRepository recurringSettingsRepository;
     private final OutboxService outboxService;
 
@@ -42,7 +44,7 @@ public class PiggyBankTrashRestoreStrategy implements TrashRestoreStrategy {
     }
 
     private Optional<RecurringSettings> getRecurringSettings(TrashItem item) {
-        return recurringSettingsRepository.findByUserIdAndPiggyBankIdForUpdate(item.getUserId(), item.getEntityId());
+        return recurringSettingsManager.findByUserIdAndPiggyBankIdForUpdate(item.getUserId(), item.getEntityId());
     }
 
     private PiggyBank getPiggyBank(TrashItem item) {

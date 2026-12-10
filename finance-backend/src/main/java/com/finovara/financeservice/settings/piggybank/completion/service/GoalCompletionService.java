@@ -6,7 +6,7 @@ import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
-import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
+import com.finovara.financeservice.util.settings.recurring.RecurringSettingsManager;
 import com.finovara.financeservice.settings.piggybank.completion.dto.GoalCompletionDto;
 import com.finovara.financeservice.settings.piggybank.completion.model.GoalCompletionStrategy;
 import com.finovara.financeservice.settings.piggybank.model.PiggyBankSettings;
@@ -33,7 +33,7 @@ public class GoalCompletionService {
     private final PiggyBankRepository piggyBankRepository;
     private final GoalCompletionCore goalCompletionCore;
     private final WalletRepository walletRepository;
-    private final RecurringSettingsRepository recurringSettingsRepository;
+    private final RecurringSettingsManager recurringSettingsManager;
     private final AuthBackendClient authBackendClient;
     private final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
     private final GoalCompletionWriter goalCompletionWriter;
@@ -68,7 +68,7 @@ public class GoalCompletionService {
     @Transactional
     public void handleGoalCompletion(Long userId) {
         Wallet wallet = walletManagerService.getWalletForUpdateOrThrow(userId);
-        List<PiggyBank> piggyBanks = piggyBankRepository.findAllByUserIdWithSettings(userId);
+        List<PiggyBank> piggyBanks = piggyBankManagerService.getPiggyBanksByUserIdWithSettings(userId);
         List<PiggyBank> completedPiggyBanks = piggyBanks.stream()
                 .filter(PiggyBankCheckGoalCompletion::isGoalCompleted)
                 .toList();
@@ -79,7 +79,7 @@ public class GoalCompletionService {
                 .toList();
         Map<Long, RecurringSettings> recurringSettingsByPiggyBankId = piggyBankIdsToDelete.isEmpty()
                 ? Map.of()
-                : recurringSettingsRepository.findAllByPiggyBankIdIn(piggyBankIdsToDelete).stream()
+                : recurringSettingsManager.getAllByPiggyBankIds(piggyBankIdsToDelete).stream()
                 .collect(Collectors.toMap(RecurringSettings::getPiggyBankId, Function.identity()));
 
         for (PiggyBank piggyBank : completedPiggyBanks) {

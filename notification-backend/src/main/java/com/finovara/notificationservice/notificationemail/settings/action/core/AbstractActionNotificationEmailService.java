@@ -9,6 +9,7 @@ import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.notificationservice.notificationemail.model.EmailNotificationSettingRequest;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
 import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 public abstract class AbstractActionNotificationEmailService<D extends EmailNotificationSettingRequest, R> {
 
     protected final NotificationEmailSettingsRepository notificationEmailSettingsRepository;
+    protected final NotificationEmailSettingsManager notificationEmailSettingsManager;
     protected final AuthBackendClient authBackendClient;
     protected final AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver;
     private final OutboxService outboxService;
@@ -27,7 +29,7 @@ public abstract class AbstractActionNotificationEmailService<D extends EmailNoti
     public void saveEmailNotification(Long userId, D dto) {
         authBackendClient.confirmAuthorizationCode(userId, additionalAuthorizationCodeResolver.resolve(dto.authorizationCode()));
 
-        NotificationEmailSettings settings = notificationEmailSettingsRepository.findByUserId(userId)
+        NotificationEmailSettings settings = notificationEmailSettingsManager.findByUserId(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Notification email settings not found for userId: " + userId));
 
         boolean enabled = Boolean.TRUE.equals(dto.enabled());
@@ -38,7 +40,7 @@ public abstract class AbstractActionNotificationEmailService<D extends EmailNoti
     }
 
     public R getEmailNotification(Long userId) {
-        NotificationEmailSettings settings = notificationEmailSettingsRepository.findByUserId(userId)
+        NotificationEmailSettings settings = notificationEmailSettingsManager.findByUserId(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Notification email settings not found for userId: " + userId));
 
         return mapToDto(settings);

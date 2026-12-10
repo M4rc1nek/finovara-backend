@@ -14,7 +14,7 @@ import com.finovara.financeservice.expense.dto.ExpenseRequestDto;
 import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.limit.model.Limit;
-import com.finovara.financeservice.limit.repository.LimitRepository;
+import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import com.finovara.financeservice.limit.service.LimitCalculateService;
 import com.finovara.financeservice.limit.service.LimitSpendingService;
 import com.finovara.financeservice.settings.finances.expense.quantitylimit.service.CountQuantityLimitService;
@@ -42,7 +42,7 @@ public class ExpenseWriter {
 
     private final OutboxService outboxService;
     private final ExpenseRepository expenseRepository;
-    private final LimitRepository limitRepository;
+    private final LimitManagerService limitManagerService;
     private final LimitCalculateService limitCalculateService;
     private final LimitSpendingService limitSpendingService;
     private final WalletService walletService;
@@ -56,7 +56,7 @@ public class ExpenseWriter {
         ExpenseDto expenseDto = dto.expenseDto();
         walletService.lockWalletForUpdate(userId);
 
-        List<Limit> limits = limitRepository.findAllActiveByUserId(userId);
+        List<Limit> limits = limitManagerService.getActiveLimitsByUserId(userId);
         validateLimits(limits, today, today, expenseDto.category(), expenseDto.amount(), null);
         CountQuantityLimitDto countQuantityLimitDto = dto.countQuantityLimitDto();
         countQuantityLimitService.markExpenseLimitExceeded(userId, countQuantityLimitDto,
@@ -90,7 +90,7 @@ public class ExpenseWriter {
 
         BigDecimal oldAmount = existing.getAmount();
         ExpenseCategory oldCategory = existing.getCategory();
-        List<Limit> limits = limitRepository.findAllActiveByUserId(userId);
+        List<Limit> limits = limitManagerService.getActiveLimitsByUserId(userId);
         validateLimits(limits, today, existing.getCreatedAt(), expenseDto.category(), expenseDto.amount(), existing);
         applyWalletDelta(userId, oldAmount, expenseDto.amount());
         roundUpService.handleExpenseForRoundUp(userId, expenseId, PiggyBankAutomationMode.ROLLBACK);
@@ -113,7 +113,7 @@ public class ExpenseWriter {
         walletService.lockWalletForUpdate(userId);
         Expense expense = expenseManagerService.getExpenseByUserIdOrThrow(expenseId, userId);
         trashMoverService.moveExpenseToTrash(expense, userId, true);
-        publishLimitStatsEvents(userId, limitRepository.findAllActiveByUserId(userId), LocalDate.now());
+        publishLimitStatsEvents(userId, limitManagerService.getActiveLimitsByUserId(userId), LocalDate.now());
     }
 
     private void applyWalletDelta(Long userId, BigDecimal oldAmount, BigDecimal newAmount) {

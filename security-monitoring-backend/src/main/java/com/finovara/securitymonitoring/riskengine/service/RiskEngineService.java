@@ -6,9 +6,7 @@ import com.finovara.contracts.securitymonitoring.dto.*;
 import com.finovara.contracts.securitymonitoring.model.RiskAction;
 import com.finovara.contracts.securitymonitoring.model.RiskRule;
 import com.finovara.contracts.securitymonitoring.model.RiskTriggerType;
-import com.finovara.securitymonitoring.accountchange.repository.AccountChangeProfileRepository;
 import com.finovara.securitymonitoring.accountchange.service.AccountChangeRiskService;
-import com.finovara.securitymonitoring.login.repository.LoginProfileRepository;
 import com.finovara.securitymonitoring.login.service.LoginRiskService;
 import com.finovara.securitymonitoring.riskchallenge.service.RiskChallengeService;
 import com.finovara.securitymonitoring.riskengine.config.RiskActionThresholds;
@@ -17,6 +15,8 @@ import com.finovara.securitymonitoring.riskengine.model.RiskOperation;
 import com.finovara.securitymonitoring.riskengine.model.RiskRuleCollection;
 import com.finovara.contracts.securitymonitoring.dto.TriggeredRule;
 import com.finovara.securitymonitoring.riskengine.repository.RiskOperationRepository;
+import com.finovara.securitymonitoring.util.accountchange.AccountChangeProfileManager;
+import com.finovara.securitymonitoring.util.login.LoginProfileManager;
 import com.finovara.securitymonitoring.transaction.repository.TransactionProfileRepository;
 import com.finovara.securitymonitoring.transaction.service.TransactionRiskService;
 import lombok.RequiredArgsConstructor;
@@ -39,9 +39,9 @@ public class RiskEngineService {
     private final AccountChangeRiskService accountChangeRiskService;
 
     private final TransactionProfileRepository transactionProfileRepository;
-    private final LoginProfileRepository loginProfileRepository;
-    private final AccountChangeProfileRepository accountChangeProfileRepository;
     private final RiskOperationRepository riskOperationRepository;
+    private final LoginProfileManager loginProfileManager;
+    private final AccountChangeProfileManager accountChangeProfileManager;
     private final RiskActionThresholds thresholds;
     private final RiskChallengeService riskChallengeService;
     private final OutboxService outboxService;
@@ -137,8 +137,8 @@ public class RiskEngineService {
                 request.location(),
                 request.browser(),
                 transactionProfileRepository.findByUserId(request.userId()).orElse(null),
-                loginProfileRepository.findByUserId(request.userId()).orElse(null),
-                accountChangeProfileRepository.findByUserId(request.userId()).orElse(null)
+                loginProfileManager.findByUserId(request.userId()).orElse(null),
+                accountChangeProfileManager.findByUserId(request.userId()).orElse(null)
         );
     }
 

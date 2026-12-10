@@ -23,6 +23,7 @@ import com.finovara.financeservice.sharedaccount.settings.expense.analysis.servi
 import com.finovara.financeservice.sharedaccount.settings.expense.largeexpense.service.LargeExpenseNotificationService;
 import com.finovara.financeservice.sharedaccount.settings.expense.spendcontrol.service.SpendControlService;
 import com.finovara.financeservice.sharedaccount.wallet.service.SharedWalletService;
+import com.finovara.financeservice.util.sharedaccount.limit.SharedLimitManager;
 import com.finovara.financeservice.util.sharedaccount.SharedUsernameResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -85,6 +86,9 @@ class SharedExpenseServiceTest {
 
     @Mock
     private SharedLimitRepository sharedLimitRepository;
+
+    @Mock
+    private SharedLimitManager sharedLimitManager;
 
     @Mock
     private SharedLimitSpendingService sharedLimitSpendingService;
@@ -205,7 +209,7 @@ class SharedExpenseServiceTest {
 
                 @Test
                 void shouldReturnResponseWithIdAndUsernameWhenExpenseAdded() {
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     SharedExpenseResponse result = service.addExpense(request, USER_ID);
 
@@ -214,7 +218,7 @@ class SharedExpenseServiceTest {
 
                 @Test
                 void shouldSaveExpenseWithParticipantsAndCreatorWhenExpenseAdded() {
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     service.addExpense(request, USER_ID);
 
@@ -229,7 +233,7 @@ class SharedExpenseServiceTest {
 
                 @Test
                 void shouldApplyAllSideEffectsWhenExpenseAdded() {
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     service.addExpense(request, USER_ID);
 
@@ -243,7 +247,7 @@ class SharedExpenseServiceTest {
 
                 @Test
                 void shouldLockWalletBeforeSpendControlAndRemovingBalance() {
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     service.addExpense(request, USER_ID);
 
@@ -257,7 +261,7 @@ class SharedExpenseServiceTest {
 
                 @Test
                 void shouldNotCalculateSpentWhenNoLimitsDefined() {
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     service.addExpense(request, USER_ID);
 
@@ -267,7 +271,7 @@ class SharedExpenseServiceTest {
                 @Test
                 void shouldSaveExpenseWhenTotalEqualsLimitAmount() {
                     List<SharedLimit> limits = List.of(generalLimit);
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                     when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                             .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(90)));
 
@@ -280,7 +284,7 @@ class SharedExpenseServiceTest {
                 @Test
                 void shouldTreatMissingSpentAsZeroWhenLimitHasNoSpentEntry() {
                     List<SharedLimit> limits = List.of(generalLimit);
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                     when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                             .thenReturn(Map.of());
 
@@ -293,7 +297,7 @@ class SharedExpenseServiceTest {
                 void shouldIgnoreLimitWhenLimitCategoryDiffersFromExpenseCategory() {
                     SharedLimit otherCategoryLimit = SharedLimit.builder().id(LIMIT_ID).periodType(PERIOD).category(OTHER_CATEGORY).amount(LIMIT_AMOUNT).build();
                     List<SharedLimit> limits = List.of(otherCategoryLimit);
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                     when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                             .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(1000)));
 
@@ -306,7 +310,7 @@ class SharedExpenseServiceTest {
             @Test
             void shouldThrowExceptionWhenGeneralLimitExceeded() {
                 List<SharedLimit> limits = List.of(generalLimit);
-                when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                 when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                         .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(91)));
 
@@ -319,7 +323,7 @@ class SharedExpenseServiceTest {
             @Test
             void shouldThrowExceptionWhenCategoryLimitExceeded() {
                 List<SharedLimit> limits = List.of(categoryLimit);
-                when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                 when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                         .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(100)));
 
@@ -348,7 +352,7 @@ class SharedExpenseServiceTest {
 
             @Test
             void shouldThrowExceptionWhenWalletBalanceIsInsufficient() {
-                when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
                 doThrow(new IllegalStateException()).when(sharedWalletService).removeBalanceFromWallet(USER_ID, AMOUNT);
 
                 assertThrows(IllegalStateException.class, () -> service.addExpense(request, USER_ID));
@@ -414,7 +418,7 @@ class SharedExpenseServiceTest {
 
                 @Test
                 void shouldUpdateExpenseAndReturnIdWhenAmountIncreased() {
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     Long result = service.editExpense(request, USER_ID, EXPENSE_ID);
 
@@ -428,7 +432,7 @@ class SharedExpenseServiceTest {
                 @Test
                 void shouldAddBalanceToWalletWhenAmountDecreased() {
                     existing.setAmount(BigDecimal.valueOf(25));
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     service.editExpense(request, USER_ID, EXPENSE_ID);
 
@@ -439,7 +443,7 @@ class SharedExpenseServiceTest {
                 @Test
                 void shouldNotChangeWalletBalanceWhenAmountUnchanged() {
                     existing.setAmount(AMOUNT);
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     service.editExpense(request, USER_ID, EXPENSE_ID);
 
@@ -449,7 +453,7 @@ class SharedExpenseServiceTest {
 
                 @Test
                 void shouldAnalyzeExpenseAndLockWalletAndLogActivityWhenExpenseEdited() {
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     service.editExpense(request, USER_ID, EXPENSE_ID);
 
@@ -461,7 +465,7 @@ class SharedExpenseServiceTest {
                 @Test
                 void shouldSucceedWhenTotalAfterReplacingOldAmountEqualsLimit() {
                     List<SharedLimit> limits = List.of(generalLimit);
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                     when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                             .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(95)));
 
@@ -475,7 +479,7 @@ class SharedExpenseServiceTest {
                 void shouldIgnoreLimitWhenExpenseWasCreatedBeforePeriodStart() {
                     existing.setCreatedAt(PERIOD.getStartDate(LocalDate.now()).minusDays(1));
                     List<SharedLimit> limits = List.of(generalLimit);
-                    when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                    when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                     when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                             .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(1000)));
 
@@ -490,7 +494,7 @@ class SharedExpenseServiceTest {
             void shouldThrowExceptionWhenGeneralLimitExceededAfterReplacingOldAmount() {
                 List<SharedLimit> limits = List.of(generalLimit);
                 when(sharedExpenseRepository.findByIdAndOwnerIdOrMemberId(EXPENSE_ID, USER_ID)).thenReturn(Optional.of(existing));
-                when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                 when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                         .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(100)));
 
@@ -505,7 +509,7 @@ class SharedExpenseServiceTest {
                 existing.setCategory(OTHER_CATEGORY);
                 List<SharedLimit> limits = List.of(categoryLimit);
                 when(sharedExpenseRepository.findByIdAndOwnerIdOrMemberId(EXPENSE_ID, USER_ID)).thenReturn(Optional.of(existing));
-                when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(limits);
+                when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(limits);
                 when(sharedLimitSpendingService.calculateSpent(eq(participants), eq(limits), any(LocalDate.class)))
                         .thenReturn(Map.of(LIMIT_ID, BigDecimal.valueOf(95)));
 

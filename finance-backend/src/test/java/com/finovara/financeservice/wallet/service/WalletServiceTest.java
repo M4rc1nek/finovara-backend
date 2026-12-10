@@ -260,7 +260,7 @@ class WalletServiceTest {
             when(firstReservation.getAmount()).thenReturn(firstAmount);
             when(secondReservation.getId()).thenReturn(2L);
             when(secondReservation.getAmount()).thenReturn(secondAmount);
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.of(wallet));
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.of(wallet));
             when(fundReservationRepository.findAllByWalletId(WALLET_ID)).thenReturn(List.of(firstReservation, secondReservation));
 
             WalletResponse result = service.getWalletWithReservations(USER_ID);
@@ -272,7 +272,7 @@ class WalletServiceTest {
 
         @Test
         void shouldReturnEmptyReservationsWhenWalletHasNoReservations() {
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.of(wallet));
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.of(wallet));
             when(fundReservationRepository.findAllByWalletId(WALLET_ID)).thenReturn(List.of());
 
             WalletResponse result = service.getWalletWithReservations(USER_ID);
@@ -282,7 +282,7 @@ class WalletServiceTest {
 
         @Test
         void shouldNotSaveWalletWhenWalletAlreadyExists() {
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.of(wallet));
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.of(wallet));
             when(fundReservationRepository.findAllByWalletId(WALLET_ID)).thenReturn(List.of());
 
             service.getWalletWithReservations(USER_ID);
@@ -292,7 +292,7 @@ class WalletServiceTest {
 
         @Test
         void shouldCreateAndSaveWalletWhenWalletDoesNotExist() {
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.empty());
             when(walletCreationWriter.create(USER_ID)).thenReturn(wallet);
             when(fundReservationRepository.findAllByWalletId(WALLET_ID)).thenReturn(List.of());
 
@@ -304,7 +304,7 @@ class WalletServiceTest {
 
         @Test
         void shouldLoadWalletCreatedConcurrentlyWhenInsertConflicts() {
-            when(walletRepository.findByUserId(USER_ID))
+            when(walletManagerService.findWalletByUserId(USER_ID))
                     .thenReturn(Optional.empty(), Optional.of(wallet));
             when(walletCreationWriter.create(USER_ID))
                     .thenThrow(new DataIntegrityViolationException("wallet already created"));
@@ -313,7 +313,7 @@ class WalletServiceTest {
             WalletResponse result = service.getWalletWithReservations(USER_ID);
 
             assertEquals(new WalletResponse(WALLET_ID, USER_ID, BALANCE, RESERVED, AVAILABLE, List.of()), result);
-            verify(walletRepository, times(2)).findByUserId(USER_ID);
+            verify(walletManagerService, times(2)).findWalletByUserId(USER_ID);
         }
 
     }
@@ -324,7 +324,7 @@ class WalletServiceTest {
         @Test
         void shouldPropagateWalletCreationFailureWhenNoConcurrentWalletExists() {
             DataIntegrityViolationException exception = new DataIntegrityViolationException("unrelated integrity violation");
-            when(walletRepository.findByUserId(USER_ID)).thenReturn(Optional.empty(), Optional.empty());
+            when(walletManagerService.findWalletByUserId(USER_ID)).thenReturn(Optional.empty(), Optional.empty());
             when(walletCreationWriter.create(USER_ID)).thenThrow(exception);
 
             DataIntegrityViolationException actual = assertThrows(DataIntegrityViolationException.class,

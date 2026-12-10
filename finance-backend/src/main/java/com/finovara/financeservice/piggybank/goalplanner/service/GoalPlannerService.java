@@ -7,7 +7,7 @@ import com.finovara.financeservice.piggybank.goalplanner.dto.GoalPlannerSummaryD
 import com.finovara.financeservice.piggybank.goalplanner.mapper.GoalPlannerMapper;
 import com.finovara.financeservice.piggybank.goalplanner.model.GoalPlanner;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
-import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
+import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class GoalPlannerService {
 
-    private final PiggyBankRepository piggyBankRepository;
+    private final PiggyBankManagerService piggyBankManagerService;
     private final GoalPlannerMapper goalPlannerMapper;
     private final GoalPlannerWriter goalPlannerWriter;
 
@@ -49,7 +49,7 @@ public class GoalPlannerService {
     }
 
     private PiggyBank findPiggyBankWithPlanner(Long userId, Long piggyBankId) {
-        PiggyBank piggyBank = piggyBankRepository.findByIdAndUserId(piggyBankId, userId)
+        PiggyBank piggyBank = piggyBankManagerService.findPiggyBankByUserId(piggyBankId, userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Piggy bank not found"));
 
         if (piggyBank.getGoalPlanner() == null) {

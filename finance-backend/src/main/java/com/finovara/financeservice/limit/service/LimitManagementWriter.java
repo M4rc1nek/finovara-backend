@@ -78,8 +78,8 @@ public class LimitManagementWriter {
 
     private void throwIfLimitAlreadyExists(Long userId, LimitDto limitDto, Long editedLimitId) {
         Optional<Limit> existing = limitDto.category() == null
-                ? limitRepository.findGeneralLimit(userId, limitDto.periodType())
-                : limitRepository.findCategoryLimit(userId, limitDto.periodType(), limitDto.category());
+                ? limitManagerService.findGeneralLimit(userId, limitDto.periodType())
+                : limitManagerService.findCategoryLimit(userId, limitDto.periodType(), limitDto.category());
         if (existing.isPresent() && !existing.get().getId().equals(editedLimitId)) {
             throw new EntityAlreadyExistsException(limitDto.category() == null
                     ? "General limit already exists" : "Category limit already exists");

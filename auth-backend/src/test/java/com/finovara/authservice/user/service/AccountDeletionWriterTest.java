@@ -8,6 +8,7 @@ import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.user.repository.UserRepository;
 import com.finovara.authservice.util.deletion.AccountRemovalTemplate;
 import com.finovara.authservice.util.user.service.UserManagerService;
+import com.finovara.authservice.util.sharedaccount.invitation.SharedAccountInvitationManager;
 import com.finovara.contracts.outbox.OutboxService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -45,6 +46,8 @@ class AccountDeletionWriterTest {
 
     @Mock
     private SharedAccountInvitationRepository sharedAccountInvitationRepository;
+    @Mock
+    private SharedAccountInvitationManager sharedAccountInvitationManager;
 
     @Mock
     private AccountRemovalTemplate accountRemovalTemplate;
@@ -78,7 +81,7 @@ class AccountDeletionWriterTest {
                     .thenReturn(List.of(USER_ID, 30L));
             when(userManagerService.getUsersByIdsForUpdateOrThrow(List.of(USER_ID, 30L, USER_ID)))
                     .thenReturn(List.of(user, otherUser));
-            when(sharedAccountInvitationRepository.findAllInvolvingUsers(List.of(USER_ID))).thenReturn(List.of());
+            when(sharedAccountInvitationManager.getAllInvolvingUsers(List.of(USER_ID))).thenReturn(List.of());
             when(sharedAccountInvitationRepository.findByIdsForUpdate(List.of())).thenReturn(List.of());
 
             writer.deleteAccount(USER_ID);

@@ -26,6 +26,7 @@ import com.finovara.financeservice.sharedaccount.revenue.model.SharedRevenue;
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
 import com.finovara.financeservice.sharedaccount.wallet.service.SharedWalletService;
 import com.finovara.financeservice.util.sharedaccount.SharedUsernameResolver;
+import com.finovara.financeservice.util.sharedaccount.revenue.SharedRevenueManager;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +62,8 @@ class SharedRevenueServiceTest {
     private SharedRevenueMapper sharedRevenueMapper;
     @Mock
     private SharedRevenueRepository sharedRevenueRepository;
+    @Mock
+    private SharedRevenueManager sharedRevenueManager;
     @Mock
     private SharedAccountParticipantsService sharedAccountParticipantsService;
     @Mock
@@ -212,7 +215,7 @@ class SharedRevenueServiceTest {
                 when(dto.description()).thenReturn(DESCRIPTION);
                 when(participants.ownerId()).thenReturn(OWNER_ID);
                 when(participants.memberId()).thenReturn(MEMBER_ID);
-                when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.of(existing));
+                when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenReturn(existing);
                 when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participants);
             }
 
@@ -314,7 +317,7 @@ class SharedRevenueServiceTest {
         @Test
         void shouldThrowExceptionWhenRevenueDoesNotExist() {
             when(dto.amount()).thenReturn(EXISTING_AMOUNT);
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.empty());
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenThrow(new RequestedEntityNotFoundException("Revenue not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.editRevenue(dto, REVENUE_ID, USER_ID));
 
@@ -327,7 +330,7 @@ class SharedRevenueServiceTest {
         @Test
         void shouldThrowExceptionWhenWalletCannotCoverDecrease() {
             when(dto.amount()).thenReturn(new BigDecimal("60.00"));
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.of(existing));
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenReturn(existing);
             doThrow(new InvalidInputException("Insufficient funds")).when(sharedWalletService)
                     .removeBalanceFromWallet(USER_ID, new BigDecimal("40.00"));
 
@@ -415,7 +418,7 @@ class SharedRevenueServiceTest {
 
         @Test
         void shouldDeleteRevenueWhenRevenueExists() {
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.of(existing));
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenReturn(existing);
             when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participants);
             when(participants.ownerId()).thenReturn(OWNER_ID);
             when(participants.memberId()).thenReturn(MEMBER_ID);
@@ -427,7 +430,7 @@ class SharedRevenueServiceTest {
 
         @Test
         void shouldLockWalletAndRemoveRevenueAmountWhenRevenueExists() {
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.of(existing));
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenReturn(existing);
             when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participants);
             when(participants.ownerId()).thenReturn(OWNER_ID);
             when(participants.memberId()).thenReturn(MEMBER_ID);
@@ -440,7 +443,7 @@ class SharedRevenueServiceTest {
 
         @Test
         void shouldLogActivityWhenRevenueIsDeleted() {
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.of(existing));
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenReturn(existing);
             when(sharedAccountParticipantsService.getParticipants(USER_ID)).thenReturn(participants);
             when(participants.ownerId()).thenReturn(OWNER_ID);
             when(participants.memberId()).thenReturn(MEMBER_ID);
@@ -453,7 +456,7 @@ class SharedRevenueServiceTest {
 
         @Test
         void shouldThrowExceptionWhenRevenueDoesNotExist() {
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.empty());
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenThrow(new RequestedEntityNotFoundException("Revenue not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deleteRevenue(REVENUE_ID, USER_ID));
 
@@ -465,7 +468,7 @@ class SharedRevenueServiceTest {
 
         @Test
         void shouldThrowExceptionWhenWalletCannotCoverRevenueRemoval() {
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.of(existing));
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenReturn(existing);
             doThrow(new InvalidInputException("Insufficient funds")).when(sharedWalletService).removeBalanceFromWallet(USER_ID, EXISTING_AMOUNT);
 
             assertThrows(InvalidInputException.class, () -> service.deleteRevenue(REVENUE_ID, USER_ID));
@@ -480,7 +483,7 @@ class SharedRevenueServiceTest {
 
         @Test
         void shouldReturnRevenueWhenRevenueExists() {
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.of(existing));
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenReturn(existing);
 
             SharedRevenue result = service.getSharedRevenueByUserIdOrThrow(USER_ID, REVENUE_ID);
 
@@ -489,7 +492,7 @@ class SharedRevenueServiceTest {
 
         @Test
         void shouldThrowExceptionWhenRevenueDoesNotExist() {
-            when(sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(REVENUE_ID, USER_ID)).thenReturn(Optional.empty());
+            when(sharedRevenueManager.getByUserIdOrThrow(USER_ID, REVENUE_ID)).thenThrow(new RequestedEntityNotFoundException("Revenue not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getSharedRevenueByUserIdOrThrow(USER_ID, REVENUE_ID));
         }

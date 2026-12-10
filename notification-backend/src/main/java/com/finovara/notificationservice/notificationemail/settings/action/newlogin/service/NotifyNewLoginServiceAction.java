@@ -7,6 +7,7 @@ import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.dto.NotificationEmailDto;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
 import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.notificationemail.settings.action.core.AbstractActionNotificationEmailService;
 import org.springframework.stereotype.Service;
 
@@ -14,10 +15,11 @@ import org.springframework.stereotype.Service;
 public class NotifyNewLoginServiceAction extends AbstractActionNotificationEmailService<NotificationEmailDto, NotificationEmailDto> {
 
     public NotifyNewLoginServiceAction(NotificationEmailSettingsRepository notificationEmailSettingsRepository,
+                                       NotificationEmailSettingsManager notificationEmailSettingsManager,
                                        AuthBackendClient authBackendClient,
                                        OutboxService outboxService,
                                        AdditionalAuthorizationCodeResolver additionalAuthorizationCodeResolver) {
-        super(notificationEmailSettingsRepository, authBackendClient, additionalAuthorizationCodeResolver, outboxService);
+        super(notificationEmailSettingsRepository, notificationEmailSettingsManager, authBackendClient, additionalAuthorizationCodeResolver, outboxService);
     }
 
     @Override

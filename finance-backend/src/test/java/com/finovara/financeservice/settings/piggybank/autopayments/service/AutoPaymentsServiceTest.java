@@ -183,7 +183,7 @@ class AutoPaymentsServiceTest {
 
         @Test
         void shouldDoNothingWhenNoPiggyBanks() {
-            when(piggyBankRepository.findAllByUserIdWithSettings(USER_ID)).thenReturn(Collections.emptyList());
+            when(piggyBankManagerService.getPiggyBanksByUserIdWithSettings(USER_ID)).thenReturn(Collections.emptyList());
 
             autoPaymentsService.handleRevenuePiggyBankAutomation(USER_ID, BigDecimal.TEN, PiggyBankAutomationMode.APPLY);
 
@@ -200,7 +200,7 @@ class AutoPaymentsServiceTest {
             PiggyBank piggy = new PiggyBank();
             piggy.setSettings(settings);
 
-            when(piggyBankRepository.findAllByUserIdWithSettings(USER_ID)).thenReturn(List.of(piggy));
+            when(piggyBankManagerService.getPiggyBanksByUserIdWithSettings(USER_ID)).thenReturn(List.of(piggy));
             when(walletManagerService.getWalletForUpdateOrThrow(USER_ID)).thenReturn(wallet);
 
             autoPaymentsService.handleRevenuePiggyBankAutomation(USER_ID, BigDecimal.TEN, mode);

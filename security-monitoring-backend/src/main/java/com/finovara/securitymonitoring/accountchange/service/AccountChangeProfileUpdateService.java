@@ -5,6 +5,7 @@ import com.finovara.contracts.user.datadeletable.UserDataDeletable;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.securitymonitoring.accountchange.model.AccountChangeProfile;
 import com.finovara.securitymonitoring.accountchange.repository.AccountChangeProfileRepository;
+import com.finovara.securitymonitoring.util.accountchange.AccountChangeProfileManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 public class AccountChangeProfileUpdateService implements UserDataDeletable {
 
     private final AccountChangeProfileRepository accountChangeProfileRepository;
+    private final AccountChangeProfileManager accountChangeProfileManager;
 
     @Transactional
     public void handleAccountChangeEvent(AccountChangeActivityEvent event) {
@@ -54,7 +56,7 @@ public class AccountChangeProfileUpdateService implements UserDataDeletable {
     @Override
     @Transactional
     public void deleteByUserId(Long userId) {
-        AccountChangeProfile profile = accountChangeProfileRepository.findByUserId(userId)
+        AccountChangeProfile profile = accountChangeProfileManager.findByUserId(userId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Account change profile not found for userId=" + userId));
         accountChangeProfileRepository.delete(profile);
         log.info("Deleted account-change profile for userId={}", userId);

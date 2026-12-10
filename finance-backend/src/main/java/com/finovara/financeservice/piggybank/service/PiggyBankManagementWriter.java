@@ -11,8 +11,8 @@ import com.finovara.financeservice.piggybank.dto.PiggyBankDto;
 import com.finovara.financeservice.piggybank.goalplanner.service.GoalPlannerWriter;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
-import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
 import com.finovara.financeservice.trash.service.TrashMoverService;
+import com.finovara.financeservice.util.settings.recurring.RecurringSettingsManager;
 import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import com.finovara.financeservice.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +34,7 @@ public class PiggyBankManagementWriter {
     private final PiggyBankRepository piggyBankRepository;
     private final PiggyBankManagerService piggyBankManagerService;
     private final OutboxService outboxService;
-    private final RecurringSettingsRepository recurringSettingsRepository;
+    private final RecurringSettingsManager recurringSettingsManager;
     private final PiggyBankSettingsFactory piggyBankSettingsFactory;
     private final GoalPlannerWriter goalPlannerWriter;
     private final WalletService walletService;
@@ -101,7 +101,7 @@ public class PiggyBankManagementWriter {
 
     @Transactional
     public void deletePiggyBank(Long userId, Long piggyBankId) {
-        recurringSettingsRepository.findByUserIdAndPiggyBankIdForUpdate(userId, piggyBankId);
+        recurringSettingsManager.findByUserIdAndPiggyBankIdForUpdate(userId, piggyBankId);
         walletService.lockWalletForUpdate(userId);
 
         PiggyBank piggyBank = piggyBankManagerService.getPiggyBankForUpdateOrThrow(piggyBankId, userId);

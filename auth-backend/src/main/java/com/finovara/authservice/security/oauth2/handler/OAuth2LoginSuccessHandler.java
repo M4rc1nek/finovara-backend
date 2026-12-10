@@ -35,7 +35,6 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             "name_already_exists",
             "invalid_input",
             "oauth2_authentication_failed",
-            // Generic fallback when an EntityAlreadyExistsException has an unknown message.
             "already_exists"
     );
 

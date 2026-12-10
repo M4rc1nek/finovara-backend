@@ -6,7 +6,7 @@ import com.finovara.authservice.sharedaccount.model.SharedAccountMember;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
 import com.finovara.authservice.user.mapper.UserDataMapper;
 import com.finovara.authservice.user.model.User;
-import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.sharedaccount.SharedAccountMemberInfoDto;
 import com.finovara.contracts.sharedaccount.SharedRole;
@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 class SharedAccountMemberServiceTest {
 
     @Mock private SharedAccountMemberRepository memberRepository;
-    @Mock private UserRepository userRepository;
+    @Mock private UserManagerService userManagerService;
     @Mock private UserDataMapper userDataMapper;
     @InjectMocks private SharedAccountMemberService service;
     private SharedAccount account;
@@ -48,7 +48,7 @@ class SharedAccountMemberServiceTest {
         void shouldCreateOwnerAndMemberAndMarkBothUsersAsSharedAccountMembers() {
             User owner = User.builder().id(1L).build();
             User member = User.builder().id(2L).build();
-            when(userRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(owner, member));
+            when(userManagerService.getUsersByIds(List.of(1L, 2L))).thenReturn(List.of(owner, member));
 
             service.createOwnerAndMember(account, 1L, 2L);
 
@@ -70,7 +70,7 @@ class SharedAccountMemberServiceTest {
             User user = User.builder().id(1L).username("anna").build();
             SharedAccountMemberDto dto = new SharedAccountMemberDto(1L, "anna", null, SharedRole.OWNER, null);
             when(memberRepository.findMembersByUserId(1L)).thenReturn(List.of(membership));
-            when(userRepository.findAllById(List.of(1L))).thenReturn(List.of(user));
+            when(userManagerService.getUsersByIds(List.of(1L))).thenReturn(List.of(user));
             when(userDataMapper.toSharedAccountMemberDto(membership, user)).thenReturn(dto);
 
             assertEquals(List.of(dto), service.getMemberDetails(1L));
@@ -80,7 +80,7 @@ class SharedAccountMemberServiceTest {
         void shouldThrowExceptionWhenMemberUserCannotBeLoaded() {
             SharedAccountMember membership = SharedAccountMember.builder().userId(1L).build();
             when(memberRepository.findMembersByUserId(1L)).thenReturn(List.of(membership));
-            when(userRepository.findAllById(anyList())).thenReturn(List.of());
+            when(userManagerService.getUsersByIds(anyList())).thenReturn(List.of());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getMemberDetails(1L));
         }
@@ -93,7 +93,7 @@ class SharedAccountMemberServiceTest {
             SharedAccountMember membership = SharedAccountMember.builder().userId(1L).role(SharedRole.OWNER).build();
             User user = User.builder().id(1L).username("anna").build();
             when(memberRepository.findMembersByUserId(1L)).thenReturn(List.of(membership));
-            when(userRepository.findAllById(List.of(1L))).thenReturn(List.of(user));
+            when(userManagerService.getUsersByIds(List.of(1L))).thenReturn(List.of(user));
 
             List<SharedAccountMemberInfoDto> result = service.getMembersInfo(1L);
 

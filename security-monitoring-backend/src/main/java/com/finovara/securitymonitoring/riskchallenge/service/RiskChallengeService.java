@@ -8,6 +8,7 @@ import com.finovara.securitymonitoring.feignclient.AuthBackendClient;
 import com.finovara.securitymonitoring.riskchallenge.dto.ChallengeConfirmationResponse;
 import com.finovara.securitymonitoring.riskengine.model.RiskOperation;
 import com.finovara.securitymonitoring.riskengine.repository.RiskOperationRepository;
+import com.finovara.securitymonitoring.util.riskoperation.RiskOperationManager;
 import com.finovara.securitymonitoring.util.email.EmailTemplateService;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ public class RiskChallengeService {
     private static final String EMAIL_TEMPLATE = "/email/security-authorization-code.html";
 
     private final RiskOperationRepository riskOperationRepository;
+    private final RiskOperationManager riskOperationManager;
     private final AuthBackendClient authBackendClient;
     private final EmailTemplateService emailTemplateService;
     private final RiskChallengeWriter riskChallengeWriter;
@@ -68,8 +70,7 @@ public class RiskChallengeService {
 
     @Transactional
     public ChallengeConfirmationResponse confirmEmailCode(Long riskOperationId, String code) {
-        RiskOperation operation = riskOperationRepository.findByIdForUpdate(riskOperationId)
-                .orElseThrow(() -> new RequestedEntityNotFoundException("Risk operation not found id=" + riskOperationId));
+        RiskOperation operation = riskOperationManager.getByIdForUpdateOrThrow(riskOperationId);
 
         if (!operation.requiresEmailCode()) {
             throw new RiskOperationStateException("Risk operation id=" + riskOperationId + " does not require email code");
