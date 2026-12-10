@@ -75,7 +75,7 @@ class SharedWalletServiceTest {
 
             @BeforeEach
             void setUp() {
-                when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.of(sharedWallet));
+                when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.of(sharedWallet));
                 stubWalletData();
             }
 
@@ -97,7 +97,7 @@ class SharedWalletServiceTest {
             void shouldLookUpWalletByOwnerIdWhenCheckingExistence() {
                 sharedWalletService.createSharedWallet(OWNER_ID, MEMBER_ID);
 
-                verify(sharedWalletRepository).findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID);
+                verify(sharedWalletManager).findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID);
             }
         }
 
@@ -106,7 +106,7 @@ class SharedWalletServiceTest {
 
             @BeforeEach
             void setUp() {
-                when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.empty());
+                when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.empty());
                 when(sharedWalletCreationWriter.create(OWNER_ID, MEMBER_ID)).thenReturn(sharedWallet);
                 stubWalletData();
             }
@@ -129,8 +129,8 @@ class SharedWalletServiceTest {
             void shouldLookUpExistingWalletBeforeCreatingWhenSharedWalletDoesNotExist() {
                 sharedWalletService.createSharedWallet(OWNER_ID, MEMBER_ID);
 
-                InOrder inOrder = inOrder(sharedWalletRepository, sharedWalletCreationWriter);
-                inOrder.verify(sharedWalletRepository).findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID);
+                InOrder inOrder = inOrder(sharedWalletManager, sharedWalletCreationWriter);
+                inOrder.verify(sharedWalletManager).findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID);
                 inOrder.verify(sharedWalletCreationWriter).create(OWNER_ID, MEMBER_ID);
             }
 
@@ -141,7 +141,7 @@ class SharedWalletServiceTest {
 
             @Test
             void shouldReturnWalletCreatedConcurrentlyWhenInsertConflicts() {
-                when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID))
+                when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID))
                         .thenReturn(Optional.empty(), Optional.of(sharedWallet));
                 when(sharedWalletCreationWriter.create(OWNER_ID, MEMBER_ID))
                         .thenThrow(new DataIntegrityViolationException("duplicate wallet"));
@@ -155,7 +155,7 @@ class SharedWalletServiceTest {
             @Test
             void shouldRethrowInsertConflictWhenConcurrentWalletCannotBeFound() {
                 DataIntegrityViolationException exception = new DataIntegrityViolationException("duplicate wallet");
-                when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.empty());
+                when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.empty());
                 when(sharedWalletCreationWriter.create(OWNER_ID, MEMBER_ID)).thenThrow(exception);
 
                 DataIntegrityViolationException result = assertThrows(
@@ -167,7 +167,7 @@ class SharedWalletServiceTest {
 
             @Test
             void shouldThrowExceptionWhenRepositoryLookupFails() {
-                when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID))
+                when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID))
                         .thenThrow(new IllegalStateException("db failed"));
 
                 assertThrows(IllegalStateException.class, () -> sharedWalletService.createSharedWallet(OWNER_ID, MEMBER_ID));
@@ -177,7 +177,7 @@ class SharedWalletServiceTest {
 
             @Test
             void shouldThrowExceptionWhenWalletCreationFails() {
-                when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.empty());
+                when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.empty());
                 when(sharedWalletCreationWriter.create(OWNER_ID, MEMBER_ID)).thenThrow(new IllegalStateException("db failed"));
 
                 assertThrows(IllegalStateException.class, () -> sharedWalletService.createSharedWallet(OWNER_ID, MEMBER_ID));
@@ -185,7 +185,7 @@ class SharedWalletServiceTest {
 
             @Test
             void shouldThrowExceptionWhenWalletCreationReturnsNull() {
-                when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.empty());
+                when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.empty());
 
                 when(sharedWalletCreationWriter.create(OWNER_ID, MEMBER_ID)).thenReturn(null);
 
@@ -195,7 +195,7 @@ class SharedWalletServiceTest {
 
         @Test
         void shouldReturnExistingWalletDataWhenRequestedMemberDiffersFromExistingMember() {
-            when(sharedWalletRepository.findByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.of(sharedWallet));
+            when(sharedWalletManager.findWalletByOwnerIdOrMemberId(OWNER_ID, OWNER_ID)).thenReturn(Optional.of(sharedWallet));
             stubWalletData();
 
             SharedWalletDto result = sharedWalletService.createSharedWallet(OWNER_ID, OTHER_MEMBER_ID);
