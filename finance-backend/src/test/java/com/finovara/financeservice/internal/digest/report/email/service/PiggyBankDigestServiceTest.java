@@ -3,6 +3,7 @@ package com.finovara.financeservice.internal.digest.report.email.service;
 import com.finovara.contracts.mainaccount.report.digest.finance.PiggyBankSummaryDto;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
+import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -30,11 +31,14 @@ class PiggyBankDigestServiceTest {
     @Mock
     private PiggyBankRepository piggyBankRepository;
 
+    @Mock
+    private PiggyBankManagerService piggyBankManagerService;
+
     private PiggyBankDigestService service;
 
     @BeforeEach
     void setUp() {
-        service = new PiggyBankDigestService(piggyBankRepository);
+        service = new PiggyBankDigestService(piggyBankRepository, piggyBankManagerService);
     }
 
     private PiggyBank piggyBank(BigDecimal amount, BigDecimal goalAmount) {
@@ -49,7 +53,7 @@ class PiggyBankDigestServiceTest {
 
         @Test
         void shouldReturnZeroValuesWhenPiggyBanksListIsEmpty() {
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of());
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(0L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -66,7 +70,7 @@ class PiggyBankDigestServiceTest {
             PiggyBank first = piggyBank(new BigDecimal("100"), new BigDecimal("200"));
             PiggyBank second = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(first, second));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(first, second));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(2L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -78,7 +82,7 @@ class PiggyBankDigestServiceTest {
         void shouldReturnZeroProgressWhenTotalGoalAmountIsZero() {
             PiggyBank piggyBank = piggyBank(new BigDecimal("50"), null);
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(piggyBank));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(piggyBank));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(1L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -90,7 +94,7 @@ class PiggyBankDigestServiceTest {
         void shouldCalculateProgressPercentageCorrectly() {
             PiggyBank piggyBank = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(piggyBank));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(piggyBank));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(1L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -102,7 +106,7 @@ class PiggyBankDigestServiceTest {
         void shouldCalculateRemainingAmountCorrectly() {
             PiggyBank piggyBank = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(piggyBank));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(piggyBank));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(1L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -114,7 +118,7 @@ class PiggyBankDigestServiceTest {
         void shouldReturnZeroRemainingAmountWhenGoalAlreadyExceeded() {
             PiggyBank piggyBank = piggyBank(new BigDecimal("300"), new BigDecimal("200"));
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(piggyBank));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(piggyBank));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(1L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -127,7 +131,7 @@ class PiggyBankDigestServiceTest {
             PiggyBank withGoal = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
             PiggyBank withoutGoal = piggyBank(new BigDecimal("30"), null);
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(withGoal, withoutGoal));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(withGoal, withoutGoal));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(2L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -139,7 +143,7 @@ class PiggyBankDigestServiceTest {
         void shouldReturnFalseGoalCompletedWhenNoPiggyBanksHaveGoal() {
             PiggyBank withoutGoal = piggyBank(new BigDecimal("30"), null);
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(withoutGoal));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(withoutGoal));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(1L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -151,7 +155,7 @@ class PiggyBankDigestServiceTest {
         void shouldReturnTrueGoalCompletedWhenAllGoalsCompleted() {
             PiggyBank completed = piggyBank(new BigDecimal("200"), new BigDecimal("200"));
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(completed));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(completed));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(1L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -164,7 +168,7 @@ class PiggyBankDigestServiceTest {
             PiggyBank completed = piggyBank(new BigDecimal("200"), new BigDecimal("200"));
             PiggyBank notCompleted = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
 
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of(completed, notCompleted));
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(completed, notCompleted));
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(2L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
@@ -174,7 +178,7 @@ class PiggyBankDigestServiceTest {
 
         @Test
         void shouldReturnQuantityFromRepository() {
-            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+            when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of());
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(5L);
 
             PiggyBankSummaryDto result = service.calculateSummary(USER_ID, FROM, TO);
