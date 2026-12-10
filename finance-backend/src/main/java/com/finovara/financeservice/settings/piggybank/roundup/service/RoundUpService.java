@@ -4,7 +4,6 @@ import com.finovara.contracts.user.authorization.additionalcode.resolver.Additio
 import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
-import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.piggybank.autopayments.model.PiggyBankAutomationMode;
 import com.finovara.financeservice.settings.piggybank.completion.service.GoalCompletionService;
 import com.finovara.financeservice.settings.piggybank.model.PiggyBankSettings;
@@ -27,7 +26,6 @@ public class RoundUpService {
 
     private final ExpenseManagerService expenseManagerService;
     private final PiggyBankManagerService piggyBankManagerService;
-    private final PiggyBankRepository piggyBankRepository;
     private final WalletManagerService walletManagerService;
     private final GoalCompletionService goalCompletionService;
     private final RoundUpCore roundUpCore;
@@ -53,7 +51,7 @@ public class RoundUpService {
     public void handleExpenseForRoundUp(Long userId, Long expenseId, PiggyBankAutomationMode mode) {
         Expense expense = expenseManagerService.getExpenseByUserIdOrThrow(expenseId, userId);
 
-        List<PiggyBank> piggyBanks = piggyBankRepository.findAllByUserIdWithSettings(userId);
+        List<PiggyBank> piggyBanks = piggyBankManagerService.getPiggyBanksByUserIdWithSettings(userId);
 
         Wallet wallet = walletManagerService.getWalletForUpdateOrThrow(userId);
 
