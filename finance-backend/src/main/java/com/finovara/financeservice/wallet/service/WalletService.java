@@ -89,7 +89,7 @@ public class WalletService implements UserDataDeletable {
 
     @Cacheable(value = "wallet:user", key = "#userId")
     public WalletResponse getWalletWithReservations(Long userId) {
-        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() -> createWalletOrLoadConcurrent(userId));
+        Wallet wallet = walletManagerService.findWalletByUserId(userId).orElseGet(() -> createWalletOrLoadConcurrent(userId));
 
         BigDecimal available = wallet.getBalance().subtract(wallet.getReservedAmount());
 
@@ -104,7 +104,7 @@ public class WalletService implements UserDataDeletable {
         try {
             return walletCreationWriter.create(userId);
         } catch (DataIntegrityViolationException exception) {
-            return walletRepository.findByUserId(userId).orElseThrow(() -> exception);
+            return walletManagerService.findWalletByUserId(userId).orElseThrow(() -> exception);
         }
     }
 
