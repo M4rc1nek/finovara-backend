@@ -3,7 +3,7 @@ package com.finovara.financeservice.sharedaccount.limit.service;
 import com.finovara.financeservice.sharedaccount.limit.dto.SharedLimitDto;
 import com.finovara.financeservice.sharedaccount.limit.dto.SharedLimitStatsDto;
 import com.finovara.financeservice.sharedaccount.limit.model.SharedLimit;
-import com.finovara.financeservice.sharedaccount.limit.repository.SharedLimitRepository;
+import com.finovara.financeservice.util.sharedaccount.limit.SharedLimitManager;
 import com.finovara.financeservice.sharedaccount.participants.SharedAccountParticipantsResponse;
 import com.finovara.financeservice.sharedaccount.participants.SharedAccountParticipantsService;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,7 @@ import java.util.List;
 @Slf4j
 public class SharedLimitManagementService {
 
-    private final SharedLimitRepository sharedLimitRepository;
+    private final SharedLimitManager sharedLimitManager;
     private final SharedLimitCalculateService sharedLimitCalculateService;
     private final SharedAccountParticipantsService sharedAccountParticipantsService;
     private final SharedLimitManagementWriter sharedLimitManagementWriter;
@@ -40,7 +40,7 @@ public class SharedLimitManagementService {
 
     @Transactional(readOnly = true)
     public List<SharedLimitStatsDto> getSharedLimitStats(Long userId) {
-        List<SharedLimit> limits = sharedLimitRepository.findAllByUserId(userId);
+        List<SharedLimit> limits = sharedLimitManager.getLimitsByUserId(userId);
         if (limits.isEmpty()) {
             return List.of();
         }
