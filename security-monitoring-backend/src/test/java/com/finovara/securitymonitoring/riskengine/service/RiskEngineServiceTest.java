@@ -23,6 +23,8 @@ import com.finovara.securitymonitoring.riskengine.repository.RiskOperationReposi
 import com.finovara.securitymonitoring.transaction.model.TransactionProfile;
 import com.finovara.securitymonitoring.transaction.repository.TransactionProfileRepository;
 import com.finovara.securitymonitoring.transaction.service.TransactionRiskService;
+import com.finovara.securitymonitoring.util.accountchange.AccountChangeProfileManager;
+import com.finovara.securitymonitoring.util.login.LoginProfileManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -95,6 +97,12 @@ class RiskEngineServiceTest {
     private RiskOperationRepository riskOperationRepository;
 
     @Mock
+    private LoginProfileManager loginProfileManager;
+
+    @Mock
+    private AccountChangeProfileManager accountChangeProfileManager;
+
+    @Mock
     private RiskActionThresholds thresholds;
 
     @Mock
@@ -140,8 +148,8 @@ class RiskEngineServiceTest {
 
     private void stubEmptyProfiles() {
         when(transactionProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
-        when(loginProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
-        when(accountChangeProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+        when(loginProfileManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
+        when(accountChangeProfileManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
     }
 
     private void stubNoRiskRulesTriggered() {
@@ -489,8 +497,8 @@ class RiskEngineServiceTest {
         @Test
         void shouldPassProfilesFromRepositoriesIntoContextWhenProfilesArePresent() {
             when(transactionProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(transactionProfile));
-            when(loginProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(loginProfile));
-            when(accountChangeProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(accountChangeProfile));
+            when(loginProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(loginProfile));
+            when(accountChangeProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(accountChangeProfile));
             RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
 
             riskEngineService.evaluate(request);
