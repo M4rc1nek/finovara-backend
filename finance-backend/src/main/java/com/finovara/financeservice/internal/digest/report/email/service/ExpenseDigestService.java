@@ -7,7 +7,7 @@ import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.internal.digest.report.email.dto.ExpenseSummary;
 import com.finovara.financeservice.limit.model.Limit;
-import com.finovara.financeservice.limit.repository.LimitRepository;
+import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -22,7 +22,7 @@ import java.util.Optional;
 public class ExpenseDigestService {
 
     private final ExpenseRepository expenseRepository;
-    private final LimitRepository limitRepository;
+    private final LimitManagerService limitManagerService;
 
     public ExpenseSummary calculateSummary(Long userId, LocalDate from, LocalDate to) {
         BigDecimal sum = calculateSum(userId, from, to);
@@ -73,7 +73,7 @@ public class ExpenseDigestService {
         LocalDate today = LocalDate.now();
         LocalDate monthStart = today.withDayOfMonth(1);
 
-        Optional<Limit> limit = limitRepository.findGeneralLimit(userId, PeriodType.MONTHLY);
+        Optional<Limit> limit = limitManagerService.findGeneralLimit(userId, PeriodType.MONTHLY);
         if (limit.isEmpty()) {
             return BigDecimal.ZERO;
         }
