@@ -8,6 +8,7 @@ import com.finovara.financeservice.sharedaccount.participants.SharedAccountParti
 import com.finovara.financeservice.sharedaccount.revenue.dto.SharedRevenueDto;
 import com.finovara.financeservice.sharedaccount.revenue.model.SharedRevenue;
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
+import com.finovara.financeservice.util.sharedaccount.revenue.SharedRevenueManager;
 import com.finovara.financeservice.sharedaccount.wallet.service.SharedWalletService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ import java.time.LocalDateTime;
 public class SharedRevenueWriter {
 
     private final SharedRevenueRepository sharedRevenueRepository;
+    private final SharedRevenueManager sharedRevenueManager;
     private final SharedWalletService sharedWalletService;
     private final OutboxService outboxService;
 
@@ -67,8 +69,7 @@ public class SharedRevenueWriter {
     }
 
     private SharedRevenue getSharedRevenueByUserIdOrThrow(Long userId, Long revenueId) {
-        return sharedRevenueRepository.findByIdAndOwnerIdOrMemberId(revenueId, userId)
-                .orElseThrow(() -> new RequestedEntityNotFoundException("Revenue not found"));
+        return sharedRevenueManager.getByUserIdOrThrow(userId, revenueId);
     }
 
     private void applyWalletDelta(Long userId, BigDecimal oldAmount, BigDecimal newAmount) {
