@@ -9,6 +9,7 @@ import com.finovara.securitymonitoring.riskchallenge.dto.ChallengeConfirmationRe
 import com.finovara.securitymonitoring.riskengine.model.RiskOperation;
 import com.finovara.securitymonitoring.riskengine.repository.RiskOperationRepository;
 import com.finovara.securitymonitoring.util.email.EmailTemplateService;
+import com.finovara.securitymonitoring.util.riskoperation.RiskOperationManager;
 import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,8 @@ class RiskChallengeServiceTest {
 
     @Mock
     private RiskOperationRepository riskOperationRepository;
+    @Mock
+    private RiskOperationManager riskOperationManager;
     @Mock
     private AuthBackendClient authBackendClient;
     @Mock
@@ -142,7 +145,7 @@ class RiskChallengeServiceTest {
 
     @Test
     void shouldConfirmEmailCodeOnLockedOperation() {
-        when(riskOperationRepository.findByIdForUpdate(OPERATION_ID)).thenReturn(Optional.of(operation));
+        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
         when(operation.requiresEmailCode()).thenReturn(true);
         when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
         when(operation.getEmailCode()).thenReturn("123456");
@@ -158,7 +161,7 @@ class RiskChallengeServiceTest {
 
     @Test
     void shouldRejectExpiredEmailCodeWithoutSaving() {
-        when(riskOperationRepository.findByIdForUpdate(OPERATION_ID)).thenReturn(Optional.of(operation));
+        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
         when(operation.requiresEmailCode()).thenReturn(true);
         when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().minusSeconds(1));
 
@@ -170,7 +173,7 @@ class RiskChallengeServiceTest {
 
     @Test
     void shouldRejectWrongEmailCodeWithoutSaving() {
-        when(riskOperationRepository.findByIdForUpdate(OPERATION_ID)).thenReturn(Optional.of(operation));
+        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
         when(operation.requiresEmailCode()).thenReturn(true);
         when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
         when(operation.getEmailCode()).thenReturn("654321");
