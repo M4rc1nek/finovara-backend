@@ -14,7 +14,7 @@ import com.finovara.financeservice.piggybank.goalplanner.dto.GoalPlannerSummaryD
 import com.finovara.financeservice.piggybank.goalplanner.mapper.GoalPlannerMapper;
 import com.finovara.financeservice.piggybank.goalplanner.model.GoalPlanner;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
-import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
+import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +32,7 @@ class GoalPlannerServiceTest {
     private static final Long PIGGY_BANK_ID = 10L;
     private static final LocalDateTime COMPLETED_AT = LocalDateTime.of(2024, 1, 1, 10, 0);
     @Mock
-    private PiggyBankRepository piggyBankRepository;
+    private PiggyBankManagerService piggyBankManagerService;
     @Mock
     private GoalPlannerWriter goalPlannerWriter;
     @Mock
@@ -89,7 +89,7 @@ class GoalPlannerServiceTest {
         @Test
         void shouldReturnGoalPlannerDtoWhenPlannerExists() {
             piggyBank.setGoalPlanner(goalPlanner);
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
             when(goalPlannerMapper.toDto(goalPlanner, piggyBank)).thenReturn(goalPlannerDto);
 
             GoalPlannerDto result = service.getGoalPlanner(USER_ID, PIGGY_BANK_ID);
@@ -99,7 +99,7 @@ class GoalPlannerServiceTest {
 
         @Test
         void shouldThrowExceptionWhenPiggyBankDoesNotExist() {
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getGoalPlanner(USER_ID, PIGGY_BANK_ID));
 
@@ -108,7 +108,7 @@ class GoalPlannerServiceTest {
 
         @Test
         void shouldThrowExceptionWhenGoalPlannerDoesNotExist() {
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getGoalPlanner(USER_ID, PIGGY_BANK_ID));
 
@@ -122,7 +122,7 @@ class GoalPlannerServiceTest {
         @Test
         void shouldReturnSummaryDtoWhenPlannerExists() {
             piggyBank.setGoalPlanner(goalPlanner);
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
             when(goalPlannerMapper.toSummaryDto(goalPlanner, piggyBank)).thenReturn(goalPlannerSummaryDto);
 
             GoalPlannerSummaryDto result = service.getGoalPlannerSummary(USER_ID, PIGGY_BANK_ID);
@@ -132,7 +132,7 @@ class GoalPlannerServiceTest {
 
         @Test
         void shouldThrowExceptionWhenPiggyBankDoesNotExist() {
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getGoalPlannerSummary(USER_ID, PIGGY_BANK_ID));
 
@@ -141,7 +141,7 @@ class GoalPlannerServiceTest {
 
         @Test
         void shouldThrowExceptionWhenGoalPlannerDoesNotExist() {
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getGoalPlannerSummary(USER_ID, PIGGY_BANK_ID));
 
@@ -156,7 +156,7 @@ class GoalPlannerServiceTest {
         void shouldReturnCompletionDtoWhenGoalIsCompleted() {
             goalPlanner.setCompletedAt(COMPLETED_AT);
             piggyBank.setGoalPlanner(goalPlanner);
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
             when(goalPlannerMapper.toCompletionDto(goalPlanner, piggyBank)).thenReturn(goalPlannerCompletionSummaryDto);
 
             GoalPlannerCompletionSummaryDto result = service.getGoalCompletionSummary(USER_ID, PIGGY_BANK_ID);
@@ -167,7 +167,7 @@ class GoalPlannerServiceTest {
         @Test
         void shouldThrowExceptionWhenGoalIsNotCompleted() {
             piggyBank.setGoalPlanner(goalPlanner);
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getGoalCompletionSummary(USER_ID, PIGGY_BANK_ID));
 
@@ -176,7 +176,7 @@ class GoalPlannerServiceTest {
 
         @Test
         void shouldThrowExceptionWhenPiggyBankDoesNotExist() {
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getGoalCompletionSummary(USER_ID, PIGGY_BANK_ID));
 
@@ -185,7 +185,7 @@ class GoalPlannerServiceTest {
 
         @Test
         void shouldThrowExceptionWhenGoalPlannerDoesNotExist() {
-            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
+            when(piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.getGoalCompletionSummary(USER_ID, PIGGY_BANK_ID));
 
