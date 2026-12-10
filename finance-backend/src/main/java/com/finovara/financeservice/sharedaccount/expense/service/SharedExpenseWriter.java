@@ -10,7 +10,7 @@ import com.finovara.financeservice.sharedaccount.expense.dto.SharedExpenseReques
 import com.finovara.financeservice.sharedaccount.expense.model.SharedExpense;
 import com.finovara.financeservice.sharedaccount.expense.repository.SharedExpenseRepository;
 import com.finovara.financeservice.sharedaccount.limit.model.SharedLimit;
-import com.finovara.financeservice.sharedaccount.limit.repository.SharedLimitRepository;
+import com.finovara.financeservice.util.sharedaccount.limit.SharedLimitManager;
 import com.finovara.financeservice.sharedaccount.limit.service.SharedLimitSpendingService;
 import com.finovara.financeservice.sharedaccount.participants.SharedAccountParticipantsResponse;
 import com.finovara.financeservice.sharedaccount.settings.expense.largeexpense.service.LargeExpenseNotificationService;
@@ -32,7 +32,7 @@ public class SharedExpenseWriter {
 
     private final SharedExpenseRepository sharedExpenseRepository;
     private final SharedWalletService sharedWalletService;
-    private final SharedLimitRepository sharedLimitRepository;
+    private final SharedLimitManager sharedLimitManager;
     private final SharedLimitSpendingService sharedLimitSpendingService;
     private final SpendControlService spendControlService;
     private final LargeExpenseNotificationService largeExpenseNotificationService;
@@ -45,7 +45,7 @@ public class SharedExpenseWriter {
         sharedWalletService.lockWalletForUpdate(userId);
         spendControlService.handleSpendControl(userId, amount);
 
-        List<SharedLimit> limits = sharedLimitRepository.findAllByUserId(userId);
+        List<SharedLimit> limits = sharedLimitManager.getLimitsByUserId(userId);
         validateLimits(participants, limits, today, today, category, amount, null);
         sharedWalletService.removeBalanceFromWallet(userId, amount);
 
@@ -72,7 +72,7 @@ public class SharedExpenseWriter {
         SharedExpense existing = getSharedExpenseByUserIdOrThrow(expenseId, userId);
 
         BigDecimal oldAmount = existing.getAmount();
-        List<SharedLimit> limits = sharedLimitRepository.findAllByUserId(userId);
+        List<SharedLimit> limits = sharedLimitManager.getLimitsByUserId(userId);
         validateLimits(participants, limits, today, existing.getCreatedAt(), category, amount, existing);
         applyWalletDelta(userId, oldAmount, amount);
 
