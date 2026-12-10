@@ -6,7 +6,7 @@ import com.finovara.contracts.user.event.account.UserCreatedEvent;
 import com.finovara.contracts.user.event.account.UserAccountDeletedEvent;
 import com.finovara.notificationservice.notificationemail.model.ActionEmailNotificationType;
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
-import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
 import com.finovara.notificationservice.notificationemail.util.EmailNotifier;
 import com.finovara.notificationservice.notificationemail.settings.NotificationEmailSettingsService;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +36,7 @@ class NotificationSettingEmailConsumerTest {
     private static final String USERNAME = "john";
 
     @Mock
-    private NotificationEmailSettingsRepository notificationEmailSettingsRepository;
+    private NotificationEmailSettingsManager notificationEmailSettingsManager;
 
     @Mock
     private NotificationEmailSettingsService notificationEmailSettingsService;
@@ -61,7 +61,7 @@ class NotificationSettingEmailConsumerTest {
     @BeforeEach
     void setUp() {
         consumer = new NotificationSettingEmailConsumer(
-                notificationEmailSettingsRepository,
+                notificationEmailSettingsManager,
                 notificationEmailSettingsService,
                 emailNotifier);
     }
@@ -85,7 +85,7 @@ class NotificationSettingEmailConsumerTest {
         @BeforeEach
         void setUp() {
             when(sendEmailEvent.userId()).thenReturn(USER_ID);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
         }
 
         @Test
@@ -278,7 +278,7 @@ class NotificationSettingEmailConsumerTest {
         @Test
         void shouldDeleteSettingsWhenSettingsExistForUser() {
             when(userAccountDeletedEvent.userId()).thenReturn(USER_ID);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
 
             consumer.deleteSettings(userAccountDeletedEvent);
 
@@ -288,7 +288,7 @@ class NotificationSettingEmailConsumerTest {
         @Test
         void shouldNotDeleteSettingsWhenSettingsNotFoundForUser() {
             when(userAccountDeletedEvent.userId()).thenReturn(USER_ID);
-            when(notificationEmailSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
             consumer.deleteSettings(userAccountDeletedEvent);
 
