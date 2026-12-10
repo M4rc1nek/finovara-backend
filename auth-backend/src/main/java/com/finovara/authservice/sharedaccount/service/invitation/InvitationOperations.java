@@ -1,6 +1,6 @@
 package com.finovara.authservice.sharedaccount.service.invitation;
 
-import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 public class InvitationOperations {
 
     private final InvitationValidator invitationValidator;
-    private final UserRepository userRepository;
+    private final UserManagerService userManagerService;
     private final InvitationPersistenceWriter invitationPersistenceWriter;
 
     @Value("${shared-account.invitation.expiration-hours}")
@@ -33,7 +33,7 @@ public class InvitationOperations {
         LocalDateTime now = LocalDateTime.now();
         invitationValidator.validateSendInvitation(inviterUserId, inviteeUserId);
 
-        Map<Long, UserDataDto> usersById = userRepository.findBasicInfoByIds(List.of(inviterUserId, inviteeUserId))
+        Map<Long, UserDataDto> usersById = userManagerService.getUserDataByIds(List.of(inviterUserId, inviteeUserId))
                 .stream()
                 .collect(Collectors.toMap(UserDataDto::id, Function.identity()));
 
