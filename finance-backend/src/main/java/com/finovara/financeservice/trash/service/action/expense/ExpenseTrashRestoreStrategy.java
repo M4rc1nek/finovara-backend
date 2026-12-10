@@ -11,7 +11,7 @@ import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.limit.dto.LimitStatsDto;
 import com.finovara.financeservice.limit.model.Limit;
-import com.finovara.financeservice.limit.repository.LimitRepository;
+import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import com.finovara.financeservice.limit.service.LimitCalculateService;
 import com.finovara.financeservice.settings.piggybank.autopayments.model.PiggyBankAutomationMode;
 import com.finovara.financeservice.settings.piggybank.roundup.service.RoundUpService;
@@ -31,7 +31,7 @@ import java.util.List;
 public class ExpenseTrashRestoreStrategy implements TrashRestoreStrategy {
 
     private final ExpenseRepository expenseRepository;
-    private final LimitRepository limitRepository;
+    private final LimitManagerService limitManagerService;
     private final LimitCalculateService limitCalculateService;
     private final WalletService walletService;
     private final RoundUpService roundUpService;
@@ -77,7 +77,7 @@ public class ExpenseTrashRestoreStrategy implements TrashRestoreStrategy {
     }
 
     private void publishLimitStatsEvents(Long userId) {
-        List<Limit> limits = limitRepository.findAllActiveByUserId(userId);
+        List<Limit> limits = limitManagerService.getActiveLimitsByUserId(userId);
         List<LimitStatsDto> stats = limitCalculateService.calculateLimitStats(limits, LocalDate.now());
         for (LimitStatsDto limitStats : stats) {
             LimitStatsEvent event = new LimitStatsEvent(userId, limitStats.limitId(), limitStats.percentage(),
