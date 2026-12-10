@@ -6,6 +6,7 @@ import com.finovara.authservice.sharedaccount.model.SharedAccount;
 import com.finovara.authservice.sharedaccount.model.SharedAccountMember;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.user.service.UserManagerService;
+import com.finovara.authservice.util.sharedaccount.member.SharedAccountMemberManager;
 import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.SharedAccountChangeHistoryActivityType;
 import com.finovara.contracts.sharedaccount.SharedRole;
@@ -34,6 +35,7 @@ class AccountRemovalTemplateTest {
     @Mock private SharedAccountRepository sharedAccountRepository;
     @Mock private SharedAccountMemberRepository memberRepository;
     @Mock private UserManagerService userManagerService;
+    @Mock private SharedAccountMemberManager sharedAccountMemberManager;
     @InjectMocks private AccountRemovalTemplate template;
 
     @Nested
@@ -65,7 +67,7 @@ class AccountRemovalTemplateTest {
             when(memberRepository.findMembersByAccountId(accountId)).thenReturn(List.of(member));
             when(userManagerService.getUsersByIdsForUpdateOrThrow(List.of(actingUserId))).thenReturn(List.of(user));
             when(sharedAccountRepository.findByIdAndUserId(accountId, actingUserId)).thenReturn(Optional.of(account));
-            when(memberRepository.findByUserId(actingUserId)).thenReturn(Optional.of(member));
+            when(sharedAccountMemberManager.findByUserId(actingUserId)).thenReturn(Optional.of(member));
 
             template.handleSharedAccountLeave(accountId, actingUserId, "anna");
 
