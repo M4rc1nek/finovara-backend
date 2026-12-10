@@ -12,6 +12,7 @@ import com.finovara.financeservice.limit.model.Limit;
 import com.finovara.financeservice.limit.model.LimitStatus;
 import com.finovara.financeservice.limit.repository.LimitRepository;
 import com.finovara.financeservice.limit.service.LimitCalculateService;
+import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import com.finovara.financeservice.settings.piggybank.roundup.service.RoundUpService;
 import com.finovara.financeservice.trash.model.TrashEntityType;
 import com.finovara.financeservice.trash.model.TrashItem;
@@ -51,6 +52,8 @@ class ExpenseTrashRestoreStrategyTest {
     @Mock
     private LimitRepository limitRepository;
     @Mock
+    private LimitManagerService limitManagerService;
+    @Mock
     private LimitCalculateService limitCalculateService;
     @Mock
     private WalletService walletService;
@@ -86,7 +89,7 @@ class ExpenseTrashRestoreStrategyTest {
     class Restore {
         @Test
         void shouldRestoreExpenseAndReverseFinancialEffectsWhenFlagIsTrue() {
-            when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(List.of());
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(List.of());
             item.setFinancialEffectsReverted(true);
 
             strategy.restore(item);
@@ -98,7 +101,7 @@ class ExpenseTrashRestoreStrategyTest {
 
         @Test
         void shouldRestoreExpenseWithoutChangingWalletWhenFinancialEffectsWereNotReverted() {
-            when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(List.of());
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(List.of());
             item.setFinancialEffectsReverted(false);
 
             strategy.restore(item);
@@ -109,7 +112,7 @@ class ExpenseTrashRestoreStrategyTest {
 
         @Test
         void shouldNotRestoreFinancialEffectsWhenFlagIsNull() {
-            when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(List.of());
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(List.of());
             strategy.restore(item);
 
             verifyNoInteractions(walletService, roundUpService);
@@ -122,7 +125,7 @@ class ExpenseTrashRestoreStrategyTest {
             LimitStatsDto stats = new LimitStatsDto(limitId, PeriodType.MONTHLY, ExpenseCategory.values()[0],
                     BigDecimal.TEN, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.TEN, LimitStatus.NONE,
                     LocalDate.now());
-            when(limitRepository.findAllActiveByUserId(USER_ID)).thenReturn(List.of(limit));
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(List.of(limit));
             when(limitCalculateService.calculateLimitStats(eq(List.of(limit)), any(LocalDate.class)))
                     .thenReturn(List.of(stats));
 
