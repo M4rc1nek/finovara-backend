@@ -8,6 +8,7 @@ import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepo
 import com.finovara.authservice.sharedaccount.repository.SharedAccountRepository;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.user.service.UserManagerService;
+import com.finovara.authservice.util.sharedaccount.member.SharedAccountMemberManager;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.SharedAccountChangeHistoryActivityType;
@@ -41,6 +42,7 @@ public class AccountRemovalTemplate {
     private final SharedAccountRepository sharedAccountRepository;
     private final SharedAccountMemberRepository sharedAccountMemberRepository;
     private final UserManagerService userManagerService;
+    private final SharedAccountMemberManager sharedAccountMemberManager;
 
     @Transactional
     public void handleSharedAccountRemovalWithNotification(
@@ -114,7 +116,7 @@ public class AccountRemovalTemplate {
     private void deleteAccount(Long accountId, Long actingUserId) {
         SharedAccount sharedAccount = sharedAccountRepository.findByIdAndUserId(accountId, actingUserId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Shared account not found"));
-        SharedAccountMember sharedAccountMember = sharedAccountMemberRepository.findByUserId(actingUserId)
+        SharedAccountMember sharedAccountMember = sharedAccountMemberManager.findByUserId(actingUserId)
                 .orElseThrow(() -> new RequestedEntityNotFoundException("Shared account member not found"));
         sharedAccountMemberRepository.delete(sharedAccountMember);
         sharedAccountRepository.delete(sharedAccount);
