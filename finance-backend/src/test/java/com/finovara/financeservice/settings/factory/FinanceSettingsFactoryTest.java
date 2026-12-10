@@ -18,10 +18,10 @@ import com.finovara.financeservice.settings.finances.expense.model.ExpenseSettin
 import com.finovara.financeservice.settings.finances.expense.repository.ExpenseSettingsRepository;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
+import com.finovara.financeservice.util.settings.SettingsManager;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +43,8 @@ class FinanceSettingsFactoryTest {
     private ExpenseSettingsRepository expenseSettingsRepository;
     @Mock
     private RecurringSettingsRepository recurringSettingsRepository;
+    @Mock
+    private SettingsManager settingsManager;
     @Mock
     private ExpenseSettings expenseSettings;
     @Mock
@@ -218,7 +220,7 @@ class FinanceSettingsFactoryTest {
             void setUp() {
                 when(recurringSettingsRepository.findAllByUserId(USER_ID)).thenReturn(List.of(firstRecurringSettings));
                 when(expenseSettingsRepository.existsByUserId(USER_ID)).thenReturn(true);
-                when(expenseSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(expenseSettings));
+                when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
             }
 
             @Test
@@ -266,7 +268,7 @@ class FinanceSettingsFactoryTest {
         void shouldDeleteWhenOnlyLastRecurringTypeExists() {
             when(recurringSettingsRepository.findAllByUserId(USER_ID)).thenReturn(List.of(firstRecurringSettings));
             when(expenseSettingsRepository.existsByUserId(USER_ID)).thenReturn(true);
-            when(expenseSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(expenseSettings));
+            when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
 
             factory.deleteSettingsIfExist(USER_ID);
 
@@ -278,7 +280,8 @@ class FinanceSettingsFactoryTest {
         void shouldThrowExceptionWhenExpenseSettingsExistButCannotBeFound() {
             when(recurringSettingsRepository.findAllByUserId(USER_ID)).thenReturn(List.of(firstRecurringSettings));
             when(expenseSettingsRepository.existsByUserId(USER_ID)).thenReturn(true);
-            when(expenseSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(settingsManager.getExpenseSettingsByUserId(USER_ID))
+                    .thenThrow(new RequestedEntityNotFoundException("Expense settings not found"));
 
             assertThrows(RequestedEntityNotFoundException.class, () -> factory.deleteSettingsIfExist(USER_ID));
 
