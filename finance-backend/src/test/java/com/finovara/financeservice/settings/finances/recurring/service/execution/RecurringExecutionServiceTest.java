@@ -10,7 +10,6 @@ import com.finovara.financeservice.expense.dto.ExpenseDto;
 import com.finovara.financeservice.expense.dto.ExpenseRequestDto;
 import com.finovara.financeservice.expense.service.ExpenseService;
 import com.finovara.financeservice.limit.model.Limit;
-import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.piggybank.service.PiggyBankTransactionService;
 import com.finovara.financeservice.revenue.dto.RevenueDto;
 import com.finovara.financeservice.revenue.service.RevenueService;
@@ -24,6 +23,7 @@ import com.finovara.financeservice.settings.finances.recurring.service.validator
 import com.finovara.financeservice.util.limit.manager.LimitManagerService;
 import com.finovara.financeservice.util.settings.SettingsManager;
 import com.finovara.financeservice.util.transaction.TransactionOrigin;
+import com.finovara.financeservice.util.transaction.piggybank.manager.PiggyBankManagerService;
 import com.finovara.financeservice.util.wallet.WalletManagerService;
 import com.finovara.financeservice.wallet.model.Wallet;
 import com.finovara.financeservice.wallet.service.WalletService;
@@ -76,8 +76,9 @@ class RecurringExecutionServiceTest {
     @Mock
     private PiggyBankTransactionService piggyBankTransactionService;
 
+
     @Mock
-    private PiggyBankRepository piggyBankRepository;
+    private PiggyBankManagerService piggyBankManagerService;
 
     @Mock
     private ExpenseSettingsValidator expenseSettingsValidator;
@@ -145,7 +146,7 @@ class RecurringExecutionServiceTest {
         void shouldReturnContextWithExpenseSettingsAndLimitsWhenTypeIsExpense() {
             doReturn(RecurringType.EXPENSE).when(settings).getType();
             when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
-            when(limitManagerService.getLimitsByUserId(USER_ID)).thenReturn(limits);
+            when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(limits);
 
             RecurringExecutionContext result = service.prepareContext(settings);
 
@@ -156,7 +157,7 @@ class RecurringExecutionServiceTest {
         void shouldReturnContextWithPiggyBankExistingWhenTypeIsSavingsAndPiggyBankExists() {
             doReturn(RecurringType.SAVINGS).when(settings).getType();
             when(settings.getPiggyBankId()).thenReturn(PIGGY_BANK_ID);
-            doReturn(Optional.of(new Object())).when(piggyBankRepository).findByIdAndUserId(PIGGY_BANK_ID, USER_ID);
+            doReturn(Optional.of(new Object())).when(piggyBankManagerService).findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID);
 
             RecurringExecutionContext result = service.prepareContext(settings);
 
@@ -168,7 +169,7 @@ class RecurringExecutionServiceTest {
         void shouldReturnContextWithoutPiggyBankWhenTypeIsSavingsAndPiggyBankDoesNotExist() {
             doReturn(RecurringType.SAVINGS).when(settings).getType();
             when(settings.getPiggyBankId()).thenReturn(PIGGY_BANK_ID);
-            doReturn(Optional.empty()).when(piggyBankRepository).findByIdAndUserId(PIGGY_BANK_ID, USER_ID);
+            doReturn(Optional.empty()).when(piggyBankManagerService).findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID);
 
             RecurringExecutionContext result = service.prepareContext(settings);
 
@@ -183,7 +184,7 @@ class RecurringExecutionServiceTest {
             RecurringExecutionContext result = service.prepareContext(settings);
 
             assertFalse(result.piggyBankExists());
-            verifyNoInteractions(piggyBankRepository);
+            verifyNoInteractions(piggyBankManagerService);
         }
 
         @Test
@@ -193,7 +194,7 @@ class RecurringExecutionServiceTest {
             RecurringExecutionContext result = service.prepareContext(settings);
 
             assertEquals(new RecurringExecutionContext(wallet, null, List.of(), false), result);
-            verifyNoInteractions(settingsManager, limitManagerService, piggyBankRepository);
+            verifyNoInteractions(settingsManager, limitManagerService, piggyBankManagerService);
         }
 
         @Test
