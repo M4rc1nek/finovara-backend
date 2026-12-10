@@ -6,6 +6,7 @@ import com.finovara.contracts.mainaccount.activity.model.LoginActivityStatus;
 import com.finovara.securitymonitoring.clientdata.model.ClientData;
 import com.finovara.securitymonitoring.login.model.LoginProfile;
 import com.finovara.securitymonitoring.login.repository.LoginProfileRepository;
+import com.finovara.securitymonitoring.util.login.LoginProfileManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class LoginProfileUpdateServiceTest {
 
     @Mock
     private LoginProfileRepository loginProfileRepository;
+
+    @Mock
+    private LoginProfileManager loginProfileManager;
 
     @Mock
     private LoginActivityEvent event;
@@ -377,27 +381,27 @@ class LoginProfileUpdateServiceTest {
 
         @Test
         void shouldDeleteProfileWhenUserIdProvided() {
-            when(loginProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
+            when(loginProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
 
             service.deleteByUserId(USER_ID);
 
-            verify(loginProfileRepository).findByUserId(USER_ID);
+            verify(loginProfileManager).findByUserId(USER_ID);
             verify(loginProfileRepository).delete(profile);
         }
 
         @Test
         void shouldDeleteProfileWhenUserIdIsNull() {
-            when(loginProfileRepository.findByUserId(null)).thenReturn(Optional.of(profile));
+            when(loginProfileManager.findByUserId(null)).thenReturn(Optional.of(profile));
 
             service.deleteByUserId(null);
 
-            verify(loginProfileRepository).findByUserId(null);
+            verify(loginProfileManager).findByUserId(null);
             verify(loginProfileRepository).delete(profile);
         }
 
         @Test
         void shouldThrowExceptionWhenProfileNotFoundOnDelete() {
-            when(loginProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
+            when(loginProfileManager.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> service.deleteByUserId(USER_ID));
             verify(loginProfileRepository, never()).delete(any(LoginProfile.class));
@@ -405,7 +409,7 @@ class LoginProfileUpdateServiceTest {
 
         @Test
         void shouldThrowExceptionWhenRepositoryFailsOnDelete() {
-            when(loginProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
+            when(loginProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
             doThrow(new IllegalStateException("db error")).when(loginProfileRepository).delete(profile);
 
             assertThrows(IllegalStateException.class, () -> service.deleteByUserId(USER_ID));
