@@ -5,7 +5,6 @@ import com.finovara.contracts.user.authorization.additionalcode.resolver.Additio
 import com.finovara.contracts.util.calculate.CalculatePercentage;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
-import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
 import com.finovara.financeservice.settings.piggybank.autopayments.dto.AutoPaymentsDto;
 import com.finovara.financeservice.settings.piggybank.autopayments.model.PiggyBankAutomationMode;
 import com.finovara.financeservice.settings.piggybank.completion.service.GoalCompletionService;
@@ -27,7 +26,6 @@ import java.util.List;
 public class AutoPaymentsService {
 
     private final WalletManagerService walletManagerService;
-    private final PiggyBankRepository piggyBankRepository;
     private final PiggyBankManagerService piggyBankManagerService;
     private final GoalCompletionService goalCompletionService;
     private final AutoPaymentsWriter autoPaymentsWriter;
@@ -61,7 +59,7 @@ public class AutoPaymentsService {
     @Transactional
     public void handleRevenuePiggyBankAutomation(Long userId, BigDecimal revenueAmount, PiggyBankAutomationMode mode) {
         Wallet wallet = walletManagerService.getWalletForUpdateOrThrow(userId);
-        List<PiggyBank> piggyBanks = piggyBankRepository.findAllByUserIdWithSettings(userId);
+        List<PiggyBank> piggyBanks = piggyBankManagerService.getPiggyBanksByUserIdWithSettings(userId);
 
         if (piggyBanks.isEmpty()) return;
 
