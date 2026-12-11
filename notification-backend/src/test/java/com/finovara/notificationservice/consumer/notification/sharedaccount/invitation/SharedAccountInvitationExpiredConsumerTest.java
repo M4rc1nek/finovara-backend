@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -112,7 +113,7 @@ class SharedAccountInvitationExpiredConsumerTest {
             ArgumentCaptor<SharedAccountInvitationExpiredDto> dtoCaptor =
                     ArgumentCaptor.forClass(SharedAccountInvitationExpiredDto.class);
             verify(notificationPersistenceService).save(eq(userId), dtoCaptor.capture());
-            assertEquals(null, dtoCaptor.getValue().inviteeUsername());
+            assertNull(dtoCaptor.getValue().inviteeUsername());
         }
 
         @Test
