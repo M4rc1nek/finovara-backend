@@ -18,11 +18,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class SpendControlServiceTest {
@@ -66,7 +71,7 @@ class SpendControlServiceTest {
 
             spendControlService.saveSpendControlService(USER_ID, dto);
 
-            assertThat(settings.isSpendControlEnabled()).isTrue();
+            assertTrue(settings.isSpendControlEnabled());
             verify(outboxService).save(eq("SharedAccountSettings"), eq(USER_ID.toString()), eq("shared-account.activity"), any(SharedAccountActivityLogEvent.class));
         }
 
@@ -82,7 +87,7 @@ class SpendControlServiceTest {
 
             spendControlService.saveSpendControlService(USER_ID, dto);
 
-            assertThat(settings.getSpendControlPercentage()).isEqualByComparingTo(new BigDecimal("75"));
+            assertEquals(0, settings.getSpendControlPercentage().compareTo(new BigDecimal("75")));
             verify(outboxService).save(eq("SharedAccountSettings"), eq(USER_ID.toString()), eq("shared-account.activity"), any(SharedAccountActivityLogEvent.class));
         }
 
@@ -97,8 +102,8 @@ class SpendControlServiceTest {
 
             spendControlService.saveSpendControlService(USER_ID, dto);
 
-            assertThat(settings.isSpendControlEnabled()).isTrue();
-            assertThat(settings.getSpendControlPercentage()).isEqualByComparingTo(new BigDecimal("50"));
+            assertTrue(settings.isSpendControlEnabled());
+            assertEquals(0, settings.getSpendControlPercentage().compareTo(new BigDecimal("50")));
         }
 
         @Test
@@ -145,7 +150,7 @@ class SpendControlServiceTest {
     class GetSmartScan {
 
         @Test
-        void shouldReturnCurrentSpendControlSettings() {
+        void shouldReturnSpendControlSettingsWhenSettingsExist() {
             SharedAccountSettings settings = SharedAccountSettings.builder()
                     .spendControlEnabled(true)
                     .spendControlPercentage(new BigDecimal("40"))
@@ -154,8 +159,8 @@ class SpendControlServiceTest {
 
             SpendControlDto result = spendControlService.getSmartScan(USER_ID);
 
-            assertThat(result.spendControlEnabled()).isTrue();
-            assertThat(result.spendControlPercentage()).isEqualByComparingTo(new BigDecimal("40"));
+            assertTrue(result.spendControlEnabled());
+            assertEquals(0, result.spendControlPercentage().compareTo(new BigDecimal("40")));
         }
 
         @Test
@@ -168,7 +173,7 @@ class SpendControlServiceTest {
 
             SpendControlDto result = spendControlService.getSmartScan(USER_ID);
 
-            assertThat(result.spendControlEnabled()).isFalse();
+            assertFalse(result.spendControlEnabled());
         }
 
         @Test
