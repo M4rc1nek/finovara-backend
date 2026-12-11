@@ -7,6 +7,7 @@ import com.finovara.contracts.util.model.ExpenseCategory;
 import com.finovara.contracts.util.model.RecurringType;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import com.finovara.financeservice.settings.finances.recurring.repository.RecurringSettingsRepository;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -36,40 +37,44 @@ class RecurringSettingsWriterTest {
     @Mock
     private OutboxService outboxService;
 
-    @Test
-    void shouldReloadSettingsForUpdateAndSaveCandidateFieldsWithOutboxEvent() {
-        RecurringSettings candidate = RecurringSettings.builder()
-                .id(SETTINGS_ID)
-                .userId(USER_ID)
-                .type(RecurringType.EXPENSE)
-                .enable(true)
-                .amount(BigDecimal.valueOf(100))
-                .expenseCategory(ExpenseCategory.FOOD)
-                .periodType(PeriodType.values()[0])
-                .startDate(START_DATE)
-                .endDate(END_DATE)
-                .build();
-        RecurringSettings managed = RecurringSettings.builder()
-                .id(SETTINGS_ID)
-                .userId(USER_ID)
-                .type(RecurringType.EXPENSE)
-                .build();
-        when(recurringSettingsRepository.findByUserIdAndTypeForUpdate(USER_ID, RecurringType.EXPENSE))
-                .thenReturn(Optional.of(managed));
-        RecurringSettingsSupport recurringSettingsSupport =
-                new RecurringSettingsSupport(recurringSettingsRepository, outboxService);
-        RecurringSettingsWriter recurringSettingsWriter =
-                new RecurringSettingsWriter(recurringSettingsSupport, recurringSettingsRepository);
+    @Nested
+    class Save {
 
-        recurringSettingsWriter.save(candidate, SettingType.EXPENSE_RECURRING);
+        @Test
+        void shouldCopyCandidateFieldsAndPublishEventWhenSettingsAreSaved() {
+            RecurringSettings candidate = RecurringSettings.builder()
+                    .id(SETTINGS_ID)
+                    .userId(USER_ID)
+                    .type(RecurringType.EXPENSE)
+                    .enable(true)
+                    .amount(BigDecimal.valueOf(100))
+                    .expenseCategory(ExpenseCategory.FOOD)
+                    .periodType(PeriodType.values()[0])
+                    .startDate(START_DATE)
+                    .endDate(END_DATE)
+                    .build();
+            RecurringSettings managed = RecurringSettings.builder()
+                    .id(SETTINGS_ID)
+                    .userId(USER_ID)
+                    .type(RecurringType.EXPENSE)
+                    .build();
+            when(recurringSettingsRepository.findByUserIdAndTypeForUpdate(USER_ID, RecurringType.EXPENSE))
+                    .thenReturn(Optional.of(managed));
+            RecurringSettingsSupport recurringSettingsSupport =
+                    new RecurringSettingsSupport(recurringSettingsRepository, outboxService);
+            RecurringSettingsWriter recurringSettingsWriter =
+                    new RecurringSettingsWriter(recurringSettingsSupport, recurringSettingsRepository);
 
-        assertEquals(candidate.getExpenseCategory(), managed.getExpenseCategory());
-        assertEquals(candidate.getAmount(), managed.getAmount());
-        assertEquals(candidate.getPeriodType(), managed.getPeriodType());
-        assertEquals(START_DATE, managed.getNextExecutionDate());
-        assertEquals(END_DATE, managed.getEndDate());
-        verify(recurringSettingsRepository).findByUserIdAndTypeForUpdate(USER_ID, RecurringType.EXPENSE);
-        verify(recurringSettingsRepository).save(managed);
-        verify(outboxService).save(eq("RecurringSettings"), eq(SETTINGS_ID.toString()), eq("settings.changed"), any());
+            recurringSettingsWriter.save(candidate, SettingType.EXPENSE_RECURRING);
+
+            assertEquals(candidate.getExpenseCategory(), managed.getExpenseCategory());
+            assertEquals(candidate.getAmount(), managed.getAmount());
+            assertEquals(candidate.getPeriodType(), managed.getPeriodType());
+            assertEquals(START_DATE, managed.getNextExecutionDate());
+            assertEquals(END_DATE, managed.getEndDate());
+            verify(recurringSettingsRepository).findByUserIdAndTypeForUpdate(USER_ID, RecurringType.EXPENSE);
+            verify(recurringSettingsRepository).save(managed);
+            verify(outboxService).save(eq("RecurringSettings"), eq(SETTINGS_ID.toString()), eq("settings.changed"), any());
+        }
     }
 }
