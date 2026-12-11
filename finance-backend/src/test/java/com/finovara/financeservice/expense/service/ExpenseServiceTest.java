@@ -1,7 +1,8 @@
 package com.finovara.financeservice.expense.service;
 
-import static com.finovara.contracts.mainaccount.activity.model.TransactionType.*;
-import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.*;
+import static com.finovara.contracts.mainaccount.activity.model.TransactionType.REFUND;
+import static com.finovara.contracts.mainaccount.activity.model.TransactionType.WITHDRAWAL;
+import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.EXPENSE;
 
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import com.finovara.contracts.exception.unprocessablecontent.MissingRequirementException;
@@ -40,8 +41,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.*;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -50,10 +56,17 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ExpenseServiceTest {
@@ -351,7 +364,7 @@ class ExpenseServiceTest {
                 }
 
                 @Test
-                void shouldLockWalletBeforeValidatingLimitsAndRemovingBalance() {
+                void shouldLockWalletBeforeValidatingLimitsAndRemovingBalanceWhenAddingExpense() {
                     when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(List.of());
                     when(expenseRepository.save(any(Expense.class))).thenReturn(savedExpense);
 
@@ -560,7 +573,7 @@ class ExpenseServiceTest {
             }
 
             @Test
-            void shouldRollbackRoundUpBeforeApplyingItAgain() {
+            void shouldRollbackPreviousRoundUpWhenReapplyingRoundUp() {
                 when(expenseManagerService.getExpenseByUserIdOrThrow(EXPENSE_ID, USER_ID)).thenReturn(existing);
                 when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(List.of());
 
@@ -730,6 +743,34 @@ class ExpenseServiceTest {
 
             assertThrows(IllegalStateException.class, () -> service.deleteExpense(EXPENSE_ID, USER_ID, AUTH_CODE));
             verifyNoInteractions(walletService, expenseManagerService, roundUpService, outboxService, expenseRepository);
+        }
+
+        @Nested
+        class GetExpense {
+
+            @Test
+            void shouldReturnMappedExpensesWhenPageIsRequested() {
+                Expense expense = Expense.builder().id(EXPENSE_ID).userId(USER_ID).build();
+                when(expenseRepository.findAllByUserId(USER_ID, PageRequest.of(1, PAGE_SIZE))).thenReturn(List.of(expense));
+                when(expenseMapper.mapExpenseToDto(expense)).thenReturn(expenseDto);
+
+                List<ExpenseDto> result = service.getExpense(USER_ID, 1);
+
+                assertEquals(List.of(expenseDto), result);
+                verify(expenseRepository).findAllByUserId(USER_ID, PageRequest.of(1, PAGE_SIZE));
+                verify(expenseMapper).mapExpenseToDto(expense);
+            }
+
+            @Test
+            void shouldReturnEmptyListWhenPageHasNoExpenses() {
+                when(expenseRepository.findAllByUserId(USER_ID, PageRequest.of(0, PAGE_SIZE))).thenReturn(List.of());
+
+                List<ExpenseDto> result = service.getExpense(USER_ID, 0);
+
+                assertEquals(List.of(), result);
+                verify(expenseRepository).findAllByUserId(USER_ID, PageRequest.of(0, PAGE_SIZE));
+                verifyNoInteractions(expenseMapper);
+            }
         }
     }
 
