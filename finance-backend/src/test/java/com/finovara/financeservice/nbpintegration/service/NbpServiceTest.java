@@ -44,7 +44,7 @@ class NbpServiceTest {
         @Nested
         class GetAllRates {
             @Test
-            void shouldThrowServiceUnavailableExceptionWhenNbpApiClientFails() {
+            void shouldThrowExceptionWhenNbpApiClientFails() {
                 when(nbpApiClient.getAllRates("json")).thenThrow(new FeignException.ServiceUnavailable
                         ("NBP API unavailable", mock(Request.class), null, null));
 
@@ -65,7 +65,7 @@ class NbpServiceTest {
     class FromPln {
 
         @Test
-        void shouldConvertFromPlnToUsd() {
+        void shouldConvertCurrencyWhenConvertingFromPlnToUsd() {
             NbpTableDto.Rate usd = new NbpTableDto.Rate("US Dollar", "USD", new BigDecimal("4.0000"));
             NbpTableDto table = new NbpTableDto("A", "001/A/NBP/2024", "2024-01-01", List.of(usd));
             when(nbpApiClient.getAllRates("json")).thenReturn(List.of(table));
@@ -77,7 +77,7 @@ class NbpServiceTest {
         }
 
         @Test
-        void shouldConvertFromPlnToEur() {
+        void shouldConvertCurrencyWhenConvertingFromPlnToEur() {
             NbpTableDto.Rate eur = new NbpTableDto.Rate("Euro", "EUR", new BigDecimal("4.2000"));
             NbpTableDto table = new NbpTableDto("A", "001/A/NBP/2024", "2024-01-01", List.of(eur));
             when(nbpApiClient.getAllRates("json")).thenReturn(List.of(table));
@@ -93,7 +93,7 @@ class NbpServiceTest {
     class ToPln {
 
         @Test
-        void shouldConvertUsdToPln() {
+        void shouldConvertCurrencyWhenConvertingFromUsdToPln() {
             NbpTableDto.Rate usd = new NbpTableDto.Rate("US Dollar", "USD", new BigDecimal("4.0000"));
             NbpTableDto table = new NbpTableDto("A", "001/A/NBP/2024", "2024-01-01", List.of(usd));
             when(nbpApiClient.getAllRates("json")).thenReturn(List.of(table));
@@ -109,7 +109,7 @@ class NbpServiceTest {
     class ForeignCurrencies {
 
         @Test
-        void shouldConvertUsdToEur() {
+        void shouldConvertCurrencyWhenConvertingFromUsdToEur() {
             NbpTableDto.Rate usd = new NbpTableDto.Rate("US Dollar", "USD", new BigDecimal("4.0000"));
             NbpTableDto.Rate eur = new NbpTableDto.Rate("Euro", "EUR", new BigDecimal("4.2000"));
             NbpTableDto table = new NbpTableDto("A", "001/A/NBP/2024", "2024-01-01", List.of(usd, eur));
@@ -126,7 +126,7 @@ class NbpServiceTest {
     class FindRateByCode {
 
         @Test
-        void shouldFindRateCaseInsensitive() {
+        void shouldFindRateWhenCurrencyCodeCaseDiffers() {
             NbpTableDto.Rate usd = new NbpTableDto.Rate("US Dollar", "USD", new BigDecimal("4.0000"));
             NbpTableDto table = new NbpTableDto("A", "001/A/NBP/2024", "2024-01-01", List.of(usd));
             when(nbpApiClient.getAllRates("json")).thenReturn(List.of(table));
