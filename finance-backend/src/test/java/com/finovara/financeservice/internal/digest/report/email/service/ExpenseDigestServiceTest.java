@@ -173,7 +173,7 @@ class ExpenseDigestServiceTest {
         }
 
         @Test
-        void shouldQueryLimitRepositoryWithMonthlyPeriodType() {
+        void shouldQueryMonthlyLimitsWhenBuildingExpenseDigest() {
             when(expenseRepository.sumExpensesByUserAndDateRange(USER_ID, FROM, TO)).thenReturn(Optional.of(BigDecimal.ZERO));
             when(expenseRepository.findTopExpenseCategoriesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
             when(expenseRepository.findTopExpensesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
