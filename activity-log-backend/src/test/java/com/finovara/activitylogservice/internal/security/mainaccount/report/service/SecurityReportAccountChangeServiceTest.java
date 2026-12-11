@@ -71,7 +71,7 @@ class SecurityReportAccountChangeServiceTest {
     }
 
     @Nested
-    class PasswordChanges {
+    class GetAccountChangesSummary {
 
         @Test
         void shouldReturnPasswordChangesCountWhenChangesExist() {
@@ -105,10 +105,6 @@ class SecurityReportAccountChangeServiceTest {
 
             assertNull(result.lastPasswordChangeDate());
         }
-    }
-
-    @Nested
-    class EmailChanges {
 
         @Test
         void shouldReturnEmailChangesCountWhenChangesExist() {
@@ -156,10 +152,6 @@ class SecurityReportAccountChangeServiceTest {
             assertNull(result.lastPasswordChangeDate());
             assertEquals(EMAIL_CHANGED_AT.toLocalDate(), result.lastEmailChangeDate());
         }
-    }
-
-    @Nested
-    class AdditionalAuthorization {
 
         @Test
         void shouldReturnTrueWhenLastStatusChangeEnabledAuthorization() {
@@ -187,10 +179,6 @@ class SecurityReportAccountChangeServiceTest {
 
             assertFalse(result.additionalAuthorizationEnabled());
         }
-    }
-
-    @Nested
-    class DateRange {
 
         @Test
         void shouldQueryFromStartOfPeriodWhenSummaryIsRequested() {
@@ -221,10 +209,6 @@ class SecurityReportAccountChangeServiceTest {
             verify(accountChangeActivityRepository).findActivitiesByUserId(eq(USER_ID), eq(AccountChangeActivityType.EMAIL_CHANGED), fromCaptor.capture(), toCaptor.capture(), eq(FIRST_ELEMENT));
             assertEquals(2, fromCaptor.getAllValues().size());
         }
-    }
-
-    @Nested
-    class GetAccountChangesSummary {
 
         @ParameterizedTest
         @EnumSource(PeriodType.class)
