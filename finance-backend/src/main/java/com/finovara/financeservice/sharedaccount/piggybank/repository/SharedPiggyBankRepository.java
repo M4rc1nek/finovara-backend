@@ -2,9 +2,11 @@ package com.finovara.financeservice.sharedaccount.piggybank.repository;
 
 import com.finovara.financeservice.sharedaccount.piggybank.model.SharedPiggyBank;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -17,6 +19,7 @@ public interface SharedPiggyBankRepository extends JpaRepository<SharedPiggyBank
     Optional<SharedPiggyBank> findByIdAndOwnerIdOrMemberId(Long piggyBankId, Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT pb FROM SharedPiggyBank pb WHERE pb.id = :piggyBankId AND (pb.ownerId = :userId OR pb.memberId = :userId)")
     Optional<SharedPiggyBank> findByIdAndOwnerIdOrMemberIdForUpdate(Long piggyBankId, Long userId);
 
