@@ -20,7 +20,7 @@ import java.util.TimeZone;
 @EnableScheduling
 @EnableConfigurationProperties(SecurityProperties.class)
 @EnableAspectJAutoProxy
-@SpringBootApplication(scanBasePackages = {"com.finovara.authservice", "com.finovara.contracts.outbox", "com.finovara.contracts.user.authorization.additionalcode.resolver", "com.finovara.contracts.logging"})
+@SpringBootApplication(scanBasePackages = {"com.finovara.authservice", "com.finovara.contracts.outbox", "com.finovara.contracts.user.authorization.additionalcode.resolver", "com.finovara.contracts.logging", "com.finovara.contracts.exception.lock"})
 @EntityScan(basePackages = {"com.finovara.authservice", "com.finovara.contracts.outbox"})
 @EnableJpaRepositories(basePackages = {"com.finovara.authservice", "com.finovara.contracts.outbox"})
 public class FinovaraAuthBackendApplication {
