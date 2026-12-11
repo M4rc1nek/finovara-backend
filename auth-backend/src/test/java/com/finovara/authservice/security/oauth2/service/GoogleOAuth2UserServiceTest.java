@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -27,10 +26,13 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class GoogleOAuth2UserServiceTest {
@@ -93,7 +95,7 @@ class GoogleOAuth2UserServiceTest {
         }
 
         @Test
-        void shouldCreateNewUser() {
+        void shouldCreateNewUserWhenNoMatchingGoogleUserExists() {
             when(userRepository.existsByEmailIgnoreCase(EMAIL)).thenReturn(false);
             when(userRepository.existsByUsernameIgnoreCase(NAME)).thenReturn(false);
             stubSaveReturnsInput();
@@ -114,7 +116,7 @@ class GoogleOAuth2UserServiceTest {
         }
 
         @Test
-        void shouldInitializeSettingsAndPublishUserCreatedEvent() {
+        void shouldInitializeSettingsAndPublishUserCreatedEventWhenCreatingUser() {
             when(userRepository.existsByEmailIgnoreCase(EMAIL)).thenReturn(false);
             when(userRepository.existsByUsernameIgnoreCase(NAME)).thenReturn(false);
             stubSaveReturnsInput();
@@ -138,7 +140,8 @@ class GoogleOAuth2UserServiceTest {
         void shouldThrowExceptionWhenEmailAlreadyExists() {
             when(userRepository.existsByEmailIgnoreCase(EMAIL)).thenReturn(true);
 
-            assertThrows(EntityAlreadyExistsException.class, () -> googleOAuth2UserService.synchronize(oauth2User));
+            assertThatThrownBy(() -> googleOAuth2UserService.synchronize(oauth2User))
+                    .isInstanceOf(EntityAlreadyExistsException.class);
 
             verify(userRepository, never()).save(any());
         }
@@ -245,7 +248,7 @@ class GoogleOAuth2UserServiceTest {
         }
 
         @Test
-        void shouldNotCreateSettingsOrPublishEventForExistingUser() {
+        void shouldNotCreateSettingsOrPublishEventWhenUserAlreadyExists() {
             stubSaveReturnsInput();
 
             googleOAuth2UserService.synchronize(oauth2User);
@@ -255,7 +258,7 @@ class GoogleOAuth2UserServiceTest {
         }
 
         @Test
-        void shouldSynchronizeExistingUserWithoutCheckingEmailUniqueness() {
+        void shouldSynchronizeExistingUserWithoutCheckingEmailUniquenessWhenUserAlreadyExists() {
             stubSaveReturnsInput();
 
             googleOAuth2UserService.synchronize(oauth2User);
