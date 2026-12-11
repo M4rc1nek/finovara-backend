@@ -9,10 +9,12 @@ import com.finovara.authservice.user.model.OAuthProvider;
 import com.finovara.authservice.user.model.User;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -24,10 +26,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findUserByEmail(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT u FROM User u WHERE u.id = :userId")
     Optional<User> findByIdForUpdate(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT u FROM User u WHERE u.id IN :userIds ORDER BY u.id")
     List<User> findAllByIdForUpdate(List<Long> userIds);
 
@@ -78,20 +82,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """)
     Optional<UserIdentityDto> findUserDataById(Long userId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM User u JOIN FETCH u.securitySettings WHERE u.id = :userId")
-    Optional<User> findWithSecuritySettingsByIdForUpdate(Long userId);
-
     Optional<User> findUserByOauthProviderAndProviderUserId(OAuthProvider oauthProvider, String providerUserId);
 
     boolean existsByUsername(String username);
 
-    boolean existsByEmail(String email);
-
     boolean existsByUsernameAndIdNot(String username, Long id);
-
-    boolean existsByEmailAndIdNot(String email, Long id);
-
 
     @Query("SELECT COUNT(u) > 0 FROM User u WHERE LOWER(u.username) = LOWER(:username)")
     boolean existsByUsernameIgnoreCase(String username);
