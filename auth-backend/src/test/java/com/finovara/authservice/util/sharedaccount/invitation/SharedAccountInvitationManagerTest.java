@@ -34,7 +34,7 @@ class SharedAccountInvitationManagerTest {
     class GetAllInvolvingUsers {
 
         @Test
-        void shouldReturnInvitationsInvolvingUsers() {
+        void shouldReturnInvitationsInvolvingUsersWhenUserIdsAreProvided() {
             when(sharedAccountInvitationRepository.findAllInvolvingUsers(USER_IDS)).thenReturn(List.of(invitation));
 
             List<SharedAccountInvitation> result = manager.getAllInvolvingUsers(USER_IDS);

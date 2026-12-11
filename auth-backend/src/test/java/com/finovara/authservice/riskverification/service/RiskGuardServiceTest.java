@@ -20,9 +20,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class RiskGuardServiceTest {
@@ -90,7 +94,8 @@ class RiskGuardServiceTest {
             when(response.isFullyVerified()).thenReturn(false);
             when(securityMonitoringClient.evaluate(any(RiskEvaluationRequest.class))).thenReturn(response);
 
-            assertThrows(RiskVerificationRequiredException.class, () -> riskGuardService.guard(USER_ID, TRIGGER_TYPE, EMAIL, SOURCE_EVENT_ID, request));
+            assertThatThrownBy(() -> riskGuardService.guard(USER_ID, TRIGGER_TYPE, EMAIL, SOURCE_EVENT_ID, request))
+                    .isInstanceOf(RiskVerificationRequiredException.class);
         }
 
         @Test
@@ -104,7 +109,7 @@ class RiskGuardServiceTest {
         }
 
         @Test
-        void shouldPassUserIdTriggerTypeSourceEventIdIpLocationBrowserAndEmailToEvaluationRequest() {
+        void shouldPassUserIdTriggerTypeSourceEventIdIpLocationBrowserAndEmailWhenEvaluatingRisk() {
             when(response.action()).thenReturn(RiskAction.LOG_ONLY);
             when(securityMonitoringClient.evaluate(any(RiskEvaluationRequest.class))).thenReturn(response);
 
@@ -127,7 +132,7 @@ class RiskGuardServiceTest {
         }
 
         @Test
-        void shouldSetAmountAndCategoryToNull() {
+        void shouldSetAmountAndCategoryToNullWhenEvaluatingRisk() {
             when(response.action()).thenReturn(RiskAction.LOG_ONLY);
             when(securityMonitoringClient.evaluate(any(RiskEvaluationRequest.class))).thenReturn(response);
 
@@ -158,7 +163,7 @@ class RiskGuardServiceTest {
         }
 
         @Test
-        void shouldEvaluateExactlyOnceRegardlessOfOutcome() {
+        void shouldEvaluateExactlyOnceWhenGuardIsCalled() {
             when(response.action()).thenReturn(RiskAction.LOG_ONLY);
             when(securityMonitoringClient.evaluate(any(RiskEvaluationRequest.class))).thenReturn(response);
 
@@ -168,7 +173,7 @@ class RiskGuardServiceTest {
         }
 
         @Test
-        void shouldUseClientIpFromRequest() {
+        void shouldUseClientIpFromRequestWhenBuildingEvaluationRequest() {
             when(request.getRemoteAddr()).thenReturn(IP_ADDRESS);
             when(response.action()).thenReturn(RiskAction.LOG_ONLY);
             when(securityMonitoringClient.evaluate(any(RiskEvaluationRequest.class))).thenReturn(response);

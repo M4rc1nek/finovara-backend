@@ -6,11 +6,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@ExtendWith(MockitoExtension.class)
 class AuthenticatorCredentialServiceTest {
 
     private static final String ENCRYPTION_SALT = "5c0744940b5c369b";
@@ -47,7 +50,7 @@ class AuthenticatorCredentialServiceTest {
     @Nested
     class EncryptAndDecryptSecret {
         @Test
-        void shouldEncryptAndDecryptSecretsUsingDifferentNonces() {
+        void shouldEncryptAndDecryptSecretsUsingDifferentNoncesWhenEncryptingAuthenticatorSecret() {
             String secret = credentialService.generateAuthenticatorSecret();
 
             String firstCiphertext = credentialService.encryptAuthenticatorSecret(secret);
@@ -62,7 +65,7 @@ class AuthenticatorCredentialServiceTest {
     @Nested
     class GenerateRecoveryCodes {
         @Test
-        void shouldGenerateUniqueHighEntropyBackupCodesAndNormalizeFormatting() {
+        void shouldGenerateUniqueHighEntropyBackupCodesAndNormalizeFormattingWhenGeneratingRecoveryCodes() {
             List<String> codes = credentialService.generateRecoveryCodes();
 
             assertThat(codes).hasSize(10).doesNotHaveDuplicates();

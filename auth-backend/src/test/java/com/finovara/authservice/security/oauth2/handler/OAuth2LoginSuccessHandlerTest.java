@@ -25,8 +25,14 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OAuth2LoginSuccessHandlerTest {
@@ -80,7 +86,7 @@ class OAuth2LoginSuccessHandlerTest {
     class PrincipalTypeHandling {
 
         @Test
-        void shouldHandleDefaultOidcUserPrincipal() throws Exception {
+        void shouldHandleDefaultOidcUserPrincipalWhenAuthenticationSucceeds() throws Exception {
             DefaultOidcUser oidcUser = mock(DefaultOidcUser.class);
             stubSuccessfulFlow(oidcUser);
 
@@ -90,7 +96,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldHandleGenericOAuth2UserPrincipal() throws Exception {
+        void shouldHandleGenericOAuth2UserPrincipalWhenAuthenticationSucceeds() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             stubSuccessfulFlow(oauth2User);
 
@@ -164,7 +170,7 @@ class OAuth2LoginSuccessHandlerTest {
     class RedirectUrlConstruction {
 
         @Test
-        void shouldRedirectToOAuth2VerifyEndpointOnSuccess() throws Exception {
+        void shouldRedirectToOAuth2VerifyEndpointWhenAuthenticationSucceeds() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             stubSuccessfulFlow(oauth2User);
 
@@ -178,7 +184,7 @@ class OAuth2LoginSuccessHandlerTest {
     class CleanupBehaviour {
 
         @Test
-        void shouldInvalidateSessionOnSuccess() throws Exception {
+        void shouldInvalidateSessionWhenAuthenticationSucceeds() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             stubSuccessfulFlow(oauth2User);
 
@@ -199,7 +205,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldRemoveAuthorizationRequestCookie() throws Exception {
+        void shouldRemoveAuthorizationRequestCookieWhenAuthenticationSucceeds() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             stubSuccessfulFlow(oauth2User);
 
@@ -209,7 +215,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldClearSecurityContext() throws Exception {
+        void shouldClearSecurityContextWhenAuthenticationSucceeds() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             stubSuccessfulFlow(oauth2User);
 
@@ -228,7 +234,7 @@ class OAuth2LoginSuccessHandlerTest {
     class BusinessExceptionHandling {
 
         @Test
-        void shouldPreserveKnownEmailAlreadyExistsCode() throws Exception {
+        void shouldPreserveKnownEmailAlreadyExistsCodeWhenSynchronizationFails() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             EntityAlreadyExistsException ex = new EntityAlreadyExistsException("email_already_exists");
@@ -242,7 +248,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldPreserveKnownNameAlreadyExistsCode() throws Exception {
+        void shouldPreserveKnownNameAlreadyExistsCodeWhenSynchronizationFails() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             EntityAlreadyExistsException ex = new EntityAlreadyExistsException("name_already_exists");
@@ -256,7 +262,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldUseSafeDefaultForUnknownEntityAlreadyExistsMessage() throws Exception {
+        void shouldUseSafeDefaultForUnknownEntityAlreadyExistsMessageWhenRedirecting() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             EntityAlreadyExistsException ex = new EntityAlreadyExistsException("untrusted & error=value");
@@ -271,7 +277,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldUseInvalidInputDefaultForUnknownInvalidInputMessage() throws Exception {
+        void shouldUseInvalidInputDefaultForUnknownInvalidInputMessageWhenRedirecting() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             InvalidInputException ex = new InvalidInputException("Google account is missing required attribute: email");
@@ -285,7 +291,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldEncodeKnownErrorCodeForRedirectUrl() throws Exception {
+        void shouldEncodeKnownErrorCodeForRedirectUrlWhenSynchronizationFails() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             when(googleOAuth2UserService.synchronize(any()))
@@ -297,7 +303,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldRedirectToAuthPageOnBusinessException() throws Exception {
+        void shouldRedirectToAuthPageOnBusinessExceptionWhenSynchronizationFails() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             when(googleOAuth2UserService.synchronize(any())).thenThrow(new EntityAlreadyExistsException("err"));
@@ -325,7 +331,7 @@ class OAuth2LoginSuccessHandlerTest {
     class GenericRuntimeExceptionHandling {
 
         @Test
-        void shouldRedirectWithGenericErrorOnRuntimeException() throws Exception {
+        void shouldRedirectWithGenericErrorOnRuntimeExceptionWhenSynchronizationFails() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             when(googleOAuth2UserService.synchronize(any())).thenThrow(new RuntimeException("unexpected"));
@@ -338,7 +344,7 @@ class OAuth2LoginSuccessHandlerTest {
         }
 
         @Test
-        void shouldRedirectToAuthPageOnRuntimeException() throws Exception {
+        void shouldRedirectToAuthPageOnRuntimeExceptionWhenSynchronizationFails() throws Exception {
             OAuth2User oauth2User = mock(OAuth2User.class);
             when(authentication.getPrincipal()).thenReturn(oauth2User);
             when(googleOAuth2UserService.synchronize(any())).thenThrow(new RuntimeException("unexpected"));

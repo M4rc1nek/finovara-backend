@@ -18,8 +18,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class EmailUpdateServiceTest {
@@ -58,7 +61,7 @@ class EmailUpdateServiceTest {
     class UpdateEmail {
 
         @Test
-        void shouldUpdateUserEmailAndPersist() {
+        void shouldUpdateUserEmailAndPersistWhenEmailChangeIsConfirmed() {
             emailUpdateService.updateEmail(user, NEW_EMAIL, activity);
 
             assertThat(user.getEmail()).isEqualTo(NEW_EMAIL);
@@ -66,7 +69,7 @@ class EmailUpdateServiceTest {
         }
 
         @Test
-        void shouldSaveEmailNotificationToOutbox() {
+        void shouldSaveEmailNotificationToOutboxWhenEmailIsUpdated() {
             emailUpdateService.updateEmail(user, NEW_EMAIL, activity);
 
             ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
@@ -84,7 +87,7 @@ class EmailUpdateServiceTest {
         }
 
         @Test
-        void shouldSaveActivityEventToOutbox() {
+        void shouldSaveActivityEventToOutboxWhenEmailIsUpdated() {
             emailUpdateService.updateEmail(user, NEW_EMAIL, activity);
 
             ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
@@ -102,7 +105,7 @@ class EmailUpdateServiceTest {
         }
 
         @Test
-        void shouldSaveBothOutboxEventsExactlyOnce() {
+        void shouldSaveBothOutboxEventsExactlyOnceWhenEmailIsUpdated() {
             emailUpdateService.updateEmail(user, NEW_EMAIL, activity);
 
             verify(outboxService, times(2)).save(any(), any(), any(), any());

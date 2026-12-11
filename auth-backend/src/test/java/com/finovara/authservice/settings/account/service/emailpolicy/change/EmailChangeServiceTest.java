@@ -28,7 +28,7 @@ import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -110,7 +110,8 @@ class EmailChangeServiceTest {
                     .when(additionalAuthorizationService)
                     .confirmAdditionalAuthorizationCode(eq(USER_ID), any());
 
-            assertThrows(RuntimeException.class, () -> emailChangeService.requestEmailChange(USER_ID, dto));
+            assertThatThrownBy(() -> emailChangeService.requestEmailChange(USER_ID, dto))
+                    .isInstanceOf(RuntimeException.class);
             verify(userManagerService, never()).getUserByIdOrThrow(any());
         }
 
@@ -121,7 +122,8 @@ class EmailChangeServiceTest {
             doThrow(new RuntimeException("email already used"))
                     .when(credentialValidationService).validateEmailChange(user, NEW_EMAIL);
 
-            assertThrows(RuntimeException.class, () -> emailChangeService.requestEmailChange(USER_ID, dto));
+            assertThatThrownBy(() -> emailChangeService.requestEmailChange(USER_ID, dto))
+                    .isInstanceOf(RuntimeException.class);
             verify(verificationCodeEmailSender, never()).sendEmailChangeCode(any(), any(), anyInt());
         }
 
@@ -132,7 +134,8 @@ class EmailChangeServiceTest {
                     .when(additionalAuthorizationService)
                     .confirmAdditionalAuthorizationCode(eq(USER_ID), any());
 
-            assertThrows(RuntimeException.class, () -> emailChangeService.requestEmailChange(USER_ID, dto));
+            assertThatThrownBy(() -> emailChangeService.requestEmailChange(USER_ID, dto))
+                    .isInstanceOf(RuntimeException.class);
             verifyNoInteractions(verificationCodeEmailSender);
         }
     }
@@ -169,7 +172,8 @@ class EmailChangeServiceTest {
                     .when(emailChangeVerificationService)
                     .verifyCodeOrThrow(USER_ID, VERIFICATION_CODE);
 
-            assertThrows(RuntimeException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
+            assertThatThrownBy(() -> emailChangeService.confirmEmailChange(USER_ID, dto, request))
+                    .isInstanceOf(RuntimeException.class);
             verifyNoInteractions(riskGuardService);
             verify(emailUpdateService, never()).updateEmail(any(), any(), any());
         }
@@ -181,7 +185,8 @@ class EmailChangeServiceTest {
                     .when(additionalAuthorizationService)
                     .confirmAdditionalAuthorizationCode(eq(USER_ID), any());
 
-            assertThrows(RuntimeException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
+            assertThatThrownBy(() -> emailChangeService.confirmEmailChange(USER_ID, dto, request))
+                    .isInstanceOf(RuntimeException.class);
             verify(userManagerService, never()).getUserByIdOrThrow(any());
         }
 
@@ -193,7 +198,8 @@ class EmailChangeServiceTest {
                     .when(emailChangeVerificationService)
                     .verifyCodeOrThrow(USER_ID, VERIFICATION_CODE);
 
-            assertThrows(RuntimeException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
+            assertThatThrownBy(() -> emailChangeService.confirmEmailChange(USER_ID, dto, request))
+                    .isInstanceOf(RuntimeException.class);
             verify(emailUpdateService, never()).updateEmail(any(), any(), any());
         }
 
@@ -206,7 +212,8 @@ class EmailChangeServiceTest {
                     .when(riskGuardService)
                     .guard(USER_ID, RiskTriggerType.EMAIL_CHANGED, USER_EMAIL, RISK_SOURCE_EVENT_ID, request);
 
-            assertThrows(RuntimeException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
+            assertThatThrownBy(() -> emailChangeService.confirmEmailChange(USER_ID, dto, request))
+                    .isInstanceOf(RuntimeException.class);
             verify(emailChangeVerificationService, never()).removeCode(any());
             verify(emailUpdateService, never()).updateEmail(any(), any(), any());
         }
@@ -223,7 +230,8 @@ class EmailChangeServiceTest {
             when(accountSettingsManager.getAccountSettingsForUpdateByUserId(USER_ID)).thenReturn(settings);
             when(settings.getEmailChangeCode()).thenReturn(VERIFICATION_CODE + 1);
 
-            assertThrows(VerificationCodeAlreadyUsedException.class, () -> emailChangeService.confirmEmailChange(USER_ID, dto, request));
+            assertThatThrownBy(() -> emailChangeService.confirmEmailChange(USER_ID, dto, request))
+                    .isInstanceOf(VerificationCodeAlreadyUsedException.class);
 
             verify(emailChangeVerificationService, never()).removeCode(any());
             verify(emailUpdateService, never()).updateEmail(any(), any(), any());

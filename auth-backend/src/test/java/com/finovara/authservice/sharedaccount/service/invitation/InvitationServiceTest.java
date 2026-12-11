@@ -4,11 +4,10 @@ import com.finovara.authservice.settings.security.operationauthorization.service
 import com.finovara.authservice.sharedaccount.dto.InvitationResponse;
 import com.finovara.authservice.sharedaccount.dto.SharedAccountStatusDto;
 import com.finovara.authservice.sharedaccount.model.SharedAccount;
-import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
 import com.finovara.authservice.sharedaccount.model.SharedAccountMember;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountInvitationRepository;
-import com.finovara.authservice.util.sharedaccount.member.SharedAccountMemberManager;
 import com.finovara.authservice.user.repository.UserRepository;
+import com.finovara.authservice.util.sharedaccount.member.SharedAccountMemberManager;
 import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
@@ -18,8 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
 import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -28,31 +27,32 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class InvitationServiceTest {
 
-    @Mock private SharedAccountMemberManager memberManager;
-    @Mock private UserRepository userRepository;
-    @Mock private UserManagerService userManagerService;
-    @Mock private SharedAccountInvitationRepository invitationRepository;
-    @Mock private InvitationValidator invitationValidator;
-    @Mock private InvitationPersistenceWriter persistenceWriter;
-    @Mock private AdditionalAuthorizationService authorizationService;
-    @Mock private AdditionalAuthorizationCodeResolver codeResolver;
-    @InjectMocks private InvitationOperations operations;
+    @Mock
+    private SharedAccountMemberManager memberManager;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private UserManagerService userManagerService;
+    @Mock
+    private SharedAccountInvitationRepository invitationRepository;
+    @Mock
+    private InvitationValidator invitationValidator;
+    @Mock
+    private InvitationPersistenceWriter persistenceWriter;
+    @Mock
+    private AdditionalAuthorizationService authorizationService;
+    @Mock
+    private AdditionalAuthorizationCodeResolver codeResolver;
+    @InjectMocks
+    private InvitationOperations operations;
     private InvitationService service;
 
     @BeforeEach

@@ -4,12 +4,15 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@ExtendWith(MockitoExtension.class)
 class JwtTokenResolverTest {
 
     private JwtTokenResolver jwtTokenResolver;
@@ -23,7 +26,7 @@ class JwtTokenResolverTest {
     class AuthorizationHeaderTests {
 
         @Test
-        void shouldResolveBearerToken() {
+        void shouldResolveBearerTokenWhenAuthorizationHeaderHasBearerPrefix() {
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.addHeader("Authorization", "Bearer jwt-token");
 
@@ -33,7 +36,7 @@ class JwtTokenResolverTest {
         }
 
         @Test
-        void shouldIgnoreAuthorizationHeaderWithoutBearerPrefix() {
+        void shouldIgnoreAuthorizationHeaderWithoutBearerPrefixWhenResolvingToken() {
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.addHeader("Authorization", "jwt-token");
 
@@ -47,7 +50,7 @@ class JwtTokenResolverTest {
     class CookieTests {
 
         @Test
-        void shouldResolveAccessTokenCookie() {
+        void shouldResolveAccessTokenCookieWhenCurrentCookieIsPresent() {
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setCookies(new Cookie(AccessTokenCookie.COOKIE_NAME, "cookie-token"));
 
@@ -57,7 +60,7 @@ class JwtTokenResolverTest {
         }
 
         @Test
-        void shouldResolveAlternateAccessTokenCookie() {
+        void shouldResolveAlternateAccessTokenCookieWhenLegacyCookieIsPresent() {
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setCookies(new Cookie(AccessTokenCookie.ALTERNATE_COOKIE_NAME, "alternate-cookie-token"));
 
@@ -67,7 +70,7 @@ class JwtTokenResolverTest {
         }
 
         @Test
-        void shouldPreferCurrentCookieOverLegacyCookie() {
+        void shouldPreferCurrentCookieOverLegacyCookieWhenBothArePresent() {
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setCookies(
                     new Cookie(AccessTokenCookie.ALTERNATE_COOKIE_NAME, "alternate-cookie-token"),
@@ -90,7 +93,7 @@ class JwtTokenResolverTest {
         }
 
         @Test
-        void shouldPreferBearerTokenOverCookie() {
+        void shouldPreferBearerTokenOverCookieWhenBothArePresent() {
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.addHeader("Authorization", "Bearer bearer-token");
             request.setCookies(new Cookie(AccessTokenCookie.COOKIE_NAME, "cookie-token"));

@@ -4,10 +4,13 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@ExtendWith(MockitoExtension.class)
 class AccessTokenCookieTest {
 
     private MockHttpServletResponse mockHttpServletResponse;
@@ -21,7 +24,7 @@ class AccessTokenCookieTest {
     class AddCookieTests {
 
         @Test
-        void shouldPreserveExistingAccessTokenCookieName() {
+        void shouldPreserveExistingAccessTokenCookieNameWhenAddingCookie() {
             AccessTokenCookie.add(mockHttpServletResponse, "abc", true);
 
             Cookie cookie = mockHttpServletResponse.getCookie(AccessTokenCookie.COOKIE_NAME);
@@ -31,7 +34,7 @@ class AccessTokenCookieTest {
         }
 
         @Test
-        void shouldSetPathToRoot() {
+        void shouldSetPathToRootWhenAddingCookie() {
             AccessTokenCookie.add(mockHttpServletResponse, "token123", true);
 
             Cookie cookie = mockHttpServletResponse.getCookie(AccessTokenCookie.COOKIE_NAME);
@@ -41,7 +44,7 @@ class AccessTokenCookieTest {
         }
 
         @Test
-        void shouldSetSecureCookie() {
+        void shouldSetSecureCookieWhenRequestIsSecure() {
             AccessTokenCookie.add(mockHttpServletResponse, "token123", true);
 
             Cookie cookie = mockHttpServletResponse.getCookie(AccessTokenCookie.COOKIE_NAME);
@@ -51,7 +54,7 @@ class AccessTokenCookieTest {
         }
 
         @Test
-        void shouldSetNonSecureCookie() {
+        void shouldSetNonSecureCookieWhenRequestIsNotSecure() {
             AccessTokenCookie.add(mockHttpServletResponse, "token123", false);
 
             Cookie cookie = mockHttpServletResponse.getCookie(AccessTokenCookie.COOKIE_NAME);
@@ -61,7 +64,7 @@ class AccessTokenCookieTest {
         }
 
         @Test
-        void shouldSetHttpOnlyFlag() {
+        void shouldSetHttpOnlyFlagWhenAddingCookie() {
             AccessTokenCookie.add(mockHttpServletResponse, "token123", true);
 
             Cookie cookie = mockHttpServletResponse.getCookie(AccessTokenCookie.COOKIE_NAME);
@@ -71,7 +74,7 @@ class AccessTokenCookieTest {
         }
 
         @Test
-        void shouldSetCorrectMaxAge() {
+        void shouldSetCorrectMaxAgeWhenAddingCookie() {
             AccessTokenCookie.add(mockHttpServletResponse, "token123", true);
 
             Cookie cookie = mockHttpServletResponse.getCookie(AccessTokenCookie.COOKIE_NAME);
@@ -90,7 +93,7 @@ class AccessTokenCookieTest {
         }
 
         @Test
-        void shouldClearCookieValue() {
+        void shouldClearCookieValueWhenClearingCookies() {
             Cookie[] cookies = mockHttpServletResponse.getCookies();
 
             assertThat(cookies).extracting(Cookie::getValue)
@@ -98,7 +101,7 @@ class AccessTokenCookieTest {
         }
 
         @Test
-        void shouldClearCurrentAndLegacyCookieNames() {
+        void shouldClearCurrentAndLegacyCookieNamesWhenClearingCookies() {
             assertThat(mockHttpServletResponse.getHeaders("Set-Cookie")).hasSize(4);
             assertThat(mockHttpServletResponse.getCookies())
                     .extracting(Cookie::getName)
@@ -110,7 +113,7 @@ class AccessTokenCookieTest {
         }
 
         @Test
-        void shouldClearBothSecureAndNonSecureCookies() {
+        void shouldClearBothSecureAndNonSecureCookiesWhenClearingCookies() {
             Cookie[] cookies = mockHttpServletResponse.getCookies();
 
             assertThat(cookies).extracting(Cookie::getSecure)

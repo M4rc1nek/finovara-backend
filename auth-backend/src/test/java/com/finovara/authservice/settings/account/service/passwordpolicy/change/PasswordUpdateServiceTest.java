@@ -31,7 +31,7 @@ class PasswordUpdateServiceTest {
     class UpdatePassword {
 
         @Test
-        void shouldPreparePasswordAndActivityBeforeDelegatingWrite() {
+        void shouldPreparePasswordAndActivityBeforeDelegatingWriteWhenUpdatingPassword() {
             Long userId = 1L;
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRemoteAddr("127.0.0.1");

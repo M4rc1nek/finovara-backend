@@ -29,7 +29,7 @@ class AccountDeletionServiceTest {
     @Nested
     class DeleteAccount {
         @Test
-        void shouldDeleteAccountAfterPasswordValidation() {
+        void shouldDeleteAccountAfterPasswordValidationWhenCredentialsAreValid() {
             ConfirmPasswordDto dto = new ConfirmPasswordDto("password");
 
             service.deleteAccount(dto, 1L);

@@ -15,7 +15,9 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class JwtBlacklistServiceTest {
@@ -39,7 +41,7 @@ class JwtBlacklistServiceTest {
     class BlacklistTests {
 
         @Test
-        void shouldBlacklistTokenUntilExpiration() {
+        void shouldBlacklistTokenUntilExpirationWhenTokenHasFutureExpiry() {
             when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
             String token = "jwt-token";
 
@@ -49,14 +51,14 @@ class JwtBlacklistServiceTest {
         }
 
         @Test
-        void shouldIgnoreExpiredToken() {
+        void shouldIgnoreExpiredTokenWhenBlacklisting() {
             jwtBlacklistService.blacklist("jwt-token", Instant.now().minusSeconds(1));
 
             verifyNoInteractions(stringRedisTemplate);
         }
 
         @Test
-        void shouldIgnoreBlankToken() {
+        void shouldIgnoreBlankTokenWhenBlacklisting() {
             jwtBlacklistService.blacklist(" ", Instant.now().plusSeconds(60));
 
             verifyNoInteractions(stringRedisTemplate);
@@ -83,7 +85,7 @@ class JwtBlacklistServiceTest {
         }
 
         @Test
-        void shouldReturnFalseForBlankToken() {
+        void shouldReturnFalseForBlankTokenWhenCheckingBlacklist() {
             assertThat(jwtBlacklistService.isBlacklisted(" ")).isFalse();
             verifyNoInteractions(stringRedisTemplate);
         }

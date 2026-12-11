@@ -1,8 +1,10 @@
 package com.finovara.authservice.util.email;
 
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import javax.naming.NameNotFoundException;
 import javax.naming.NamingException;
@@ -16,6 +18,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class EmailDomainValidatorTest {
 
     private final EmailDomainValidator validator = new EmailDomainValidator();
