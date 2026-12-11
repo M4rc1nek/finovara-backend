@@ -77,7 +77,7 @@ class PasswordResetVerificationServiceTest {
         }
 
         @Test
-        void shouldDelegateCodePersistenceToWriter() {
+        void shouldDelegateCodePersistenceToWriterWhenSavingVerificationCode() {
             when(properties.getCodeExpirationMinutes()).thenReturn(15);
 
             service.saveCode(1L, GENERATED_CODE);
