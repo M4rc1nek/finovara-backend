@@ -17,8 +17,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.lenient;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,11 +50,15 @@ class ControlAmountServiceTest {
     @BeforeEach
     void setUp() {
         expenseSettings = new ExpenseSettings();
-        lenient().when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
     }
 
     @Nested
     class GetExpenseControlAmount {
+
+        @BeforeEach
+        void setUp() {
+            when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
+        }
 
         @Test
         void shouldReturnCorrectDtoWhenEnabled() {
@@ -79,8 +86,14 @@ class ControlAmountServiceTest {
     @Nested
     class HandleExpenseControlAmount {
 
+        @BeforeEach
+        void setUp() {
+            when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
+        }
+
+
         @Test
-        void shouldThrowWhenAmountExceedsLimit() {
+        void shouldThrowExceptionWhenAmountExceedsLimit() {
             expenseSettings.setAmountThresholdEnabled(true);
             expenseSettings.setBlockedAmount(BigDecimal.valueOf(100));
 
@@ -89,7 +102,7 @@ class ControlAmountServiceTest {
         }
 
         @Test
-        void shouldAllowEqualAmount() {
+        void shouldAllowExpenseWhenAmountEqualsControlAmount() {
             expenseSettings.setAmountThresholdEnabled(true);
             expenseSettings.setBlockedAmount(BigDecimal.valueOf(100));
 
@@ -105,7 +118,7 @@ class ControlAmountServiceTest {
         }
 
         @Test
-        void shouldTreatNullBlockedAmountAsZero() {
+        void shouldTreatBlockedAmountAsZeroWhenBlockedAmountIsNull() {
             expenseSettings.setAmountThresholdEnabled(true);
             expenseSettings.setBlockedAmount(null);
 
@@ -117,7 +130,7 @@ class ControlAmountServiceTest {
     @Nested
     class SaveExpenseControlAmount {
         @Test
-        void shouldEnableControl() {
+        void shouldEnableControlWhenRequested() {
             ControlAmountDto dto = new ControlAmountDto(true, BigDecimal.valueOf(100), null);
 
             controlAmountService.saveExpenseAmountControl(USER_ID, dto);
@@ -126,7 +139,7 @@ class ControlAmountServiceTest {
         }
 
         @Test
-        void shouldDisableControl() {
+        void shouldDisableControlWhenRequested() {
             ControlAmountDto dto = new ControlAmountDto(false, BigDecimal.valueOf(50), null);
 
             controlAmountService.saveExpenseAmountControl(USER_ID, dto);
