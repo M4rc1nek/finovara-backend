@@ -4,9 +4,11 @@ import com.finovara.authservice.settings.account.model.AccountSettings;
 import com.finovara.authservice.settings.account.dto.EmailChangeCodeData;
 import com.finovara.authservice.util.attempts.dto.VerificationCodeData;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
@@ -15,6 +17,7 @@ import java.util.Optional;
 public interface AccountSettingsRepository extends JpaRepository<AccountSettings, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("""
             SELECT a FROM User u JOIN u.accountSettings a
             WHERE u.id = :userId
@@ -22,6 +25,7 @@ public interface AccountSettingsRepository extends JpaRepository<AccountSettings
     Optional<AccountSettings> findByUserIdForUpdate(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("""
             SELECT a FROM User u JOIN u.accountSettings a
             WHERE LOWER(u.email) = LOWER(:email)
