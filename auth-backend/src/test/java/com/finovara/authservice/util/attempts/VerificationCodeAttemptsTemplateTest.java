@@ -121,7 +121,7 @@ class VerificationCodeAttemptsTemplateTest {
         }
 
         @Test
-        void shouldRejectAtLimitWithoutIncrementingAgain() {
+        void shouldRejectAtLimitWithoutIncrementingAgainWhenAttemptsAreExhausted() {
             when(attemptsHandler.getAttemptsExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
             when(attemptsHandler.getCurrentAttempts()).thenReturn(3);
 
