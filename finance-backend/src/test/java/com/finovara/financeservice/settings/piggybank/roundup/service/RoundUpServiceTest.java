@@ -29,8 +29,12 @@ import java.math.BigDecimal;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class RoundUpServiceTest {
@@ -83,7 +87,7 @@ class RoundUpServiceTest {
     class SaveRoundUp {
         @ParameterizedTest
         @ValueSource(booleans = {true, false})
-        void shouldSaveRoundUp(boolean active) {
+        void shouldSaveRoundUpWhenSettingsAreProvided(boolean active) {
             RoundUpDto dto = new RoundUpDto(active, null);
 
             roundUpService.saveRoundUpPiggyBank(userId, piggyBankId, dto);
@@ -96,7 +100,7 @@ class RoundUpServiceTest {
     class GetRoundUp {
         @ParameterizedTest
         @ValueSource(booleans = {true, false})
-        void shouldReturnRoundUp(boolean active) {
+        void shouldReturnRoundUpSettingsWhenPiggyBankExists(boolean active) {
             piggyBank.getSettings().setRoundUpActive(active);
 
             when(piggyBankManagerService.getPiggyBankByUserIdOrThrow(piggyBankId, userId)).thenReturn(piggyBank);
