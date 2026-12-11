@@ -35,7 +35,7 @@ class WeeklyFinanceDigestReportMapperTest {
     class ToDto {
 
         @Test
-        void shouldMapAllExpenseFieldsCorrectly() {
+        void shouldMapExpenseFieldsWhenExpenseDataIsProvided() {
             ExpenseSummary expenseSummary = new ExpenseSummary(new BigDecimal("100"), "FOOD", new BigDecimal("60"), "FOOD", LocalDate.of(2026, 8, 11), 3, new BigDecimal("25"));
             RevenueSummary revenueSummary = new RevenueSummary(new BigDecimal("300"), "SALARY", new BigDecimal("300"), "SALARY", LocalDate.of(2026, 8, 12));
 
@@ -54,7 +54,7 @@ class WeeklyFinanceDigestReportMapperTest {
         }
 
         @Test
-        void shouldMapAllRevenueFieldsCorrectly() {
+        void shouldMapRevenueFieldsWhenRevenueDataIsProvided() {
             ExpenseSummary expenseSummary = new ExpenseSummary(new BigDecimal("100"), "FOOD", new BigDecimal("60"), "FOOD", LocalDate.of(2026, 8, 11), 3, new BigDecimal("25"));
             RevenueSummary revenueSummary = new RevenueSummary(new BigDecimal("300"), "SALARY", new BigDecimal("300"), "SALARY", LocalDate.of(2026, 8, 12));
 
@@ -68,7 +68,7 @@ class WeeklyFinanceDigestReportMapperTest {
         }
 
         @Test
-        void shouldCalculateSavedMoneyAsRevenuesMinusExpenses() {
+        void shouldCalculateSavedMoneyWhenRevenueAndExpenseTotalsAreProvided() {
             ExpenseSummary expenseSummary = new ExpenseSummary(new BigDecimal("100"), "FOOD", BigDecimal.ZERO, null, null, 0, BigDecimal.ZERO);
             RevenueSummary revenueSummary = new RevenueSummary(new BigDecimal("300"), "SALARY", BigDecimal.ZERO, null, null);
 
@@ -88,7 +88,7 @@ class WeeklyFinanceDigestReportMapperTest {
         }
 
         @Test
-        void shouldCopyPiggyBankSummaryFieldsCorrectly() {
+        void shouldCopyPiggyBankSummaryFieldsWhenMappingReport() {
             ExpenseSummary expenseSummary = new ExpenseSummary(BigDecimal.ZERO, null, BigDecimal.ZERO, null, null, 0, BigDecimal.ZERO);
             RevenueSummary revenueSummary = new RevenueSummary(BigDecimal.ZERO, null, BigDecimal.ZERO, null, null);
 
@@ -102,7 +102,7 @@ class WeeklyFinanceDigestReportMapperTest {
         }
 
         @Test
-        void shouldMapNullTopCategoriesAsNull() {
+        void shouldMapTopCategoriesAsNullWhenInputCategoriesAreNull() {
             ExpenseSummary expenseSummary = new ExpenseSummary(BigDecimal.ZERO, null, BigDecimal.ZERO, null, null, 0, BigDecimal.ZERO);
             RevenueSummary revenueSummary = new RevenueSummary(BigDecimal.ZERO, null, BigDecimal.ZERO, null, null);
 
@@ -115,7 +115,7 @@ class WeeklyFinanceDigestReportMapperTest {
         }
 
         @Test
-        void shouldMapWeekStartAndWeekEndCorrectly() {
+        void shouldMapWeekBoundariesWhenWeekDatesAreProvided() {
             ExpenseSummary expenseSummary = new ExpenseSummary(BigDecimal.ZERO, null, BigDecimal.ZERO, null, null, 0, BigDecimal.ZERO);
             RevenueSummary revenueSummary = new RevenueSummary(BigDecimal.ZERO, null, BigDecimal.ZERO, null, null);
 
@@ -126,7 +126,7 @@ class WeeklyFinanceDigestReportMapperTest {
         }
 
         @Test
-        void shouldMapUserIdCorrectly() {
+        void shouldMapUserIdWhenReportDataIsProvided() {
             ExpenseSummary expenseSummary = new ExpenseSummary(BigDecimal.ZERO, null, BigDecimal.ZERO, null, null, 0, BigDecimal.ZERO);
             RevenueSummary revenueSummary = new RevenueSummary(BigDecimal.ZERO, null, BigDecimal.ZERO, null, null);
 
