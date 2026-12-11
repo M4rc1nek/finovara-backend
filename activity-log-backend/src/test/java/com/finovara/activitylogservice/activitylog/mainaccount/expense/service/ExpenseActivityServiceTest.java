@@ -25,10 +25,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ExpenseActivityServiceTest {
@@ -54,7 +59,7 @@ class ExpenseActivityServiceTest {
     class FilterExpenseActivity {
 
         @Test
-        void shouldFilterExpensesUsingCreatedDateRange() {
+        void shouldReturnFilteredExpensesWhenMatchingActivitiesExist() {
             ExpenseActivityFilterDto filter = new ExpenseActivityFilterDto(
                     ExpenseActivityType.ADDED_EXPENSE,
                     new BigDecimal("100.00"),
@@ -79,8 +84,29 @@ class ExpenseActivityServiceTest {
 
             List<ExpenseActivityDto> result = expenseActivityService.filterExpenseActivity(USER_ID, filter, 1);
 
-            assertThat(result).containsExactly(dto);
-            verify(expenseActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class));
+            ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+            verify(expenseActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), pageableCaptor.capture());
+            assertEquals(List.of(dto), result);
+            assertEquals(1, pageableCaptor.getValue().getPageNumber());
+            assertEquals(10, pageableCaptor.getValue().getPageSize());
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoExpensesMatchFilter() {
+            ExpenseActivityFilterDto filter = new ExpenseActivityFilterDto(null, null, null, null, null, null);
+            when(expenseActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(null), any(Pageable.class))).thenReturn(List.of());
+
+            List<ExpenseActivityDto> result = expenseActivityService.filterExpenseActivity(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(expenseActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            ExpenseActivityFilterDto filter = new ExpenseActivityFilterDto(null, null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class, () -> expenseActivityService.filterExpenseActivity(USER_ID, filter, -1));
         }
     }
 
@@ -88,7 +114,7 @@ class ExpenseActivityServiceTest {
     class DeleteByUserId {
 
         @Test
-        void shouldDeleteUserActivitiesWhenUserIdIsValid() {
+        void shouldDeleteActivitiesWhenUserIdHasActivities() {
             expenseActivityService.deleteByUserId(USER_ID);
 
             verify(expenseActivityRepository).findAllByUserId(USER_ID);
@@ -100,7 +126,7 @@ class ExpenseActivityServiceTest {
     class HandleEvent {
 
         @Test
-        void shouldBuildEntityAndSaveViaRepository() {
+        void shouldSaveActivityWithEventValues() {
             ExpenseActivityEvent event = new ExpenseActivityEvent(
                     USER_ID,
                     ExpenseActivityType.EDITED_EXPENSE,
@@ -117,13 +143,13 @@ class ExpenseActivityServiceTest {
             verify(expenseActivityRepository).save(captor.capture());
 
             ExpenseActivity activity = captor.getValue();
-            assertThat(activity.getUserId()).isEqualTo(USER_ID);
-            assertThat(activity.getType()).isEqualTo(event.type());
-            assertThat(activity.getAmount()).isEqualByComparingTo(event.amount());
-            assertThat(activity.getCategory()).isEqualTo(event.category());
-            assertThat(activity.getPreviousAmount()).isEqualByComparingTo(event.previousAmount());
-            assertThat(activity.getPreviousCategory()).isEqualTo(event.previousCategory());
-            assertThat(activity.getCreatedAt()).isEqualTo(OCCURRED_AT);
+            assertEquals(USER_ID, activity.getUserId());
+            assertEquals(event.type(), activity.getType());
+            assertEquals(event.amount(), activity.getAmount());
+            assertEquals(event.category(), activity.getCategory());
+            assertEquals(event.previousAmount(), activity.getPreviousAmount());
+            assertEquals(event.previousCategory(), activity.getPreviousCategory());
+            assertEquals(OCCURRED_AT, activity.getCreatedAt());
         }
     }
 
@@ -131,7 +157,7 @@ class ExpenseActivityServiceTest {
     class GetExpenseActivity {
 
         @Test
-        void shouldReturnMappedActivities() {
+        void shouldReturnMappedActivitiesWhenUserHasActivities() {
             ExpenseActivity activity = ExpenseActivity.builder().userId(USER_ID).build();
             ExpenseActivityDto dto = new ExpenseActivityDto(
                     ExpenseActivityType.ADDED_EXPENSE,
@@ -147,7 +173,7 @@ class ExpenseActivityServiceTest {
 
             List<ExpenseActivityDto> result = expenseActivityService.getExpenseActivity(USER_ID, SortType.NEWEST, 1);
 
-            assertThat(result).containsExactly(dto);
+            assertEquals(List.of(dto), result);
             verify(expenseActivityRepository).findByUserId(eq(USER_ID), any(Pageable.class));
             verify(expenseActivityMapper).mapToExpenseActivity(activity);
         }
@@ -158,8 +184,13 @@ class ExpenseActivityServiceTest {
 
             List<ExpenseActivityDto> result = expenseActivityService.getExpenseActivity(USER_ID, SortType.OLDEST, 1);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
             verifyNoInteractions(expenseActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            assertThrows(IllegalArgumentException.class, () -> expenseActivityService.getExpenseActivity(USER_ID, SortType.NEWEST, -1));
         }
     }
 }
