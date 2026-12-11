@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Map;
@@ -30,17 +31,17 @@ class EmailNotifierTest {
     @Mock
     private EmailNotificationTemplate type;
 
+    @InjectMocks
     private EmailNotifier emailNotifier;
-
-    @BeforeEach
-    void setUp() {
-        emailNotifier = new EmailNotifier(emailTemplateService);
-        when(type.getSubject()).thenReturn(SUBJECT);
-        when(type.getTemplatePath()).thenReturn(TEMPLATE_PATH);
-    }
 
     @Nested
     class Send {
+
+        @BeforeEach
+        void setUp() {
+            when(type.getSubject()).thenReturn(SUBJECT);
+            when(type.getTemplatePath()).thenReturn(TEMPLATE_PATH);
+        }
 
         @Test
         void shouldCallEmailTemplateServiceWithCorrectArgumentsWhenSendIsInvoked() {
