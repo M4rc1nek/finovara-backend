@@ -4,10 +4,12 @@ import com.finovara.financeservice.trash.dto.TrashFilterDto;
 import com.finovara.financeservice.trash.dto.TrashItemDto;
 import com.finovara.financeservice.trash.model.TrashItem;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -43,14 +45,17 @@ public interface TrashItemRepository extends JpaRepository<TrashItem, Long> {
     List<TrashItemDto> findFilteredForUser(Long userId, TrashFilterDto filter, LocalDate deletedAt, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT i FROM TrashItem i WHERE i.userId = :userId ORDER BY i.id")
     List<TrashItem> findAllForUserForUpdate(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT i FROM TrashItem i ORDER BY i.id")
     List<TrashItem> findAllForUpdate();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT i FROM TrashItem i WHERE i.id = :id AND i.userId = :userId")
     Optional<TrashItem> findByIdAndUserIdForUpdate(Long id, Long userId);
 
