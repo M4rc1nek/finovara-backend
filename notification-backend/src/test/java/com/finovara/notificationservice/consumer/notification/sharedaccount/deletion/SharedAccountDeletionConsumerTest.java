@@ -5,20 +5,22 @@ import com.finovara.contracts.mainaccount.notification.NotificationType;
 import com.finovara.notificationservice.consumer.notification.sharedaccount.deletion.SharedAccountDeletionConsumer;
 import com.finovara.notificationservice.notification.NotificationPersistenceService;
 import com.finovara.notificationservice.notification.dto.sharedaccount.deletion.SharedAccountDeletedDto;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.ArgumentMatchers;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,65 +32,62 @@ class SharedAccountDeletionConsumerTest {
     @Mock
     private NotificationSharedAccountDeletedEvent event;
 
+    @InjectMocks
     private SharedAccountDeletionConsumer consumer;
 
-    @BeforeEach
-    void setUp() {
-        consumer = new SharedAccountDeletionConsumer(notificationPersistenceService);
-    }
+    @Nested
+    class Handle {
 
-    @Test
-    void shouldSaveNotificationWhenEventIsReceived() {
-        Long recipientUserId = 101L;
-        String deletedByUsername = "test_user";
+        @Test
+        void shouldSaveNotificationWhenEventIsReceived() {
+            Long recipientUserId = 101L;
+            String deletedByUsername = "test_user";
 
-        when(event.recipientUserId()).thenReturn(recipientUserId);
-        when(event.deletedByUsername()).thenReturn(deletedByUsername);
+            when(event.recipientUserId()).thenReturn(recipientUserId);
+            when(event.deletedByUsername()).thenReturn(deletedByUsername);
 
-        consumer.handle(event);
+            consumer.handle(event);
 
-        ArgumentCaptor<SharedAccountDeletedDto> dtoCaptor = ArgumentCaptor.forClass(SharedAccountDeletedDto.class);
+            ArgumentCaptor<SharedAccountDeletedDto> dtoCaptor = ArgumentCaptor.forClass(SharedAccountDeletedDto.class);
 
-        verify(notificationPersistenceService, times(1)).save(eq(recipientUserId), dtoCaptor.capture());
+            verify(notificationPersistenceService).save(eq(recipientUserId), dtoCaptor.capture());
 
-        SharedAccountDeletedDto capturedDto = dtoCaptor.getValue();
-        assertThat(capturedDto.type()).isEqualTo(NotificationType.SHARED_ACCOUNT_DELETED);
-        assertThat(capturedDto.deletedByUsername()).isEqualTo(deletedByUsername);
-        assertThat(capturedDto.createdAt()).isBeforeOrEqualTo(LocalDateTime.now());
-    }
+            SharedAccountDeletedDto capturedDto = dtoCaptor.getValue();
+            assertThat(capturedDto.type()).isEqualTo(NotificationType.SHARED_ACCOUNT_DELETED);
+            assertThat(capturedDto.deletedByUsername()).isEqualTo(deletedByUsername);
+            assertThat(capturedDto.createdAt()).isBeforeOrEqualTo(LocalDateTime.now());
+        }
 
-    @Test
-    void shouldHandleNullValuesInEvent() {
-        when(event.recipientUserId()).thenReturn(null);
-        when(event.deletedByUsername()).thenReturn(null);
+        @Test
+        void shouldHandleNullValuesInEvent() {
+            when(event.recipientUserId()).thenReturn(null);
+            when(event.deletedByUsername()).thenReturn(null);
 
-        consumer.handle(event);
+            consumer.handle(event);
 
-        ArgumentCaptor<SharedAccountDeletedDto> dtoCaptor = ArgumentCaptor.forClass(SharedAccountDeletedDto.class);
+            ArgumentCaptor<SharedAccountDeletedDto> dtoCaptor = ArgumentCaptor.forClass(SharedAccountDeletedDto.class);
 
-        verify(notificationPersistenceService, times(1)).save(eq(null), dtoCaptor.capture());
+            verify(notificationPersistenceService).save(eq(null), dtoCaptor.capture());
 
-        SharedAccountDeletedDto capturedDto = dtoCaptor.getValue();
-        assertThat(capturedDto.type()).isEqualTo(NotificationType.SHARED_ACCOUNT_DELETED);
-        assertThat(capturedDto.deletedByUsername()).isNull();
-    }
+            SharedAccountDeletedDto capturedDto = dtoCaptor.getValue();
+            assertThat(capturedDto.type()).isEqualTo(NotificationType.SHARED_ACCOUNT_DELETED);
+            assertThat(capturedDto.deletedByUsername()).isNull();
+        }
 
-    @Test
-    void shouldProcessMultipleEventsIndependently() {
-        Long userId1 = 1L;
-        String user1 = "user_one";
-        Long userId2 = 2L;
-        String user2 = "user_two";
+        @Test
+        void shouldProcessMultipleEventsIndependently() {
+            Long userId1 = 1L;
+            String user1 = "user_one";
+            Long userId2 = 2L;
+            String user2 = "user_two";
 
-        when(event.recipientUserId()).thenReturn(userId1).thenReturn(userId2);
-        when(event.deletedByUsername()).thenReturn(user1).thenReturn(user2);
+            when(event.recipientUserId()).thenReturn(userId1).thenReturn(userId2);
+            when(event.deletedByUsername()).thenReturn(user1).thenReturn(user2);
 
-        consumer.handle(event);
-        consumer.handle(event);
+            consumer.handle(event);
+            consumer.handle(event);
 
-        verify(notificationPersistenceService, times(2)).save(
-                ArgumentMatchers.anyLong(),
-                ArgumentMatchers.any(SharedAccountDeletedDto.class)
-        );
+            verify(notificationPersistenceService, times(2)).save(anyLong(), any(SharedAccountDeletedDto.class));
+        }
     }
 }
