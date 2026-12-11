@@ -3,10 +3,12 @@ package com.finovara.financeservice.settings.finances.recurring.repository;
 import com.finovara.contracts.util.model.RecurringType;
 import com.finovara.financeservice.settings.finances.recurring.model.RecurringSettings;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -35,6 +37,7 @@ public interface RecurringSettingsRepository extends JpaRepository<RecurringSett
     List<Long> findDueSettingsIds(LocalDate today, Long lastProcessedSettingsId, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     @Query("""
                 SELECT recurringSettings FROM RecurringSettings recurringSettings
                 WHERE recurringSettings.id = :settingsId
@@ -45,12 +48,14 @@ public interface RecurringSettingsRepository extends JpaRepository<RecurringSett
     Optional<RecurringSettings> findDueByIdForUpdateSkipLocked(Long settingsId, LocalDate today);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT recurringSettings FROM RecurringSettings recurringSettings WHERE recurringSettings.id = :settingsId")
     Optional<RecurringSettings> findByIdForUpdate(Long settingsId);
 
     Optional<RecurringSettings> findByUserIdAndType(Long userId, RecurringType type);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("""
                 SELECT recurringSettings FROM RecurringSettings recurringSettings
                 WHERE recurringSettings.userId = :userId AND recurringSettings.type = :type
@@ -60,6 +65,7 @@ public interface RecurringSettingsRepository extends JpaRepository<RecurringSett
     Optional<RecurringSettings> findByUserIdAndPiggyBankId(Long userId, Long piggyBankId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("""
                 SELECT recurringSettings FROM RecurringSettings recurringSettings
                 WHERE recurringSettings.userId = :userId AND recurringSettings.piggyBankId = :piggyBankId
@@ -67,6 +73,7 @@ public interface RecurringSettingsRepository extends JpaRepository<RecurringSett
     Optional<RecurringSettings> findByUserIdAndPiggyBankIdForUpdate(Long userId, Long piggyBankId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("""
                 SELECT recurringSettings FROM RecurringSettings recurringSettings
                 WHERE recurringSettings.piggyBankId IN :piggyBankIds
