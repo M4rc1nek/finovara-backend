@@ -1,6 +1,7 @@
 package com.finovara.activitylogservice.activitylog.mainaccount.wallet.scheduler;
 
 import com.finovara.activitylogservice.activitylog.mainaccount.wallet.processor.WalletStatusActivityProcessor;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -18,10 +19,14 @@ class WalletStatusActivitySchedulerTest {
     @InjectMocks
     private WalletStatusActivityScheduler scheduler;
 
-    @Test
-    void shouldDelegateDeletionToProcessor() {
-        scheduler.deleteWalletStatusActivities();
+    @Nested
+    class DeleteWalletStatusActivities {
 
-        verify(walletStatusActivityProcessor).deleteWalletStatusActivities();
+        @Test
+        void shouldDelegateDeletionToProcessor() {
+            scheduler.deleteWalletStatusActivities();
+
+            verify(walletStatusActivityProcessor).deleteWalletStatusActivities();
+        }
     }
 }
