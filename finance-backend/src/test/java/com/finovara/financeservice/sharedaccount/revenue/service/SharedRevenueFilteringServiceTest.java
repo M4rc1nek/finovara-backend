@@ -10,6 +10,7 @@ import com.finovara.financeservice.sharedaccount.revenue.model.SharedRevenue;
 import com.finovara.financeservice.sharedaccount.revenue.repository.SharedRevenueRepository;
 import com.finovara.financeservice.util.sharedaccount.SharedUsernameResolver;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -57,34 +58,38 @@ class SharedRevenueFilteringServiceTest {
         ReflectionTestUtils.setField(service, "pageSize", PAGE_SIZE);
     }
 
-    @Test
-    void shouldFilterAndMapRevenuesByFieldsAndMemberRole() {
-        RevenueCategory category = RevenueCategory.values()[0];
-        BigDecimal amount = BigDecimal.TEN;
-        LocalDate date = LocalDate.now();
-        SharedRevenue revenue = SharedRevenue.builder().createdByUserId(MEMBER_ID).build();
-        when(participantsService.getParticipants(USER_ID)).thenReturn(participants);
-        when(participants.memberId()).thenReturn(MEMBER_ID);
-        when(sharedRevenueRepository.findFilteredRevenues(USER_ID, MEMBER_ID, category, amount, date, "salary",
-                PageRequest.of(2, PAGE_SIZE))).thenReturn(List.of(revenue));
-        when(usernameResolver.resolve(Set.of(MEMBER_ID))).thenReturn(Map.of(MEMBER_ID, "member"));
-        when(sharedRevenueMapper.mapToDto(revenue, "member")).thenReturn(revenueDto);
+    @Nested
+    class FilterRevenues {
 
-        List<SharedRevenueDto> result = service.filterRevenues(USER_ID, category, amount, date, "salary", SharedRole.MEMBER, 2);
+        @Test
+        void shouldFilterAndMapRevenuesWhenMemberRoleIsSelected() {
+            RevenueCategory category = RevenueCategory.values()[0];
+            BigDecimal amount = BigDecimal.TEN;
+            LocalDate date = LocalDate.now();
+            SharedRevenue revenue = SharedRevenue.builder().createdByUserId(MEMBER_ID).build();
+            when(participantsService.getParticipants(USER_ID)).thenReturn(participants);
+            when(participants.memberId()).thenReturn(MEMBER_ID);
+            when(sharedRevenueRepository.findFilteredRevenues(USER_ID, MEMBER_ID, category, amount, date, "salary",
+                    PageRequest.of(2, PAGE_SIZE))).thenReturn(List.of(revenue));
+            when(usernameResolver.resolve(Set.of(MEMBER_ID))).thenReturn(Map.of(MEMBER_ID, "member"));
+            when(sharedRevenueMapper.mapToDto(revenue, "member")).thenReturn(revenueDto);
 
-        assertEquals(List.of(revenueDto), result);
-    }
+            List<SharedRevenueDto> result = service.filterRevenues(USER_ID, category, amount, date, "salary", SharedRole.MEMBER, 2);
 
-    @Test
-    void shouldNotResolveParticipantsWhenRoleIsNotSpecified() {
-        when(sharedRevenueRepository.findFilteredRevenues(USER_ID, null, null, null, null, null,
-                PageRequest.of(0, PAGE_SIZE))).thenReturn(List.of());
+            assertEquals(List.of(revenueDto), result);
+        }
 
-        List<SharedRevenueDto> result = service.filterRevenues(USER_ID, null, null, null, null, null, 0);
+        @Test
+        void shouldSkipParticipantLookupWhenRoleIsNotSpecified() {
+            when(sharedRevenueRepository.findFilteredRevenues(USER_ID, null, null, null, null, null,
+                    PageRequest.of(0, PAGE_SIZE))).thenReturn(List.of());
 
-        assertEquals(List.of(), result);
-        verify(sharedRevenueRepository).findFilteredRevenues(USER_ID, null, null, null, null, null,
-                PageRequest.of(0, PAGE_SIZE));
-        verifyNoInteractions(participantsService);
+            List<SharedRevenueDto> result = service.filterRevenues(USER_ID, null, null, null, null, null, 0);
+
+            assertEquals(List.of(), result);
+            verify(sharedRevenueRepository).findFilteredRevenues(USER_ID, null, null, null, null, null,
+                    PageRequest.of(0, PAGE_SIZE));
+            verifyNoInteractions(participantsService);
+        }
     }
 }
