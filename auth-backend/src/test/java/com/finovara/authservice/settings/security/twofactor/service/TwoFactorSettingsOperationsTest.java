@@ -58,7 +58,7 @@ class TwoFactorSettingsOperationsTest {
     class GetTwoFactorStatus {
 
     @Test
-    void shouldLoadTwoFactorStatusUsingDto() {
+    void shouldLoadTwoFactorStatusUsingDtoWhenSettingsAreAvailable() {
         when(userRepository.findTwoFactorStatusByUserId(USER_ID))
                 .thenReturn(Optional.of(new TwoFactorStatusDto(true, "hash-1\nhash-2")));
         when(codeVerificationService.getRemainingRecoveryCodeCount("hash-1\nhash-2")).thenReturn(2);
@@ -71,7 +71,7 @@ class TwoFactorSettingsOperationsTest {
     class UpdateTwoFactorSettings {
 
     @Test
-    void shouldPublishEnabledActivityAfterValidCode() {
+    void shouldPublishEnabledActivityAfterValidCodeWhenEnablingTwoFactor() {
         stubSettings(false, null, "encrypted-pending-secret", LocalDateTime.now().plusMinutes(5));
         when(authenticatorCredentialService.decryptAuthenticatorSecret("encrypted-pending-secret")).thenReturn(SECRET);
         when(codeVerificationService.verifyAuthenticatorCode(any(SecuritySettings.class), eq(SECRET), eq(CODE))).thenReturn(true);
@@ -85,7 +85,7 @@ class TwoFactorSettingsOperationsTest {
     }
 
     @Test
-    void shouldPublishDisabledActivityAfterValidCode() {
+    void shouldPublishDisabledActivityAfterValidCodeWhenDisablingTwoFactor() {
         stubSettings(true, "encrypted-secret", null, null);
         when(codeVerificationService.isLocked(any(SecuritySettings.class))).thenReturn(false);
         when(authenticatorCredentialService.decryptAuthenticatorSecret("encrypted-secret")).thenReturn(SECRET);
