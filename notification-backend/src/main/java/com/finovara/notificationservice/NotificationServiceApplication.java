@@ -17,7 +17,7 @@ import java.util.TimeZone;
 @EnableAspectJAutoProxy
 @EnableJpaRepositories(basePackages = {"com.finovara.notificationservice", "com.finovara.contracts.outbox"})
 @EntityScan(basePackages = {"com.finovara.notificationservice", "com.finovara.contracts.outbox"})
-@SpringBootApplication(scanBasePackages = {"com.finovara.notificationservice", "com.finovara.contracts.outbox", "com.finovara.contracts.user.authorization.additionalcode.resolver", "com.finovara.contracts.logging"})
+@SpringBootApplication(scanBasePackages = {"com.finovara.notificationservice", "com.finovara.contracts.outbox", "com.finovara.contracts.user.authorization.additionalcode.resolver", "com.finovara.contracts.logging", "com.finovara.contracts.exception.lock"})
 public class NotificationServiceApplication {
 
     public static void main(String[] args) {
