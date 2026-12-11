@@ -118,15 +118,17 @@ public interface RevenueRepository extends JpaRepository<Revenue, Long> {
     List<Long> findUserIdsWithActiveRevenues();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT r FROM Revenue r WHERE r.userId IN :userIds AND r.deletedAt IS NULL ORDER BY r.userId, r.id")
     List<Revenue> findAllActiveByUserIdInForUpdate(List<Long> userIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT r FROM Revenue r WHERE r.id = :id AND r.userId = :userId AND r.deletedAt IS NOT NULL")
     Optional<Revenue> findTrashedByIdAndUserIdForUpdate(Long id, Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT revenue FROM Revenue revenue WHERE revenue.id IN :ids AND revenue.deletedAt IS NOT NULL ORDER BY revenue.id")
-    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
     List<Revenue> findAllByIdInAndDeletedAtIsNotNullForUpdate(List<Long> ids);
 }
