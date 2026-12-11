@@ -2,6 +2,7 @@ package com.finovara.financeservice.util.sharedaccount;
 
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,23 +27,27 @@ class SharedUsernameResolverTest {
     @InjectMocks
     private SharedUsernameResolver resolver;
 
-    @Test
-    void shouldLoadDistinctUsernamesWithOneBatchRequest() {
-        when(authBackendClient.getUserSessions(List.of(1L, 2L))).thenReturn(List.of(
-                new UserDataDto(1L, "owner", "owner@example.com", null),
-                new UserDataDto(2L, "member", "member@example.com", null)
-        ));
+    @Nested
+    class Resolve {
 
-        Map<Long, String> result = resolver.resolve(List.of(1L, 2L, 1L));
+        @Test
+        void shouldLoadDistinctUsernamesWhenIdsContainDuplicates() {
+            when(authBackendClient.getUserSessions(List.of(1L, 2L))).thenReturn(List.of(
+                    new UserDataDto(1L, "owner", "owner@example.com", null),
+                    new UserDataDto(2L, "member", "member@example.com", null)
+            ));
 
-        assertEquals(Map.of(1L, "owner", 2L, "member"), result);
-        verify(authBackendClient).getUserSessions(List.of(1L, 2L));
-    }
+            Map<Long, String> result = resolver.resolve(List.of(1L, 2L, 1L));
 
-    @Test
-    void shouldNotCallAuthBackendForEmptyIdCollection() {
-        assertEquals(Map.of(), resolver.resolve(Set.of()));
+            assertEquals(Map.of(1L, "owner", 2L, "member"), result);
+            verify(authBackendClient).getUserSessions(List.of(1L, 2L));
+        }
 
-        verifyNoInteractions(authBackendClient);
+        @Test
+        void shouldNotCallAuthBackendWhenIdCollectionIsEmpty() {
+            assertEquals(Map.of(), resolver.resolve(Set.of()));
+
+            verifyNoInteractions(authBackendClient);
+        }
     }
 }

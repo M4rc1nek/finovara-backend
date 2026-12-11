@@ -8,6 +8,7 @@ import com.finovara.financeservice.settings.piggybank.autopayments.model.PiggyBa
 import com.finovara.financeservice.wallet.model.Wallet;
 import com.finovara.financeservice.wallet.service.WalletService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,11 +18,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(MockitoExtension.class)
 class AutoPaymentsCoreTest {
@@ -51,85 +52,88 @@ class AutoPaymentsCoreTest {
     }
 
 
-    @Test
-    void shouldApplyFullAmount() {
-        autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.APPLY);
+    @Nested
+    class Process {
 
-        assertThat(piggyBank.getAmount()).isEqualByComparingTo("300");
-        assertThat(wallet.getBalance()).isEqualByComparingTo("300");
+        @Test
+        void shouldApplyFullAmountWhenWalletHasSufficientBalance() {
+            autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.APPLY);
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_BY_SETTING);
-    }
+            assertEquals(0, piggyBank.getAmount().compareTo(new BigDecimal("300")));
+            assertEquals(0, wallet.getBalance().compareTo(new BigDecimal("300")));
 
-    @Test
-    void shouldApplyOnlyAvailableBalance() {
-        wallet.withdraw(BigDecimal.valueOf(450));
+            ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
+            verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
+            assertEquals(PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
+        }
 
-        autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.APPLY);
+        @Test
+        void shouldApplyOnlyAvailableBalanceWhenWalletBalanceIsInsufficient() {
+            wallet.withdraw(BigDecimal.valueOf(450));
 
-        assertThat(piggyBank.getAmount()).isEqualByComparingTo("150");
-        assertThat(wallet.getBalance()).isEqualByComparingTo("0");
+            autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.APPLY);
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_BY_SETTING);
-    }
+            assertEquals(0, piggyBank.getAmount().compareTo(new BigDecimal("150")));
+            assertEquals(0, wallet.getBalance().compareTo(BigDecimal.ZERO));
 
-    @Test
-    void shouldApplyZeroWhenWalletEmpty() {
-        wallet.withdraw(BigDecimal.valueOf(500));
+            ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
+            verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
+            assertEquals(PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
+        }
 
-        autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.APPLY);
+        @Test
+        void shouldApplyZeroWhenWalletIsEmpty() {
+            wallet.withdraw(BigDecimal.valueOf(500));
 
-        assertThat(piggyBank.getAmount()).isEqualByComparingTo("100");
-        assertThat(wallet.getBalance()).isEqualByComparingTo("0");
+            autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.APPLY);
 
-        verifyNoInteractions(outboxService, walletService);
-    }
+            assertEquals(0, piggyBank.getAmount().compareTo(new BigDecimal("100")));
+            assertEquals(0, wallet.getBalance().compareTo(BigDecimal.ZERO));
 
+            verifyNoInteractions(outboxService, walletService);
+        }
 
-    @Test
-    void shouldRollbackFullAmount() {
-        autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(50), PiggyBankAutomationMode.ROLLBACK);
+        @Test
+        void shouldRollbackFullAmountWhenPiggyBankHasSufficientBalance() {
+            autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(50), PiggyBankAutomationMode.ROLLBACK);
 
-        assertThat(piggyBank.getAmount()).isEqualByComparingTo("50");
-        assertThat(wallet.getBalance()).isEqualByComparingTo("550");
+            assertEquals(0, piggyBank.getAmount().compareTo(new BigDecimal("50")));
+            assertEquals(0, wallet.getBalance().compareTo(new BigDecimal("550")));
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING);
-    }
+            ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
+            verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
+            assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
+        }
 
-    @Test
-    void shouldRollbackOnlyAvailableInPiggyBank() {
-        autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.ROLLBACK);
+        @Test
+        void shouldRollbackOnlyAvailableAmountWhenRequestedAmountExceedsPiggyBankBalance() {
+            autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.ROLLBACK);
 
-        assertThat(piggyBank.getAmount()).isEqualByComparingTo("0");
-        assertThat(wallet.getBalance()).isEqualByComparingTo("600");
+            assertEquals(0, piggyBank.getAmount().compareTo(BigDecimal.ZERO));
+            assertEquals(0, wallet.getBalance().compareTo(new BigDecimal("600")));
 
-        ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
-        verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertThat(eventCaptor.getValue().type()).isEqualTo(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING);
-    }
+            ArgumentCaptor<PiggyBankActivityEvent> eventCaptor = ArgumentCaptor.forClass(PiggyBankActivityEvent.class);
+            verify(outboxService).save(eq("PiggyBank"), eq("2"), eq("piggybank.transaction.created"), eventCaptor.capture());
+            assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING, eventCaptor.getValue().type());
+        }
 
-    @Test
-    void shouldRollbackZeroWhenPiggyBankEmpty() {
-        piggyBank.setAmount(BigDecimal.ZERO);
+        @Test
+        void shouldRollbackZeroWhenPiggyBankIsEmpty() {
+            piggyBank.setAmount(BigDecimal.ZERO);
 
-        autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.ROLLBACK);
+            autoPaymentsCore.process(USER_ID, piggyBank, wallet, BigDecimal.valueOf(200), PiggyBankAutomationMode.ROLLBACK);
 
-        assertThat(piggyBank.getAmount()).isEqualByComparingTo("0");
-        assertThat(wallet.getBalance()).isEqualByComparingTo("500");
+            assertEquals(0, piggyBank.getAmount().compareTo(BigDecimal.ZERO));
+            assertEquals(0, wallet.getBalance().compareTo(new BigDecimal("500")));
 
-        verifyNoInteractions(outboxService, walletService);
-    }
+            verifyNoInteractions(outboxService, walletService);
+        }
 
-    @Test
-    void shouldRejectNegativeAutomationAmount() {
-        assertThrows(IllegalArgumentException.class,
-                () -> autoPaymentsCore.process(USER_ID, piggyBank, wallet,
-                        BigDecimal.valueOf(-1), PiggyBankAutomationMode.APPLY));
+        @Test
+        void shouldThrowExceptionWhenAutomationAmountIsNegative() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> autoPaymentsCore.process(USER_ID, piggyBank, wallet,
+                            BigDecimal.valueOf(-1), PiggyBankAutomationMode.APPLY));
+        }
     }
 }

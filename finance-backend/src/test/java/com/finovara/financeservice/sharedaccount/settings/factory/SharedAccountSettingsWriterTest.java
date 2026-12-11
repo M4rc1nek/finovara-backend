@@ -36,7 +36,7 @@ class SharedAccountSettingsWriterTest {
     class CreateDefault {
 
         @Test
-        void shouldSaveDisabledDefaultsForTheSharedAccount() {
+        void shouldSaveDisabledDefaultsWhenCreatingSharedAccountSettings() {
             writer.createDefault(OWNER_ID, MEMBER_ID);
 
             verify(sharedAccountSettingsRepository).save(settingsCaptor.capture());

@@ -38,7 +38,7 @@ class CountQuantityLimitEmergencyModeTest {
             "true",
             "false"
     })
-    void shouldSetEmergencyModeBasedOnDto(boolean enabled) {
+    void shouldSetEmergencyModeWhenDtoRequestsIt(boolean enabled) {
         CountQuantityLimitEmergencyModeDto dto =
                 new CountQuantityLimitEmergencyModeDto(enabled);
 

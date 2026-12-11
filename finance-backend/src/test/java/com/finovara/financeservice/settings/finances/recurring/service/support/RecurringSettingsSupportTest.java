@@ -166,4 +166,38 @@ class RecurringSettingsSupportTest {
             verifyNoInteractions(outboxService);
         }
     }
+
+    @Nested
+    class UpdateCommonFields {
+
+        @Test
+        void shouldSetDatesAndFirstExecutionWhenSettingsAreEnabled() {
+            RecurringCommonFields fields = new RecurringCommonFields(true, AMOUNT, PERIOD_TYPE, START_DATE, END_DATE);
+
+            support.updateCommonFields(settings, fields);
+
+            verify(settings).setEnable(true);
+            verify(settings).setAmount(AMOUNT);
+            verify(settings).setPeriodType(PERIOD_TYPE);
+            verify(settings).setStartDate(START_DATE);
+            verify(settings).setEndDate(END_DATE);
+            verify(settings).setNextExecutionDate(START_DATE);
+            verifyNoInteractions(outboxService);
+        }
+
+        @Test
+        void shouldClearNextExecutionAndKeepExistingDatesWhenSettingsAreDisabled() {
+            RecurringCommonFields fields = new RecurringCommonFields(false, AMOUNT, PERIOD_TYPE, START_DATE, END_DATE);
+
+            support.updateCommonFields(settings, fields);
+
+            verify(settings).setEnable(false);
+            verify(settings).setAmount(AMOUNT);
+            verify(settings).setPeriodType(PERIOD_TYPE);
+            verify(settings).setNextExecutionDate(null);
+            verify(settings, never()).setStartDate(any(LocalDate.class));
+            verify(settings, never()).setEndDate(any(LocalDate.class));
+            verifyNoInteractions(outboxService);
+        }
+    }
 }

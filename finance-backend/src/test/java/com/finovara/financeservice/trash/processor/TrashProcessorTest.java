@@ -43,7 +43,7 @@ class TrashProcessorTest {
         }
 
         @Test
-        void shouldDeleteSourceEntitiesBeforeTrashMetadata() {
+        void shouldDeleteSourceEntitiesBeforeMetadataWhenDeletingTrash() {
             when(trashItemRepository.findAllForUpdate()).thenReturn(items);
 
             processor.deleteAllTrashes();

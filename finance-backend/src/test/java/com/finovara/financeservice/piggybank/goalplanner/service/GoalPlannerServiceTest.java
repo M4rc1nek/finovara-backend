@@ -65,7 +65,7 @@ class GoalPlannerServiceTest {
     class CreateGoalPlanner {
 
         @Test
-        void shouldDelegateCreationToWriter() {
+        void shouldDelegateCreationWhenWriterIsCalled() {
             when(goalPlannerWriter.createGoalPlanner(USER_ID, goalPlannerDto)).thenReturn(7L);
 
             Long result = service.createGoalPlanner(USER_ID, goalPlannerDto);
@@ -75,7 +75,7 @@ class GoalPlannerServiceTest {
         }
 
         @Test
-        void shouldPropagateCreationFailureFromWriter() {
+        void shouldThrowExceptionWhenWriterFailsDuringCreation() {
             when(goalPlannerWriter.createGoalPlanner(USER_ID, goalPlannerDto))
                     .thenThrow(new RequestedEntityNotFoundException("Piggy bank not found"));
 

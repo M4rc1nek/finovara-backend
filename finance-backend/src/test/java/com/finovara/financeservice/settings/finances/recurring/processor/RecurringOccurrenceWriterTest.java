@@ -89,7 +89,7 @@ class RecurringOccurrenceWriterTest {
         }
 
         @Test
-        void shouldExecuteOneOccurrenceAndAdvanceSchedule() {
+        void shouldExecuteOccurrenceAndAdvanceScheduleWhenOccurrenceIsDue() {
             when(recurringExecutionService.prepareContext(settings)).thenReturn(context);
             when(recurringExecutionService.execute(settings, DATE_1, context))
                     .thenReturn(RecurringExecutionResult.EXECUTED);
@@ -103,7 +103,7 @@ class RecurringOccurrenceWriterTest {
         }
 
         @Test
-        void shouldPersistSkippedProgressAndAdvanceSchedule() {
+        void shouldPersistSkippedProgressWhenAdvancingSchedule() {
             when(recurringExecutionService.prepareContext(settings)).thenReturn(context);
             when(recurringExecutionService.execute(settings, DATE_1, context))
                     .thenReturn(RecurringExecutionResult.SKIPPED);
@@ -180,7 +180,7 @@ class RecurringOccurrenceWriterTest {
     class FinishBatch {
 
         @Test
-        void shouldPublishAggregatedSkippedEventAndClearProgress() {
+        void shouldPublishSkippedEventAndClearProgressWhenScheduleIsExhausted() {
             when(recurringSettingsRepository.findByIdForUpdate(SETTINGS_ID)).thenReturn(Optional.of(settings));
             settings.setPendingSkippedCount(3);
             settings.setPendingLastSkippedDate(DATE_1);

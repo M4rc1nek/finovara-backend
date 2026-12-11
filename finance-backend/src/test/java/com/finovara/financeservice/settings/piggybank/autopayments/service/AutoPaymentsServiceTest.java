@@ -27,10 +27,15 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AutoPaymentsServiceTest {
@@ -77,7 +82,7 @@ class AutoPaymentsServiceTest {
     class CreateAndSaveAutoPayments {
 
         @Test
-        void shouldActivateAutomationWithPercentage() {
+        void shouldActivateAutomationWhenPercentageIsProvided() {
             AutoPaymentsDto dto = new AutoPaymentsDto(true, BigDecimal.valueOf(20), null);
 
             autoPaymentsService.createAutomation(USER_ID, PIGGY_ID, dto);
@@ -86,7 +91,7 @@ class AutoPaymentsServiceTest {
         }
 
         @Test
-        void shouldDeactivateAutomationAndResetPercentage() {
+        void shouldDeactivateAutomationWhenPercentageIsReset() {
             AutoPaymentsDto dto = new AutoPaymentsDto(false, BigDecimal.ZERO, null);
 
             autoPaymentsService.createAutomation(USER_ID, PIGGY_ID, dto);
@@ -95,7 +100,7 @@ class AutoPaymentsServiceTest {
         }
 
         @Test
-        void shouldSaveDisabledAutomationWithZeroPercentage() {
+        void shouldSaveDisabledAutomationWhenPercentageIsZero() {
             AutoPaymentsDto dto = new AutoPaymentsDto(false, BigDecimal.ZERO, null);
 
             autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, dto);
@@ -104,7 +109,7 @@ class AutoPaymentsServiceTest {
         }
 
         @Test
-        void shouldSaveAutomationAndCreateActivity() {
+        void shouldSaveAutomationAndCreateActivityWhenAutomationIsEnabled() {
             AutoPaymentsDto dto = new AutoPaymentsDto(true, BigDecimal.TEN, null);
 
             autoPaymentsService.saveAutoPaymentsPiggyBank(USER_ID, PIGGY_ID, dto);
@@ -127,7 +132,7 @@ class AutoPaymentsServiceTest {
         }
 
         @Test
-        void shouldRejectMissingAutomationActiveFlagAsInvalidInput() {
+        void shouldThrowExceptionWhenAutomationActiveFlagIsMissing() {
             assertThrows(InvalidInputException.class, () -> autoPaymentsService.saveAutoPaymentsPiggyBank(
                     USER_ID, PIGGY_ID, new AutoPaymentsDto(null, BigDecimal.ZERO, null)));
 
@@ -136,7 +141,7 @@ class AutoPaymentsServiceTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"0", "100.01"})
-        void shouldRejectPercentageOutsideAllowedRangeBeforeAuthorization(String percentage) {
+        void shouldThrowExceptionWhenPercentageIsOutsideAllowedRange(String percentage) {
             assertThrows(InvalidInputException.class, () -> autoPaymentsService.saveAutoPaymentsPiggyBank(
                     USER_ID, PIGGY_ID, new AutoPaymentsDto(true, new BigDecimal(percentage), "authorization-code")));
 
@@ -148,7 +153,7 @@ class AutoPaymentsServiceTest {
     class GetAutoPayments {
 
         @Test
-        void shouldReturnAutomationSettings() {
+        void shouldReturnAutomationSettingsWhenPiggyBankExists() {
             PiggyBankSettings settings = new PiggyBankSettings();
             settings.setAutomationActive(true);
             settings.setAutomationPercentage(BigDecimal.valueOf(15));
@@ -192,7 +197,7 @@ class AutoPaymentsServiceTest {
 
         @ParameterizedTest
         @EnumSource(PiggyBankAutomationMode.class)
-        void shouldProcessActivePiggyBank(PiggyBankAutomationMode mode) {
+        void shouldProcessPiggyBankWhenAutomationIsActive(PiggyBankAutomationMode mode) {
             PiggyBankSettings settings = new PiggyBankSettings();
             settings.setAutomationActive(true);
             settings.setAutomationPercentage(BigDecimal.TEN);

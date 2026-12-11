@@ -56,14 +56,14 @@ class TrashMoverServiceTest {
     @Nested
     class MoveExpense {
         @Test
-        void shouldDelegateExpenseMovementToExpenseStrategy() {
+        void shouldDelegateExpenseMovementWhenExpenseStrategySupportsItem() {
             service.moveExpenseToTrash(expense, USER_ID, true);
 
             verify(expenseTrashMover).move(expense, USER_ID, true);
         }
 
         @Test
-        void shouldDelegateBatchExpenseMovementToExpenseStrategy() {
+        void shouldDelegateExpenseBatchWhenExpenseStrategySupportsItems() {
             List<Expense> expenses = List.of(expense);
 
             service.moveExpensesToTrash(expenses);
@@ -75,14 +75,14 @@ class TrashMoverServiceTest {
     @Nested
     class MoveRevenue {
         @Test
-        void shouldDelegateRevenueMovementToRevenueStrategy() {
+        void shouldDelegateRevenueMovementWhenRevenueStrategySupportsItem() {
             service.moveRevenueToTrash(revenue, USER_ID, false);
 
             verify(revenueTrashMover).move(revenue, USER_ID, false);
         }
 
         @Test
-        void shouldDelegateBatchRevenueMovementToRevenueStrategy() {
+        void shouldDelegateRevenueBatchWhenRevenueStrategySupportsItems() {
             List<Revenue> revenues = List.of(revenue);
 
             service.moveRevenuesToTrash(revenues);
@@ -94,21 +94,21 @@ class TrashMoverServiceTest {
     @Nested
     class MoveOtherEntities {
         @Test
-        void shouldDelegateLimitMovementToLimitStrategy() {
+        void shouldDelegateLimitMovementWhenLimitStrategySupportsItem() {
             service.moveLimitToTrash(limit, USER_ID);
 
             verify(limitTrashMover).move(limit, USER_ID);
         }
 
         @Test
-        void shouldDelegatePiggyBankMovementToPiggyBankStrategy() {
+        void shouldDelegatePiggyBankMovementWhenPiggyBankStrategySupportsItem() {
             service.movePiggyBankToTrash(piggyBank, USER_ID);
 
             verify(piggyBankTrashMover).move(piggyBank, USER_ID);
         }
 
         @Test
-        void shouldDelegateReservationMovementToReservationStrategy() {
+        void shouldDelegateReservationMovementWhenReservationStrategySupportsItem() {
             service.moveFundReservationToTrash(reservation, wallet, USER_ID);
 
             verify(fundReservationTrashMover).move(reservation, wallet, USER_ID);

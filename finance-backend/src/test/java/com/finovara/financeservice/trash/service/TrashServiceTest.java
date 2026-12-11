@@ -2,10 +2,13 @@ package com.finovara.financeservice.trash.service;
 
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
+import com.finovara.financeservice.trash.dto.TrashFilterDto;
+import com.finovara.financeservice.trash.dto.TrashItemDto;
 import com.finovara.financeservice.trash.model.TrashEntityType;
 import com.finovara.financeservice.trash.model.TrashItem;
 import com.finovara.financeservice.trash.repository.TrashItemRepository;
 import com.finovara.financeservice.wallet.service.WalletService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +18,9 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,6 +38,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class TrashServiceTest {
 
+    private static final int PAGE_SIZE = 20;
     private static final Long USER_ID = 12L;
     private static final Long TRASH_ITEM_ID = 33L;
     private static final Long EXPENSE_ID = 24L;
@@ -57,6 +64,11 @@ class TrashServiceTest {
     @InjectMocks
     private TrashService service;
 
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(service, "pageSize", PAGE_SIZE);
+    }
+
     @Nested
     class Add {
         @Test
@@ -77,7 +89,7 @@ class TrashServiceTest {
         }
 
         @Test
-        void shouldSaveSingleAutomaticallyArchivedItem() {
+        void shouldSaveArchivedItemWhenOneItemIsAdded() {
             LocalDateTime deletedAt = LocalDateTime.now();
             TrashItem item = TrashItem.builder()
                     .entityType(TrashEntityType.EXPENSE)
@@ -94,7 +106,7 @@ class TrashServiceTest {
         }
 
         @Test
-        void shouldSaveMultipleAutomaticallyArchivedItemsTogether() {
+        void shouldSaveArchivedItemsTogetherWhenMultipleItemsAreAdded() {
             List<TrashItem> items = List.of(
                     TrashItem.builder().entityType(TrashEntityType.EXPENSE).entityId(EXPENSE_ID)
                             .userId(USER_ID).deletedAt(LocalDateTime.now()).financialEffectsReverted(false).build(),
@@ -122,12 +134,49 @@ class TrashServiceTest {
             verify(trashItemRepository).findAllForUserForUpdate(USER_ID);
             verify(trashItemRepository).deleteAllInBatch(List.of(item));
         }
+
+        @Nested
+        class GetTrash {
+
+            @Test
+            void shouldReturnUserTrashWhenPageIsRequested() {
+                TrashItemDto item = new TrashItemDto(TRASH_ITEM_ID, TrashEntityType.EXPENSE, EXPENSE_ID,
+                        LocalDateTime.now(), null);
+                when(trashItemRepository.findAllForUser(USER_ID, PageRequest.of(2, PAGE_SIZE, Sort.unsorted())))
+                        .thenReturn(List.of(item));
+
+                List<TrashItemDto> result = service.getTrash(USER_ID, 2);
+
+                assertEquals(List.of(item), result);
+                verify(trashItemRepository).findAllForUser(USER_ID, PageRequest.of(2, PAGE_SIZE, Sort.unsorted()));
+            }
+        }
+
+        @Nested
+        class FilterTrash {
+
+            @Test
+            void shouldReturnFilteredTrashWhenFilterAndPageAreProvided() {
+                TrashFilterDto filter = new TrashFilterDto(TrashEntityType.EXPENSE, EXPENSE_ID,
+                        LocalDateTime.now().toLocalDate(), true);
+                TrashItemDto item = new TrashItemDto(TRASH_ITEM_ID, TrashEntityType.EXPENSE, EXPENSE_ID,
+                        LocalDateTime.now(), true);
+                when(trashItemRepository.findFilteredForUser(USER_ID, filter, filter.deletedAt(),
+                        PageRequest.of(1, PAGE_SIZE, Sort.unsorted()))).thenReturn(List.of(item));
+
+                List<TrashItemDto> result = service.filterTrash(USER_ID, filter, 1);
+
+                assertEquals(List.of(item), result);
+                verify(trashItemRepository).findFilteredForUser(USER_ID, filter, filter.deletedAt(),
+                        PageRequest.of(1, PAGE_SIZE, Sort.unsorted()));
+            }
+        }
     }
 
     @Nested
     class Restore {
         @Test
-        void shouldLockWalletAndTrashItemBeforeDelegatingRestore() {
+        void shouldLockWalletAndTrashItemWhenRestoringItem() {
             TrashItem item = trashItem();
             when(trashItemRepository.findByIdAndUserIdForUpdate(TRASH_ITEM_ID, USER_ID))
                     .thenReturn(Optional.of(item));
@@ -163,7 +212,7 @@ class TrashServiceTest {
     @Nested
     class PermanentlyDelete {
         @Test
-        void shouldDeleteSourceBeforeRemovingTrashMetadata() {
+        void shouldDeleteSourceEntityBeforeTrashMetadataWhenPermanentlyDeleting() {
             TrashItem item = trashItem();
             when(trashItemRepository.findByIdAndUserIdForUpdate(TRASH_ITEM_ID, USER_ID))
                     .thenReturn(Optional.of(item));

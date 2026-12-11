@@ -84,7 +84,7 @@ class InternalFinanceDigestServiceTest {
         }
 
         @Test
-        void shouldBuildReportForSingleUser() {
+        void shouldBuildReportWhenOneUserIsRequested() {
             Long userId = 1L;
             WeeklyFinanceDigestReportDto dto = mock(WeeklyFinanceDigestReportDto.class);
 
@@ -101,7 +101,7 @@ class InternalFinanceDigestServiceTest {
         }
 
         @Test
-        void shouldBuildReportsForMultipleUsers() {
+        void shouldBuildReportsWhenMultipleUsersAreRequested() {
             when(authBackendClient.getAllUserIds()).thenReturn(List.of(1L, 2L, 3L));
             when(expenseDigestService.calculateSummary(any(), any(LocalDate.class), any(LocalDate.class))).thenReturn(expenseSummary());
             when(revenueDigestService.calculateSummary(any(), any(LocalDate.class), any(LocalDate.class))).thenReturn(revenueSummary());
@@ -115,7 +115,7 @@ class InternalFinanceDigestServiceTest {
         }
 
         @Test
-        void shouldUseMondayAsWeekStartAndSundayAsWeekEnd() {
+        void shouldUseMondayAndSundayWhenCalculatingWeekBounds() {
             Long userId = 1L;
             ArgumentCaptor<LocalDate> fromCaptor = ArgumentCaptor.forClass(LocalDate.class);
             ArgumentCaptor<LocalDate> toCaptor = ArgumentCaptor.forClass(LocalDate.class);
@@ -133,7 +133,7 @@ class InternalFinanceDigestServiceTest {
         }
 
         @Test
-        void shouldPassSameDateRangeToAllDigestServices() {
+        void shouldPassSameDateRangeWhenBuildingAllDigests() {
             Long userId = 1L;
             ArgumentCaptor<LocalDate> expenseFrom = ArgumentCaptor.forClass(LocalDate.class);
             ArgumentCaptor<LocalDate> revenueFrom = ArgumentCaptor.forClass(LocalDate.class);

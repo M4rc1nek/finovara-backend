@@ -28,8 +28,14 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class GoalCompletionServiceTest {
@@ -78,7 +84,7 @@ class GoalCompletionServiceTest {
         }
 
         @Test
-        void shouldSaveGoalCompletionStrategy() {
+        void shouldSaveGoalCompletionStrategyWhenInputIsValid() {
             PiggyBank piggyBank = createPiggyBank(BigDecimal.valueOf(100), BigDecimal.valueOf(1000), null);
 
             when(piggyBankManagerService.getPiggyBankForUpdateOrThrow(1L, USER_ID)).thenReturn(piggyBank);
@@ -98,7 +104,7 @@ class GoalCompletionServiceTest {
     class setGoalCompletion {
 
         @Test
-        void shouldSetStrategy() {
+        void shouldSetGoalCompletionStrategyWhenInputIsValid() {
             GoalCompletionDto dto = new GoalCompletionDto(GoalCompletionStrategy.WITHDRAW_AND_DELETE, null);
 
             goalCompletionService.setGoalCompletion(USER_ID, 1L, dto);
@@ -157,7 +163,7 @@ class GoalCompletionServiceTest {
         }
 
         @Test
-        void shouldHandleMultiplePiggyBanks() {
+        void shouldHandleAllPiggyBanksWhenMultipleGoalsAreReached() {
             Wallet wallet = createWallet();
 
             PiggyBank first = createPiggyBank(BigDecimal.valueOf(200), BigDecimal.valueOf(200), GoalCompletionStrategy.WITHDRAW_AND_KEEP);
@@ -175,7 +181,7 @@ class GoalCompletionServiceTest {
         }
 
         @Test
-        void shouldLoadRecurringSettingsForCompletedPiggyBanksInOneQuery() {
+        void shouldLoadRecurringSettingsOnceWhenMultipleGoalsAreCompleted() {
             Wallet wallet = createWallet();
             PiggyBank first = createPiggyBank(BigDecimal.valueOf(200), BigDecimal.valueOf(200),
                     GoalCompletionStrategy.WITHDRAW_AND_DELETE);
@@ -206,7 +212,7 @@ class GoalCompletionServiceTest {
     class GetGoalCompletion {
 
         @Test
-        void shouldReturnStrategy() {
+        void shouldReturnStrategyWhenPiggyBankSettingsExist() {
             PiggyBank piggyBank = createPiggyBank(BigDecimal.valueOf(200), BigDecimal.valueOf(200), GoalCompletionStrategy.WITHDRAW_AND_KEEP);
 
             when(piggyBankManagerService.getPiggyBankByUserIdOrThrow(1L, USER_ID)).thenReturn(piggyBank);

@@ -41,7 +41,7 @@ class RecurringTransactionProcessTest {
         }
 
         @Test
-        void shouldProcessEveryDueOccurrenceAndFinishBatch() {
+        void shouldProcessDueOccurrencesWhenBatchContainsMultipleItems() {
             when(recurringOccurrenceWriter.processNext(SETTINGS_ID, TODAY)).thenReturn(true, true, false);
 
             process.processSingle(SETTINGS_ID, TODAY);
@@ -51,7 +51,7 @@ class RecurringTransactionProcessTest {
         }
 
         @Test
-        void shouldLimitOccurrencesPerBatchToOneHundred() {
+        void shouldLimitOccurrencesWhenBatchExceedsMaximum() {
             when(recurringOccurrenceWriter.processNext(SETTINGS_ID, TODAY)).thenReturn(true);
 
             process.processSingle(SETTINGS_ID, TODAY);

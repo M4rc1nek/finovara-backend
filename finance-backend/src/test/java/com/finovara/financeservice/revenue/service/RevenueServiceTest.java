@@ -1,7 +1,8 @@
 package com.finovara.financeservice.revenue.service;
 
-import static com.finovara.contracts.mainaccount.activity.model.TransactionType.*;
-import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.*;
+import static com.finovara.contracts.mainaccount.activity.model.TransactionType.DEPOSIT;
+import static com.finovara.contracts.mainaccount.activity.model.TransactionType.WITHDRAWAL;
+import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.REVENUE;
 
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
 import com.finovara.contracts.mainaccount.activity.event.revenue.RevenueActivityEvent;
@@ -345,7 +346,7 @@ class RevenueServiceTest {
             }
 
             @Test
-            void shouldRollbackOldAmountBeforeApplyingNewAmountToPiggyBank() {
+            void shouldRollbackOldAmountWhenApplyingUpdatedRevenueToPiggyBank() {
                 when(revenueManagerService.getRevenueByUserIdOrThrow(REVENUE_ID, USER_ID)).thenReturn(existing);
 
                 service.editRevenue(revenueDto, REVENUE_ID, USER_ID, servletRequest);
@@ -430,18 +431,50 @@ class RevenueServiceTest {
 
         @Test
         void shouldDeleteAllRevenuesWhenUserHasRevenues() {
+            Revenue revenue = Revenue.builder().id(REVENUE_ID).userId(USER_ID).build();
+            when(revenueRepository.findAllByUserId(USER_ID)).thenReturn(List.of(revenue));
+
             service.deleteByUserId(USER_ID);
 
-            verify(revenueRepository).findAllByUserId(USER_ID);
-            verify(revenueRepository).deleteAll(java.util.List.of());
+            verify(revenueRepository).deleteAll(List.of(revenue));
         }
 
         @Test
         void shouldDeleteEmptyListWhenUserHasNoRevenues() {
+            when(revenueRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+
             service.deleteByUserId(USER_ID);
 
             verify(revenueRepository).findAllByUserId(USER_ID);
-            verify(revenueRepository).deleteAll(java.util.List.of());
+            verify(revenueRepository).deleteAll(List.of());
+        }
+    }
+
+    @Nested
+    class GetRevenue {
+
+        @Test
+        void shouldReturnMappedRevenuesWhenPageIsRequested() {
+            Revenue revenue = Revenue.builder().id(REVENUE_ID).userId(USER_ID).build();
+            when(revenueRepository.findAllByUserId(USER_ID, PageRequest.of(1, PAGE_SIZE))).thenReturn(List.of(revenue));
+            when(revenueMapper.mapRevenueToDto(revenue)).thenReturn(revenueDto);
+
+            List<RevenueDto> result = service.getRevenue(USER_ID, 1);
+
+            assertEquals(List.of(revenueDto), result);
+            verify(revenueRepository).findAllByUserId(USER_ID, PageRequest.of(1, PAGE_SIZE));
+            verify(revenueMapper).mapRevenueToDto(revenue);
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenPageHasNoRevenues() {
+            when(revenueRepository.findAllByUserId(USER_ID, PageRequest.of(0, PAGE_SIZE))).thenReturn(List.of());
+
+            List<RevenueDto> result = service.getRevenue(USER_ID, 0);
+
+            assertEquals(List.of(), result);
+            verify(revenueRepository).findAllByUserId(USER_ID, PageRequest.of(0, PAGE_SIZE));
+            verifyNoInteractions(revenueMapper);
         }
     }
 }

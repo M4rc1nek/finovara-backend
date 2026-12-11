@@ -10,6 +10,7 @@ import com.finovara.financeservice.settings.piggybank.completion.model.GoalCompl
 import com.finovara.financeservice.wallet.model.Wallet;
 import com.finovara.financeservice.wallet.service.WalletService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -20,9 +21,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class GoalCompletionCoreTest {
@@ -54,94 +60,98 @@ class GoalCompletionCoreTest {
         wallet.deposit(BigDecimal.valueOf(500));
     }
 
-    @Test
-    void shouldDoNothingForNoneStrategy() {
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.NONE, null);
+    @Nested
+    class Apply {
 
-        assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
-        assertEquals(BigDecimal.valueOf(200), piggyBank.getAmount());
+        @Test
+        void shouldDoNothingWhenStrategyIsNone() {
+            goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.NONE, null);
 
-        verifyNoInteractions(outboxService, piggyBankRepository);
-    }
+            assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
+            assertEquals(BigDecimal.valueOf(200), piggyBank.getAmount());
 
-    @Test
-    void shouldTransferMoneyAndKeepPiggyBank() {
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
+            verifyNoInteractions(outboxService, piggyBankRepository);
+        }
 
-        assertEquals(BigDecimal.valueOf(700), wallet.getBalance());
-        assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
+        @Test
+        void shouldTransferMoneyAndKeepPiggyBankWhenStrategyIsWithdrawAndKeep() {
+            goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
 
-        ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
-                eq("piggybank.transaction.created"), eventCaptor.capture());
-        assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING,
-                ((PiggyBankActivityEvent) eventCaptor.getValue()).type());
+            assertEquals(BigDecimal.valueOf(700), wallet.getBalance());
+            assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
 
-        verifyNoInteractions(piggyBankRepository);
-    }
+            ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
+            verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
+                    eq("piggybank.transaction.created"), eventCaptor.capture());
+            assertEquals(PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING,
+                    ((PiggyBankActivityEvent) eventCaptor.getValue()).type());
 
-    @Test
-    void shouldTransferMoneyAndDeletePiggyBank() {
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE, null);
+            verifyNoInteractions(piggyBankRepository);
+        }
 
-        assertEquals(BigDecimal.valueOf(700), wallet.getBalance());
-        assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
+        @Test
+        void shouldTransferMoneyAndDeletePiggyBankWhenStrategyIsWithdrawAndDelete() {
+            goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE, null);
 
-        verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
-                eq("piggybank.transaction.created"), argThat(event ->
-                        event instanceof PiggyBankActivityEvent activity
-                                && activity.type() == PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING));
+            assertEquals(BigDecimal.valueOf(700), wallet.getBalance());
+            assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
 
-        ArgumentCaptor<Object> outboxCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(outboxService).save(
-                eq("SharedPiggyBank"),
-                eq(piggyBank.getId().toString()),
-                eq("piggybank.transaction.created"),
-                outboxCaptor.capture()
-        );
-        PiggyBankActivityEvent deletedEvent = (PiggyBankActivityEvent) outboxCaptor.getValue();
-        assertEquals(PiggyBankActivityType.DELETED_PIGGY_BANK, deletedEvent.type());
+            verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
+                    eq("piggybank.transaction.created"), argThat(event ->
+                            event instanceof PiggyBankActivityEvent activity
+                                    && activity.type() == PiggyBankActivityType.AMOUNT_REMOVED_FROM_PIGGY_BANK_BY_SETTING));
 
-        verify(piggyBankRepository).delete(piggyBank);
-    }
+            ArgumentCaptor<Object> outboxCaptor = ArgumentCaptor.forClass(Object.class);
+            verify(outboxService).save(
+                    eq("SharedPiggyBank"),
+                    eq(piggyBank.getId().toString()),
+                    eq("piggybank.transaction.created"),
+                    outboxCaptor.capture()
+            );
+            PiggyBankActivityEvent deletedEvent = (PiggyBankActivityEvent) outboxCaptor.getValue();
+            assertEquals(PiggyBankActivityType.DELETED_PIGGY_BANK, deletedEvent.type());
 
-    @Test
-    void shouldDisableRecurringSavingsWhenDeletingPiggyBank() {
-        RecurringSettings settings = RecurringSettings.builder()
-                .enable(true)
-                .nextExecutionDate(LocalDate.now())
-                .build();
+            verify(piggyBankRepository).delete(piggyBank);
+        }
 
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE, settings);
+        @Test
+        void shouldDisableRecurringSavingsWhenDeletingPiggyBank() {
+            RecurringSettings settings = RecurringSettings.builder()
+                    .enable(true)
+                    .nextExecutionDate(LocalDate.now())
+                    .build();
 
-        assertFalse(settings.isEnable());
-        assertNull(settings.getNextExecutionDate());
-        assertNull(settings.getPiggyBankId());
-    }
+            goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_DELETE, settings);
 
-    @Test
-    void shouldNotTransferWhenAmountIsZero() {
-        piggyBank.setAmount(BigDecimal.ZERO);
+            assertFalse(settings.isEnable());
+            assertNull(settings.getNextExecutionDate());
+            assertNull(settings.getPiggyBankId());
+        }
 
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
+        @Test
+        void shouldNotTransferWhenAmountIsZero() {
+            piggyBank.setAmount(BigDecimal.ZERO);
 
-        assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
-        assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
+            goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
 
-        verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
-                eq("piggybank.transaction.created"), any(PiggyBankActivityEvent.class));
-    }
+            assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
+            assertEquals(BigDecimal.ZERO, piggyBank.getAmount());
 
-    @Test
-    void shouldNotTransferWhenAmountIsNull() {
-        piggyBank.setAmount(null);
+            verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
+                    eq("piggybank.transaction.created"), any(PiggyBankActivityEvent.class));
+        }
 
-        goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
+        @Test
+        void shouldNotTransferWhenAmountIsNull() {
+            piggyBank.setAmount(null);
 
-        assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
-        assertNull(piggyBank.getAmount());
+            goalCompletionCore.apply(USER_ID, piggyBank, wallet, GoalCompletionStrategy.WITHDRAW_AND_KEEP, null);
 
-        verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
-                eq("piggybank.transaction.created"), any(PiggyBankActivityEvent.class));
+            assertEquals(BigDecimal.valueOf(500), wallet.getBalance());
+            assertNull(piggyBank.getAmount());
+
+            verify(outboxService).save(eq("PiggyBank"), eq(piggyBank.getId().toString()),
+                    eq("piggybank.transaction.created"), any(PiggyBankActivityEvent.class));
+        }
     }
 }

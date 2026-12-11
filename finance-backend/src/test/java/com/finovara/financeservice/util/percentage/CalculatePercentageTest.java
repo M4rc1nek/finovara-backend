@@ -6,83 +6,85 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static com.finovara.contracts.util.calculate.CalculatePercentage.calculatePercentage;
+import static com.finovara.contracts.util.calculate.CalculatePercentage.calculateValueFromPercentage;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CalculatePercentageTest {
 
     @Nested
-    class CalculatePercentageTests {
+    class CalculatePercentage {
         @Test
-        void shouldReturnCorrectPercentage() {
-            BigDecimal result = CalculatePercentage.calculatePercentage(BigDecimal.valueOf(50), BigDecimal.valueOf(200));
+        void shouldReturnPercentageWhenAmountAndTotalAreProvided() {
+            BigDecimal result = calculatePercentage(BigDecimal.valueOf(50), BigDecimal.valueOf(200));
 
-            assertThat(result).isEqualByComparingTo("25.00");
+            assertEquals(0, new BigDecimal("25.00").compareTo(result));
         }
 
         @Test
         void shouldReturnZeroWhenPartIsNull() {
-            BigDecimal result = CalculatePercentage.calculatePercentage(null, BigDecimal.valueOf(200));
+            BigDecimal result = calculatePercentage(null, BigDecimal.valueOf(200));
 
-            assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+            assertEquals(0, BigDecimal.ZERO.compareTo(result));
         }
 
         @Test
         void shouldReturnZeroWhenTotalIsNull() {
-            BigDecimal result = CalculatePercentage.calculatePercentage(BigDecimal.valueOf(50), null);
+            BigDecimal result = calculatePercentage(BigDecimal.valueOf(50), null);
 
-            assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+            assertEquals(0, BigDecimal.ZERO.compareTo(result));
         }
 
         @Test
         void shouldReturnZeroWhenTotalIsZero() {
-            BigDecimal result = CalculatePercentage.calculatePercentage(BigDecimal.valueOf(50), BigDecimal.ZERO);
+            BigDecimal result = calculatePercentage(BigDecimal.valueOf(50), BigDecimal.ZERO);
 
-            assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+            assertEquals(0, BigDecimal.ZERO.compareTo(result));
         }
     }
 
     @Nested
-    class CalculateValueFromPercentageTests {
+    class CalculateValueFromPercentage {
         @Test
-        void shouldReturnCorrectValueFromPercentage() {
-            BigDecimal result = CalculatePercentage.calculateValueFromPercentage(BigDecimal.valueOf(200), BigDecimal.valueOf(25));
+        void shouldReturnValueWhenPercentageAndTotalAreProvided() {
+            BigDecimal result = calculateValueFromPercentage(BigDecimal.valueOf(200), BigDecimal.valueOf(25));
 
-            assertThat(result).isEqualByComparingTo("50.00");
+            assertEquals(0, new BigDecimal("50.00").compareTo(result));
         }
 
         @Test
         void shouldReturnZeroWhenAmountIsNull() {
-            BigDecimal result = CalculatePercentage.calculateValueFromPercentage(null, BigDecimal.valueOf(25));
+            BigDecimal result = calculateValueFromPercentage(null, BigDecimal.valueOf(25));
 
-            assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+            assertEquals(0, BigDecimal.ZERO.compareTo(result));
         }
 
         @Test
         void shouldReturnZeroWhenPercentageIsNull() {
-            BigDecimal result = CalculatePercentage.calculateValueFromPercentage(BigDecimal.valueOf(200), null);
+            BigDecimal result = calculateValueFromPercentage(BigDecimal.valueOf(200), null);
 
-            assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+            assertEquals(0, BigDecimal.ZERO.compareTo(result));
         }
 
         @Test
         void shouldReturnZeroWhenPercentageIsZero() {
-            BigDecimal result = CalculatePercentage.calculateValueFromPercentage(BigDecimal.valueOf(200), BigDecimal.ZERO);
+            BigDecimal result = calculateValueFromPercentage(BigDecimal.valueOf(200), BigDecimal.ZERO);
 
-            assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+            assertEquals(0, BigDecimal.ZERO.compareTo(result));
         }
 
         @Test
         void shouldReturnCorrectValueWhenPercentageIsGreaterThan100() {
-            BigDecimal result = CalculatePercentage.calculateValueFromPercentage(BigDecimal.valueOf(200), BigDecimal.valueOf(150));
+            BigDecimal result = calculateValueFromPercentage(BigDecimal.valueOf(200), BigDecimal.valueOf(150));
 
-            assertThat(result).isEqualByComparingTo("300.00");
+            assertEquals(0, new BigDecimal("300.00").compareTo(result));
         }
 
         @Test
         void shouldReturnZeroWhenBothAreNull() {
-            BigDecimal result = CalculatePercentage.calculateValueFromPercentage(null, null);
+            BigDecimal result = calculateValueFromPercentage(null, null);
 
-            assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+            assertEquals(0, BigDecimal.ZERO.compareTo(result));
         }
     }
 }

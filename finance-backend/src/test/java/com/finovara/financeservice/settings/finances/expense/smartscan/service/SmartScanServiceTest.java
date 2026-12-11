@@ -32,7 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -69,7 +68,6 @@ class SmartScanServiceTest {
     @BeforeEach
     void setup() {
         expenseSettings = new ExpenseSettings();
-        lenient().when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
         ReflectionTestUtils.setField(smartScanService, "pageSize", 4);
     }
 
@@ -77,7 +75,7 @@ class SmartScanServiceTest {
     class SaveSmartScan {
 
         @Test
-        void shouldEnableSmartScan() {
+        void shouldEnableSmartScanWhenRequested() {
             SmartScanDto dto = new SmartScanDto(true, null);
 
             smartScanService.saveSmartScan(USER_ID, dto);
@@ -86,7 +84,7 @@ class SmartScanServiceTest {
         }
 
         @Test
-        void shouldDisableSmartScan() {
+        void shouldDisableSmartScanWhenRequested() {
             SmartScanDto dto = new SmartScanDto(false, null);
 
             smartScanService.saveSmartScan(USER_ID, dto);
@@ -98,8 +96,13 @@ class SmartScanServiceTest {
     @Nested
     class GetSmartScan {
 
+        @BeforeEach
+        void setUp() {
+            when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
+        }
+
         @Test
-        void shouldReturnEnabledTrue() {
+        void shouldReturnEnabledStateWhenFeatureIsEnabled() {
             expenseSettings.setSmartScanEnabled(true);
 
             SmartScanDto result = smartScanService.getSmartScan(USER_ID);
@@ -108,7 +111,7 @@ class SmartScanServiceTest {
         }
 
         @Test
-        void shouldReturnEnabledFalse() {
+        void shouldReturnDisabledStateWhenFeatureIsDisabled() {
             expenseSettings.setSmartScanEnabled(false);
 
             SmartScanDto result = smartScanService.getSmartScan(USER_ID);
@@ -119,6 +122,11 @@ class SmartScanServiceTest {
 
     @Nested
     class HandleSmartScan {
+
+        @BeforeEach
+        void setUp() {
+            when(settingsManager.getExpenseSettingsByUserId(USER_ID)).thenReturn(expenseSettings);
+        }
 
         @Test
         void shouldDoNothingWhenSmartScanDisabled() {

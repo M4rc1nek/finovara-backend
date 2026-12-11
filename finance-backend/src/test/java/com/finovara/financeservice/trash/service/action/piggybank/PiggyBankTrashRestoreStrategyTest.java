@@ -1,6 +1,7 @@
 package com.finovara.financeservice.trash.service.action.piggybank;
 
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
+import com.finovara.contracts.exception.conflict.EntityAlreadyExistsException;
 import com.finovara.contracts.outbox.OutboxService;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,12 +60,17 @@ class PiggyBankTrashRestoreStrategyTest {
                 .entityId(PIGGY_BANK_ID)
                 .userId(USER_ID)
                 .build();
-        when(piggyBankRepository.findTrashedByIdAndUserIdForUpdate(PIGGY_BANK_ID, USER_ID))
-                .thenReturn(Optional.of(piggyBank));
     }
 
     @Nested
     class Restore {
+
+        @BeforeEach
+        void setUp() {
+            when(piggyBankRepository.findTrashedByIdAndUserIdForUpdate(PIGGY_BANK_ID, USER_ID))
+                    .thenReturn(Optional.of(piggyBank));
+        }
+
         @Test
         void shouldRestoreRecurringSettingWhenFlagIsTrue() {
             when(piggyBankRepository.existsByNameIgnoreCaseExcludingId(USER_ID, "Trip", PIGGY_BANK_ID))
@@ -124,6 +131,36 @@ class PiggyBankTrashRestoreStrategyTest {
                     .thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> strategy.restore(item));
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPiggyBankNameIsAlreadyInUse() {
+            when(piggyBankRepository.findTrashedByIdAndUserIdForUpdate(PIGGY_BANK_ID, USER_ID))
+                    .thenReturn(Optional.of(piggyBank));
+            when(recurringSettingsManager.findByUserIdAndPiggyBankIdForUpdate(USER_ID, PIGGY_BANK_ID))
+                    .thenReturn(Optional.of(recurringSettings));
+            when(piggyBankRepository.existsByNameIgnoreCaseExcludingId(USER_ID, "Trip", PIGGY_BANK_ID))
+                    .thenReturn(true);
+
+            assertThrows(EntityAlreadyExistsException.class, () -> strategy.restore(item));
+
+            verify(piggyBankRepository, never()).save(any());
+            verify(recurringSettingsRepository, never()).save(any());
+            verifyNoInteractions(outboxService);
+        }
+    }
+
+    @Nested
+    class Supports {
+
+        @Test
+        void shouldReturnTrueWhenEntityTypeIsPiggyBank() {
+            assertTrue(strategy.supports(TrashEntityType.PIGGY_BANK));
+        }
+
+        @Test
+        void shouldReturnFalseWhenEntityTypeIsNotPiggyBank() {
+            assertFalse(strategy.supports(TrashEntityType.EXPENSE));
         }
     }
 }

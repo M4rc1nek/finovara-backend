@@ -39,7 +39,7 @@ class TrashRestoreServiceTest {
     @Nested
     class Restore {
         @Test
-        void shouldDelegateToStrategyMatchingEntityType() {
+        void shouldDelegateRestoreWhenStrategySupportsEntityType() {
             service.restore(item);
 
             verify(expenseStrategy).restore(item);

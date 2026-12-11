@@ -246,7 +246,7 @@ class SharedExpenseServiceTest {
                 }
 
                 @Test
-                void shouldLockWalletBeforeSpendControlAndRemovingBalance() {
+                void shouldLockWalletBeforeApplyingSpendControlAndRemovingBalanceWhenCreatingExpense() {
                     when(sharedLimitManager.getLimitsByUserId(USER_ID)).thenReturn(List.of());
 
                     service.addExpense(request, USER_ID);

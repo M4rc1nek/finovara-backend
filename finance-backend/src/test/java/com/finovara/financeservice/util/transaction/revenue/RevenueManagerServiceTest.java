@@ -3,6 +3,7 @@ package com.finovara.financeservice.util.transaction.revenue;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.financeservice.revenue.model.Revenue;
 import com.finovara.financeservice.revenue.repository.RevenueRepository;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,28 +26,30 @@ class RevenueManagerServiceTest {
     @InjectMocks
     private RevenueManagerService revenueManagerService;
 
-    @Test
-    void shouldReturnRevenueWhenExists() {
-        Long revenueId = 1L;
-        Long userId = 2L;
+    @Nested
+    class GetRevenueByUserIdOrThrow {
 
-        Revenue revenue = new Revenue();
+        @Test
+        void shouldReturnRevenueWhenRepositoryFindsIt() {
+            Long revenueId = 1L;
+            Long userId = 2L;
+            Revenue revenue = new Revenue();
+            when(revenueRepository.findByIdAndUserIdAndDeletedAtIsNull(revenueId, userId)).thenReturn(Optional.of(revenue));
 
-        when(revenueRepository.findByIdAndUserIdAndDeletedAtIsNull(revenueId, userId)).thenReturn(Optional.of(revenue));
+            Revenue result = revenueManagerService.getRevenueByUserIdOrThrow(revenueId, userId);
 
-        Revenue result = revenueManagerService.getRevenueByUserIdOrThrow(revenueId, userId);
+            assertEquals(revenue, result);
+            verify(revenueRepository).findByIdAndUserIdAndDeletedAtIsNull(revenueId, userId);
+        }
 
-        assertEquals(revenue, result);
-    }
+        @Test
+        void shouldThrowExceptionWhenRevenueDoesNotExist() {
+            Long revenueId = 1L;
+            Long userId = 2L;
+            when(revenueRepository.findByIdAndUserIdAndDeletedAtIsNull(revenueId, userId)).thenReturn(Optional.empty());
 
-    @Test
-    void shouldThrowExceptionWhenRevenueNotFound() {
-        Long revenueId = 1L;
-        Long userId = 2L;
-
-        when(revenueRepository.findByIdAndUserIdAndDeletedAtIsNull(revenueId, userId)).thenReturn(Optional.empty());
-
-        assertThrows(RequestedEntityNotFoundException.class, () -> revenueManagerService.getRevenueByUserIdOrThrow(revenueId, 2L));
-        verify(revenueRepository).findByIdAndUserIdAndDeletedAtIsNull(revenueId, userId);
+            assertThrows(RequestedEntityNotFoundException.class, () -> revenueManagerService.getRevenueByUserIdOrThrow(revenueId, userId));
+            verify(revenueRepository).findByIdAndUserIdAndDeletedAtIsNull(revenueId, userId);
+        }
     }
 }

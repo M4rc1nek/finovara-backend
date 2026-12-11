@@ -438,4 +438,18 @@ class SharedWalletServiceTest {
             assertEquals(expectedDto, result);
         }
     }
+
+    @Nested
+    class LockWalletForUpdate {
+
+        @Test
+        void shouldReturnLockedWalletWhenManagerFindsIt() {
+            when(sharedWalletManager.getWalletForUpdateOrThrow(CALLER_ID)).thenReturn(sharedWallet);
+
+            SharedWallet result = sharedWalletService.lockWalletForUpdate(CALLER_ID);
+
+            assertEquals(sharedWallet, result);
+            verify(sharedWalletManager).getWalletForUpdateOrThrow(CALLER_ID);
+        }
+    }
 }

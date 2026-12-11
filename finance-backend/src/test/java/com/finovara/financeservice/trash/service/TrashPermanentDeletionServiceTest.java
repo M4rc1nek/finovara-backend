@@ -41,7 +41,7 @@ class TrashPermanentDeletionServiceTest {
     @Nested
     class Delete {
         @Test
-        void shouldDelegateDeletionToMatchingStrategy() {
+        void shouldDelegateDeletionWhenStrategySupportsItemType() {
             TrashItem item = trashItem(TrashEntityType.EXPENSE, 10L);
             when(strategy.supports(TrashEntityType.EXPENSE)).thenReturn(true);
 
@@ -60,7 +60,7 @@ class TrashPermanentDeletionServiceTest {
         }
 
         @Test
-        void shouldPropagateMissingEntityForUserDeletion() {
+        void shouldThrowExceptionWhenUserDeletionContainsMissingEntity() {
             TrashItem item = trashItem(TrashEntityType.EXPENSE, 10L);
             when(strategy.supports(TrashEntityType.EXPENSE)).thenReturn(true);
             doThrow(new TrashItemsNoLongerExistException("EXPENSE", List.of(10L)))
@@ -75,7 +75,7 @@ class TrashPermanentDeletionServiceTest {
     @Nested
     class DeleteAll {
         @Test
-        void shouldGroupItemsAndDelegateEachTypeToMatchingStrategy() {
+        void shouldGroupAndDelegateItemsWhenMultipleEntityTypesArePresent() {
             TrashItem expense = trashItem(TrashEntityType.EXPENSE, 10L);
             TrashItem revenue = trashItem(TrashEntityType.REVENUE, 11L);
             when(strategy.supports(TrashEntityType.EXPENSE)).thenReturn(true);
@@ -88,7 +88,7 @@ class TrashPermanentDeletionServiceTest {
         }
 
         @Test
-        void shouldSplitLargeTypeGroupsIntoBoundedBatches() {
+        void shouldSplitItemsWhenTypeGroupExceedsBatchSize() {
             List<TrashItem> items = new ArrayList<>();
             for (long entityId = 1; entityId <= 501; entityId++) {
                 items.add(trashItem(TrashEntityType.EXPENSE, entityId));

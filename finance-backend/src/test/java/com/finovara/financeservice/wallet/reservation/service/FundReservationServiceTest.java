@@ -156,7 +156,7 @@ class FundReservationServiceTest {
     class DeleteByUserId {
 
         @Test
-        void shouldDeleteAllReservationsForUserInOneRepositoryOperation() {
+        void shouldDeleteReservationsWhenUserHasReservations() {
 
             service.deleteByUserId(USER_ID);
 

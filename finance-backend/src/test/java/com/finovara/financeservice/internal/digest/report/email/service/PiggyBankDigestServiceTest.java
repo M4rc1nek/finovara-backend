@@ -66,7 +66,7 @@ class PiggyBankDigestServiceTest {
         }
 
         @Test
-        void shouldCalculateTotalDepositedMoneyCorrectly() {
+        void shouldCalculateTotalDepositedMoneyWhenDepositsExist() {
             PiggyBank first = piggyBank(new BigDecimal("100"), new BigDecimal("200"));
             PiggyBank second = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
 
@@ -91,7 +91,7 @@ class PiggyBankDigestServiceTest {
         }
 
         @Test
-        void shouldCalculateProgressPercentageCorrectly() {
+        void shouldCalculateProgressPercentageWhenPiggyBankHasGoalAmount() {
             PiggyBank piggyBank = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
 
             when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(piggyBank));
@@ -103,7 +103,7 @@ class PiggyBankDigestServiceTest {
         }
 
         @Test
-        void shouldCalculateRemainingAmountCorrectly() {
+        void shouldCalculateRemainingAmountWhenPiggyBanksHaveGoals() {
             PiggyBank piggyBank = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
 
             when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of(piggyBank));
@@ -127,7 +127,7 @@ class PiggyBankDigestServiceTest {
         }
 
         @Test
-        void shouldExcludePiggyBanksWithoutGoalFromRemainingAmount() {
+        void shouldExcludePiggyBanksWithoutGoalWhenCalculatingRemainingAmount() {
             PiggyBank withGoal = piggyBank(new BigDecimal("50"), new BigDecimal("200"));
             PiggyBank withoutGoal = piggyBank(new BigDecimal("30"), null);
 
@@ -177,7 +177,7 @@ class PiggyBankDigestServiceTest {
         }
 
         @Test
-        void shouldReturnQuantityFromRepository() {
+        void shouldReturnQuantityWhenRepositoryFindsIt() {
             when(piggyBankManagerService.getPiggyBanksByUserId(USER_ID)).thenReturn(List.of());
             when(piggyBankRepository.countPiggyBanksByUserIdAndCreatedAtBetween(USER_ID, FROM, TO)).thenReturn(5L);
 

@@ -1,12 +1,16 @@
 package com.finovara.financeservice.sharedaccount.settings.expense.analysis.service;
 
+import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.sharedaccount.SharedAccountActivityLogType;
+import com.finovara.contracts.sharedaccount.event.activity.SharedAccountActivityLogEvent;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
 import com.finovara.financeservice.exception.conflict.ConfirmationRequiredException;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
 import com.finovara.financeservice.sharedaccount.expense.model.SharedExpense;
 import com.finovara.financeservice.sharedaccount.expense.repository.SharedExpenseRepository;
+import com.finovara.financeservice.sharedaccount.participants.SharedAccountParticipantsResponse;
+import com.finovara.financeservice.sharedaccount.participants.SharedAccountParticipantsService;
 import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettings;
-import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettingsRepository;
 import com.finovara.financeservice.sharedaccount.settings.expense.analysis.dto.ExpenseAnalysisDto;
 import com.finovara.financeservice.sharedaccount.settings.expense.analysis.dto.ExpenseAnalysisMode;
 import com.finovara.financeservice.util.settings.ExpenseAnomalyDetector;
@@ -15,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -24,11 +30,12 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.IntStream;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,10 +46,13 @@ import static org.mockito.Mockito.when;
 class ExpenseAnalysisServiceTest {
 
     @Mock
-    private SharedAccountSettingsRepository sharedAccountSettingsRepository;
+    private SharedExpenseRepository sharedExpenseRepository;
 
     @Mock
-    private SharedExpenseRepository sharedExpenseRepository;
+    private OutboxService outboxService;
+
+    @Mock
+    private SharedAccountParticipantsService sharedAccountParticipantsService;
 
     @Mock
     private AuthBackendClient authBackendClient;
@@ -56,6 +66,9 @@ class ExpenseAnalysisServiceTest {
     @InjectMocks
     private ExpenseAnalysisService expenseAnalysisService;
 
+    @Captor
+    private ArgumentCaptor<SharedAccountActivityLogEvent> activityEventCaptor;
+
     private SharedAccountSettings sharedAccountSettings;
 
     private static final Long USER_ID = 1L;
@@ -67,10 +80,41 @@ class ExpenseAnalysisServiceTest {
     }
 
     @Nested
+    class SaveExpenseAnalysis {
+
+        @Test
+        void shouldUpdateSettingAndPublishActivityWhenEnabledValueChanges() {
+            sharedAccountSettings.setExpenseAnalysisEnabled(false);
+            when(sharedAccountParticipantsService.getParticipants(USER_ID))
+                    .thenReturn(new SharedAccountParticipantsResponse(10L, 20L));
+
+            expenseAnalysisService.saveExpenseAnalysis(USER_ID, new ExpenseAnalysisDto(true));
+
+            assertTrue(sharedAccountSettings.isExpenseAnalysisEnabled());
+            verify(outboxService).save(eq("SharedAccountSettings"), eq(USER_ID.toString()),
+                    eq("shared-account.activity"), activityEventCaptor.capture());
+            SharedAccountActivityLogEvent event = activityEventCaptor.getValue();
+            assertEquals(10L, event.ownerId());
+            assertEquals(20L, event.memberId());
+            assertEquals(USER_ID, event.userId());
+            assertEquals(SharedAccountActivityLogType.SETTING_CHANGED, event.type());
+        }
+
+        @Test
+        void shouldNotPublishActivityWhenEnabledValueDoesNotChange() {
+            sharedAccountSettings.setExpenseAnalysisEnabled(true);
+
+            expenseAnalysisService.saveExpenseAnalysis(USER_ID, new ExpenseAnalysisDto(true));
+
+            verifyNoInteractions(sharedAccountParticipantsService, outboxService);
+        }
+    }
+
+    @Nested
     class GetExpenseAnalysis {
 
         @Test
-        void shouldReturnEnabledTrue() {
+        void shouldReturnEnabledStateWhenFeatureIsEnabled() {
             sharedAccountSettings.setExpenseAnalysisEnabled(true);
 
             ExpenseAnalysisDto result = expenseAnalysisService.getExpenseAnalysis(USER_ID);
@@ -79,7 +123,7 @@ class ExpenseAnalysisServiceTest {
         }
 
         @Test
-        void shouldReturnEnabledFalse() {
+        void shouldReturnDisabledStateWhenFeatureIsDisabled() {
             sharedAccountSettings.setExpenseAnalysisEnabled(false);
 
             ExpenseAnalysisDto result = expenseAnalysisService.getExpenseAnalysis(USER_ID);

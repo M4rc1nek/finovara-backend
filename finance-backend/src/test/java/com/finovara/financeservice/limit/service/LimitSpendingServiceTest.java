@@ -58,7 +58,7 @@ class LimitSpendingServiceTest {
     class CalculateSpent {
 
         @Test
-        void shouldQueryOncePerPeriodAndReturnSpendingForEveryLimit() {
+        void shouldQueryOncePerPeriodWhenCalculatingSpendingForLimits() {
             List<Limit> limits = List.of(userLimit, otherUserLimit, otherPeriodLimit);
             when(expenseRepository.sumExpensesByLimitIds(
                     List.of(LIMIT_ID, OTHER_LIMIT_ID), PERIOD.getStartDate(TODAY), TODAY))
@@ -82,7 +82,7 @@ class LimitSpendingServiceTest {
         }
 
         @Test
-        void shouldReturnZeroForLimitWithoutExpenses() {
+        void shouldReturnZeroWhenLimitHasNoExpenses() {
             when(expenseRepository.sumExpensesByLimitIds(
                     List.of(LIMIT_ID), PERIOD.getStartDate(TODAY), TODAY))
                     .thenReturn(List.of(new LimitSpendingDto(LIMIT_ID, null)));
@@ -101,7 +101,7 @@ class LimitSpendingServiceTest {
         }
 
         @Test
-        void shouldPropagateRepositoryFailure() {
+        void shouldThrowExceptionWhenRepositoryFails() {
             when(expenseRepository.sumExpensesByLimitIds(
                     List.of(LIMIT_ID), PERIOD.getStartDate(TODAY), TODAY))
                     .thenThrow(new IllegalStateException());

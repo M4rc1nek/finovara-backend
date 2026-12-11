@@ -26,6 +26,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -66,7 +67,7 @@ class PiggyBankPermanentDeletionStrategyTest {
     @Nested
     class DeleteAll {
         @Test
-        void shouldUnlinkRecurringSettingsAndDeleteLoadedPiggyBanks() {
+        void shouldUnlinkRecurringSettingsWhenDeletingLoadedPiggyBanks() {
             when(recurringSettingsRepository.findAllByPiggyBankIdInForUpdate(List.of(PIGGY_BANK_ID)))
                     .thenReturn(List.of(recurringSettings));
             when(piggyBankRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(List.of(PIGGY_BANK_ID)))
@@ -89,7 +90,7 @@ class PiggyBankPermanentDeletionStrategyTest {
         }
 
         @Test
-        void shouldThrowExceptionWithoutDeletingWhenPiggyBankIsMissing() {
+        void shouldThrowExceptionWhenPiggyBankIsMissingWithoutDeleting() {
             when(piggyBankRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(List.of(PIGGY_BANK_ID)))
                     .thenReturn(List.of());
 
@@ -119,6 +120,37 @@ class PiggyBankPermanentDeletionStrategyTest {
             assertEquals("Trash items no longer exist: type=PIGGY_BANK, ids=[10]", exception.getMessage());
             verify(piggyBankRepository, never()).findAllByIdInWithSettingsAndGoalPlanner(List.of(PIGGY_BANK_ID, otherPiggyBankId));
             verify(piggyBankRepository, never()).deleteAll(List.of(otherPiggyBank));
+        }
+    }
+
+    @Nested
+    class Delete {
+
+        @Test
+        void shouldDeletePiggyBankWhenTrashItemIsProvided() {
+            when(recurringSettingsRepository.findAllByPiggyBankIdInForUpdate(List.of(PIGGY_BANK_ID)))
+                    .thenReturn(List.of(recurringSettings));
+            when(piggyBankRepository.findAllByIdInAndDeletedAtIsNotNullForUpdate(List.of(PIGGY_BANK_ID)))
+                    .thenReturn(List.of(piggyBank));
+
+            strategy.delete(item);
+
+            verify(piggyBankRepository).deleteAll(List.of(piggyBank));
+            verify(recurringSettingsRepository).saveAll(List.of(recurringSettings));
+        }
+    }
+
+    @Nested
+    class Supports {
+
+        @Test
+        void shouldReturnTrueWhenEntityTypeIsPiggyBank() {
+            assertTrue(strategy.supports(TrashEntityType.PIGGY_BANK));
+        }
+
+        @Test
+        void shouldReturnFalseWhenEntityTypeIsNotPiggyBank() {
+            assertFalse(strategy.supports(TrashEntityType.EXPENSE));
         }
     }
 }

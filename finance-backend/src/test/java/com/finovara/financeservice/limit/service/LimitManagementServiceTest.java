@@ -167,7 +167,7 @@ class LimitManagementServiceTest {
         }
 
         @Test
-        void shouldLockWalletAndValidateExpensesBeforeSavingLimit() {
+        void shouldLockWalletAndValidateExpensesWhenSavingLimit() {
             when(limitDto.periodType()).thenReturn(PERIOD);
             when(limitDto.category()).thenReturn(CATEGORY);
             when(limitDto.amount()).thenReturn(AMOUNT);

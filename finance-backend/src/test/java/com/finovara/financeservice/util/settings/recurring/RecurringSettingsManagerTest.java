@@ -63,7 +63,7 @@ class RecurringSettingsManagerTest {
     class GetAllByPiggyBankIds {
 
         @Test
-        void shouldReturnSettingsForPiggyBankIds() {
+        void shouldReturnSettingsWhenPiggyBankIdsAreProvided() {
             when(recurringSettingsRepository.findAllByPiggyBankIdIn(PIGGY_BANK_IDS)).thenReturn(List.of(settings));
 
             List<RecurringSettings> result = manager.getAllByPiggyBankIds(PIGGY_BANK_IDS);

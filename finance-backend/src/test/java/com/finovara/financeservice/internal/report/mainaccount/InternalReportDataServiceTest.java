@@ -386,7 +386,7 @@ class InternalReportDataServiceTest {
     class MonthlyData {
 
         @Test
-        void shouldReturnOnlyTheLatestMonthWithRevenue() {
+        void shouldReturnLatestMonthWhenRevenueExists() {
             LocalDate latestRevenueDate = LocalDate.of(2026, 9, 14);
             LocalDate month = LocalDate.of(2026, 9, 1);
             LocalDate lastDayOfMonth = LocalDate.of(2026, 9, 30);

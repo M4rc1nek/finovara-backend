@@ -28,7 +28,7 @@ class WalletCreationWriterTest {
     class Create {
 
         @Test
-        void shouldPersistNewWalletForUser() {
+        void shouldPersistWalletWhenCreatingItForUser() {
             Wallet savedWallet = Wallet.create(10L);
             when(walletRepository.save(any(Wallet.class))).thenReturn(savedWallet);
 

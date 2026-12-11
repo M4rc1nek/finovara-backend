@@ -103,7 +103,7 @@ class RevenueSuggestionServiceTest {
         }
 
         @Test
-        void shouldCallRepositoryWithCorrectUserIdAndPageableExactlyOnce() {
+        void shouldCallRepositoryOnceWhenUserAndPageAreProvided() {
             when(revenueRepository.findLatestRevenuePairsByUserId(eq(USER_ID), any(PageRequest.class))).thenReturn(Collections.emptyList());
 
             revenueSuggestionService.getRevenueSuggestion(USER_ID);
