@@ -103,7 +103,7 @@ class ExpenseSuggestionServiceTest {
         }
 
         @Test
-        void shouldCallRepositoryWithCorrectUserIdAndPageableExactlyOnce() {
+        void shouldCallRepositoryOnceWhenUserAndPageAreProvided() {
             when(expenseRepository.findLatestExpensePairsByUserId(eq(USER_ID), any(PageRequest.class))).thenReturn(Collections.emptyList());
 
             expenseSuggestionService.getExpenseSuggestion(USER_ID);
