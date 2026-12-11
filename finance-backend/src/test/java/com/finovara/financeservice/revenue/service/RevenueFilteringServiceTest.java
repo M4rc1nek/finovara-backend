@@ -6,6 +6,7 @@ import com.finovara.financeservice.revenue.mapper.RevenueMapper;
 import com.finovara.financeservice.revenue.model.Revenue;
 import com.finovara.financeservice.revenue.repository.RevenueRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -46,36 +47,39 @@ class RevenueFilteringServiceTest {
         ReflectionTestUtils.setField(service, "pageSize", PAGE_SIZE);
     }
 
-    @Test
-    void shouldFilterRevenuesUsingRepositoryQuery() {
-        Revenue revenue = Revenue.builder()
-                .id(99L)
-                .userId(USER_ID)
-                .category(CATEGORY)
-                .amount(AMOUNT)
-                .createdAt(DATE)
-                .description(DESCRIPTION)
-                .build();
+    @Nested
+    class RevenueFiltering {
 
-        when(revenueRepository.findFilteredRevenues(eq(USER_ID), eq(CATEGORY), eq(AMOUNT), eq(DATE), eq(DESCRIPTION), any()))
-                .thenReturn(List.of(revenue));
-        RevenueDto dto = new RevenueDto(99L, USER_ID, AMOUNT, CATEGORY, DATE, DESCRIPTION, null, null);
-        when(revenueMapper.mapRevenueToDto(revenue)).thenReturn(dto);
+        @Test
+        void shouldFilterRevenuesWhenFiltersAreProvided() {
+            Revenue revenue = Revenue.builder()
+                    .id(99L)
+                    .userId(USER_ID)
+                    .category(CATEGORY)
+                    .amount(AMOUNT)
+                    .createdAt(DATE)
+                    .description(DESCRIPTION)
+                    .build();
+            RevenueDto dto = new RevenueDto(99L, USER_ID, AMOUNT, CATEGORY, DATE, DESCRIPTION, null, null);
+            when(revenueRepository.findFilteredRevenues(eq(USER_ID), eq(CATEGORY), eq(AMOUNT), eq(DATE), eq(DESCRIPTION), any()))
+                    .thenReturn(List.of(revenue));
+            when(revenueMapper.mapRevenueToDto(revenue)).thenReturn(dto);
 
-        List<RevenueDto> result = service.revenueFiltering(USER_ID, CATEGORY, AMOUNT, DATE, DESCRIPTION, 0);
+            List<RevenueDto> result = service.revenueFiltering(USER_ID, CATEGORY, AMOUNT, DATE, DESCRIPTION, 0);
 
-        assertEquals(1, result.size());
-        assertEquals(dto, result.get(0));
-        verify(revenueRepository).findFilteredRevenues(eq(USER_ID), eq(CATEGORY), eq(AMOUNT), eq(DATE), eq(DESCRIPTION), any());
-    }
+            assertEquals(1, result.size());
+            assertEquals(dto, result.get(0));
+            verify(revenueRepository).findFilteredRevenues(eq(USER_ID), eq(CATEGORY), eq(AMOUNT), eq(DATE), eq(DESCRIPTION), any());
+        }
 
-    @Test
-    void shouldUsePageableWithConfiguredPageSizeAndUnsortedSort() {
-        when(revenueRepository.findFilteredRevenues(eq(USER_ID), eq(CATEGORY), eq(AMOUNT), eq(DATE), eq(DESCRIPTION), any()))
-                .thenReturn(List.of());
+        @Test
+        void shouldUseConfiguredPageableWhenPageIsRequested() {
+            when(revenueRepository.findFilteredRevenues(eq(USER_ID), eq(CATEGORY), eq(AMOUNT), eq(DATE), eq(DESCRIPTION), any()))
+                    .thenReturn(List.of());
 
-        service.revenueFiltering(USER_ID, CATEGORY, AMOUNT, DATE, DESCRIPTION, 2);
+            service.revenueFiltering(USER_ID, CATEGORY, AMOUNT, DATE, DESCRIPTION, 2);
 
-        verify(revenueRepository).findFilteredRevenues(eq(USER_ID), eq(CATEGORY), eq(AMOUNT), eq(DATE), eq(DESCRIPTION), any());
+            verify(revenueRepository).findFilteredRevenues(eq(USER_ID), eq(CATEGORY), eq(AMOUNT), eq(DATE), eq(DESCRIPTION), any());
+        }
     }
 }
