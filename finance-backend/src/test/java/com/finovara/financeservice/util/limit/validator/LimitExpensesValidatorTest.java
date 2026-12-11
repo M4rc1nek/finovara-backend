@@ -54,7 +54,7 @@ class LimitExpensesValidatorTest {
         }
 
         @Test
-        void shouldThrowInvalidInputExceptionWhenSpentExceedsLimitAmount() {
+        void shouldThrowExceptionWhenSpentAmountExceedsLimit() {
             LimitDto limitDto = new LimitDto(USER_ID, null, PeriodType.MONTHLY, ExpenseCategory.FOOD, LimitStatus.LOW, BigDecimal.valueOf(500), true, null);
 
             when(financialPeriodService.getExpensesSum(USER_ID, PeriodType.MONTHLY, ExpenseCategory.FOOD)).thenReturn(BigDecimal.valueOf(600));
@@ -100,7 +100,7 @@ class LimitExpensesValidatorTest {
         }
 
         @Test
-        void shouldThrowInvalidInputExceptionWhenSpentExceedsLimitAmount() {
+        void shouldThrowExceptionWhenSpentAmountExceedsLimit() {
             SharedLimitDto sharedLimitDto = mock(SharedLimitDto.class);
             when(sharedLimitDto.periodType()).thenReturn(PeriodType.MONTHLY);
             when(sharedLimitDto.category()).thenReturn(ExpenseCategory.FOOD);
