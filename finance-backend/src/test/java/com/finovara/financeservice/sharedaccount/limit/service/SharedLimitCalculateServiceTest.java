@@ -4,10 +4,12 @@ import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundExceptio
 import com.finovara.contracts.util.PeriodType;
 import com.finovara.contracts.util.model.ExpenseCategory;
 import com.finovara.financeservice.limit.model.LimitStatus;
+import com.finovara.financeservice.sharedaccount.participants.SharedAccountParticipantsResponse;
 import com.finovara.financeservice.sharedaccount.limit.dto.SharedLimitStatsDto;
 import com.finovara.financeservice.sharedaccount.limit.mapper.SharedLimitMapper;
 import com.finovara.financeservice.sharedaccount.limit.model.SharedLimit;
 import com.finovara.financeservice.sharedaccount.limit.repository.SharedLimitRepository;
+import com.finovara.financeservice.sharedaccount.limit.service.SharedLimitSpendingService;
 import com.finovara.financeservice.util.periodbalance.FinancialPeriodService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -20,6 +22,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,6 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +47,9 @@ class SharedLimitCalculateServiceTest {
 
     @Mock
     private SharedLimitRepository limitRepository;
+
+    @Mock
+    private SharedLimitSpendingService sharedLimitSpendingService;
 
     @Mock
     private SharedLimitMapper limitMapper;
@@ -172,12 +180,70 @@ class SharedLimitCalculateServiceTest {
         }
 
         @Test
-        void shouldThrowRequestedEntityNotFoundExceptionWhenLimitDoesNotExist() {
+        void shouldThrowExceptionWhenLimitDoesNotExist() {
             when(limitRepository.findByIdAndOwnerIdOrMemberId(LIMIT_ID, USER_ID)).thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> sharedLimitCalculateService.calculateLimitStats(USER_ID, LIMIT_ID, today));
 
             verify(financialPeriodService, never()).getSharedExpensesSum(any(), any(), any());
+        }
+    }
+
+    @Nested
+    class CalculateLimitStatsForLimits {
+
+        @Test
+        void shouldReturnEmptyListWithoutCalculatingSpentWhenLimitsAreEmpty() {
+            SharedAccountParticipantsResponse participants = mock(SharedAccountParticipantsResponse.class);
+
+            List<SharedLimitStatsDto> result = sharedLimitCalculateService.calculateLimitStats(List.of(), participants, today);
+
+            assertEquals(List.of(), result);
+            verifyNoInteractions(sharedLimitSpendingService, limitMapper);
+        }
+
+        @Test
+        void shouldCalculateStatsUsingMappedAndDefaultSpentAmountsWhenSomeLimitsAreMissing() {
+            SharedLimit secondLimit = SharedLimit.builder()
+                    .id(LIMIT_ID + 1)
+                    .amount(BigDecimal.valueOf(500))
+                    .build();
+            SharedAccountParticipantsResponse participants = mock(SharedAccountParticipantsResponse.class);
+            BigDecimal spent = BigDecimal.valueOf(250);
+            SharedLimitStatsDto firstDto = mock(SharedLimitStatsDto.class);
+            SharedLimitStatsDto secondDto = mock(SharedLimitStatsDto.class);
+            when(sharedLimitSpendingService.calculateSpent(participants, List.of(limit, secondLimit), today))
+                    .thenReturn(Map.of(LIMIT_ID, spent));
+            when(limitMapper.mapLimitStatsToDto(eq(limit), eq(spent), eq(BigDecimal.valueOf(250)),
+                    any(BigDecimal.class), eq(LimitStatus.MEDIUM), eq(today))).thenReturn(firstDto);
+            when(limitMapper.mapLimitStatsToDto(eq(secondLimit), eq(BigDecimal.ZERO), eq(BigDecimal.valueOf(500)),
+                    any(BigDecimal.class), eq(LimitStatus.NONE), eq(today))).thenReturn(secondDto);
+
+            List<SharedLimitStatsDto> result = sharedLimitCalculateService.calculateLimitStats(
+                    List.of(limit, secondLimit), participants, today);
+
+            assertEquals(List.of(firstDto, secondDto), result);
+            verify(sharedLimitSpendingService).calculateSpent(participants, List.of(limit, secondLimit), today);
+        }
+    }
+
+    @Nested
+    class BuildLimitStats {
+
+        @Test
+        void shouldMapSpentRemainingPercentageAndStatusWhenBuildingStats() {
+            BigDecimal spent = BigDecimal.valueOf(250);
+            SharedLimitStatsDto expectedDto = mock(SharedLimitStatsDto.class);
+            when(limitMapper.mapLimitStatsToDto(eq(limit), eq(spent), eq(BigDecimal.valueOf(250)), any(BigDecimal.class),
+                    eq(LimitStatus.MEDIUM), eq(today))).thenReturn(expectedDto);
+
+            SharedLimitStatsDto result = sharedLimitCalculateService.buildLimitStats(limit, spent, today);
+
+            assertEquals(expectedDto, result);
+            ArgumentCaptor<BigDecimal> percentageCaptor = ArgumentCaptor.forClass(BigDecimal.class);
+            verify(limitMapper).mapLimitStatsToDto(eq(limit), eq(spent), eq(BigDecimal.valueOf(250)),
+                    percentageCaptor.capture(), eq(LimitStatus.MEDIUM), eq(today));
+            assertEquals(0, percentageCaptor.getValue().compareTo(BigDecimal.valueOf(50)));
         }
     }
 }
