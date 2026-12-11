@@ -6,6 +6,7 @@ import com.finovara.contracts.util.PeriodType;
 import com.finovara.notificationservice.consumer.notification.limit.LimitExceededConsumer;
 import com.finovara.notificationservice.notification.dto.limit.LimitExceededDto;
 import com.finovara.notificationservice.notification.NotificationPersistenceService;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -30,48 +31,52 @@ class LimitExceededConsumerTest {
     @InjectMocks
     private LimitExceededConsumer limitExceededConsumer;
 
-    @Test
-    void shouldSaveNotificationWhenPercentageIsExactly100() {
-        LimitStatsEvent event = new LimitStatsEvent(1L, 10L, BigDecimal.valueOf(100), PeriodType.WEEKLY);
+    @Nested
+    class Handle {
 
-        limitExceededConsumer.handle(event);
+        @Test
+        void shouldSaveNotificationWhenPercentageIsExactly100() {
+            LimitStatsEvent event = new LimitStatsEvent(1L, 10L, BigDecimal.valueOf(100), PeriodType.WEEKLY);
 
-        ArgumentCaptor<LimitExceededDto> captor = ArgumentCaptor.forClass(LimitExceededDto.class);
-        verify(notificationPersistenceService).save(eq(1L), captor.capture());
+            limitExceededConsumer.handle(event);
 
-        LimitExceededDto dto = captor.getValue();
-        assertThat(dto.type()).isEqualTo(NotificationType.LIMIT_EXCEEDED);
-        assertThat(dto.limitId()).isEqualTo(10L);
-        assertThat(dto.period()).isEqualTo(PeriodType.WEEKLY);
-        assertThat(dto.threshold()).isEqualByComparingTo(BigDecimal.valueOf(100));
-    }
+            ArgumentCaptor<LimitExceededDto> captor = ArgumentCaptor.forClass(LimitExceededDto.class);
+            verify(notificationPersistenceService).save(eq(1L), captor.capture());
 
-    @Test
-    void shouldSaveNotificationWhenPercentageIsAbove100() {
-        LimitStatsEvent event = new LimitStatsEvent(1L, 10L, BigDecimal.valueOf(150), PeriodType.MONTHLY);
+            LimitExceededDto dto = captor.getValue();
+            assertThat(dto.type()).isEqualTo(NotificationType.LIMIT_EXCEEDED);
+            assertThat(dto.limitId()).isEqualTo(10L);
+            assertThat(dto.period()).isEqualTo(PeriodType.WEEKLY);
+            assertThat(dto.threshold()).isEqualByComparingTo(BigDecimal.valueOf(100));
+        }
 
-        limitExceededConsumer.handle(event);
+        @Test
+        void shouldSaveNotificationWhenPercentageIsAbove100() {
+            LimitStatsEvent event = new LimitStatsEvent(1L, 10L, BigDecimal.valueOf(150), PeriodType.MONTHLY);
 
-        ArgumentCaptor<LimitExceededDto> captor = ArgumentCaptor.forClass(LimitExceededDto.class);
-        verify(notificationPersistenceService).save(eq(1L), captor.capture());
-        assertThat(captor.getValue().type()).isEqualTo(NotificationType.LIMIT_EXCEEDED);
-    }
+            limitExceededConsumer.handle(event);
 
-    @Test
-    void shouldNotSaveWhenPercentageIsBelow100() {
-        LimitStatsEvent event = new LimitStatsEvent(1L, 10L, BigDecimal.valueOf(99.99), PeriodType.WEEKLY);
+            ArgumentCaptor<LimitExceededDto> captor = ArgumentCaptor.forClass(LimitExceededDto.class);
+            verify(notificationPersistenceService).save(eq(1L), captor.capture());
+            assertThat(captor.getValue().type()).isEqualTo(NotificationType.LIMIT_EXCEEDED);
+        }
 
-        limitExceededConsumer.handle(event);
+        @Test
+        void shouldNotSaveWhenPercentageIsBelow100() {
+            LimitStatsEvent event = new LimitStatsEvent(1L, 10L, BigDecimal.valueOf(99.99), PeriodType.WEEKLY);
 
-        verify(notificationPersistenceService, never()).save(any(), any());
-    }
+            limitExceededConsumer.handle(event);
 
-    @Test
-    void shouldNotSaveWhenPercentageIsZero() {
-        LimitStatsEvent event = new LimitStatsEvent(1L, 10L, BigDecimal.ZERO, PeriodType.WEEKLY);
+            verify(notificationPersistenceService, never()).save(any(), any());
+        }
 
-        limitExceededConsumer.handle(event);
+        @Test
+        void shouldNotSaveWhenPercentageIsZero() {
+            LimitStatsEvent event = new LimitStatsEvent(1L, 10L, BigDecimal.ZERO, PeriodType.WEEKLY);
 
-        verify(notificationPersistenceService, never()).save(any(), any());
-    }
+            limitExceededConsumer.handle(event);
+
+            verify(notificationPersistenceService, never()).save(any(), any());
+        }
+        }
 }
