@@ -10,6 +10,7 @@ import com.finovara.financeservice.sharedaccount.participants.SharedAccountParti
 import com.finovara.financeservice.sharedaccount.participants.SharedAccountParticipantsService;
 import com.finovara.financeservice.util.sharedaccount.SharedUsernameResolver;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -58,34 +59,38 @@ class SharedExpenseFilteringServiceTest {
         ReflectionTestUtils.setField(service, "pageSize", PAGE_SIZE);
     }
 
-    @Test
-    void shouldFilterAndMapExpensesByFieldsAndOwnerRole() {
-        ExpenseCategory category = ExpenseCategory.values()[0];
-        BigDecimal amount = BigDecimal.TEN;
-        LocalDate date = LocalDate.now();
-        SharedExpense expense = SharedExpense.builder().createdByUserId(OWNER_ID).build();
-        when(participantsService.getParticipants(USER_ID)).thenReturn(participants);
-        when(participants.ownerId()).thenReturn(OWNER_ID);
-        when(sharedExpenseRepository.findFilteredExpenses(USER_ID, OWNER_ID, category, amount, date, "food",
-                PageRequest.of(1, PAGE_SIZE))).thenReturn(List.of(expense));
-        when(usernameResolver.resolve(Set.of(OWNER_ID))).thenReturn(Map.of(OWNER_ID, "owner"));
-        when(sharedExpenseMapper.mapToDto(expense, "owner")).thenReturn(expenseDto);
+    @Nested
+    class FilterExpenses {
 
-        List<SharedExpenseDto> result = service.filterExpenses(USER_ID, category, amount, date, "food", SharedRole.OWNER, 1);
+        @Test
+        void shouldFilterAndMapExpensesWhenOwnerRoleIsSelected() {
+            ExpenseCategory category = ExpenseCategory.values()[0];
+            BigDecimal amount = BigDecimal.TEN;
+            LocalDate date = LocalDate.now();
+            SharedExpense expense = SharedExpense.builder().createdByUserId(OWNER_ID).build();
+            when(participantsService.getParticipants(USER_ID)).thenReturn(participants);
+            when(participants.ownerId()).thenReturn(OWNER_ID);
+            when(sharedExpenseRepository.findFilteredExpenses(USER_ID, OWNER_ID, category, amount, date, "food",
+                    PageRequest.of(1, PAGE_SIZE))).thenReturn(List.of(expense));
+            when(usernameResolver.resolve(Set.of(OWNER_ID))).thenReturn(Map.of(OWNER_ID, "owner"));
+            when(sharedExpenseMapper.mapToDto(expense, "owner")).thenReturn(expenseDto);
 
-        assertEquals(List.of(expenseDto), result);
-    }
+            List<SharedExpenseDto> result = service.filterExpenses(USER_ID, category, amount, date, "food", SharedRole.OWNER, 1);
 
-    @Test
-    void shouldNotResolveParticipantsWhenRoleIsNotSpecified() {
-        when(sharedExpenseRepository.findFilteredExpenses(USER_ID, null, null, null, null, null,
-                PageRequest.of(0, PAGE_SIZE))).thenReturn(List.of());
+            assertEquals(List.of(expenseDto), result);
+        }
 
-        List<SharedExpenseDto> result = service.filterExpenses(USER_ID, null, null, null, null, null, 0);
+        @Test
+        void shouldSkipParticipantLookupWhenRoleIsNotSpecified() {
+            when(sharedExpenseRepository.findFilteredExpenses(USER_ID, null, null, null, null, null,
+                    PageRequest.of(0, PAGE_SIZE))).thenReturn(List.of());
 
-        assertEquals(List.of(), result);
-        verify(sharedExpenseRepository).findFilteredExpenses(USER_ID, null, null, null, null, null,
-                PageRequest.of(0, PAGE_SIZE));
-        verifyNoInteractions(participantsService);
+            List<SharedExpenseDto> result = service.filterExpenses(USER_ID, null, null, null, null, null, 0);
+
+            assertEquals(List.of(), result);
+            verify(sharedExpenseRepository).findFilteredExpenses(USER_ID, null, null, null, null, null,
+                    PageRequest.of(0, PAGE_SIZE));
+            verifyNoInteractions(participantsService);
+        }
     }
 }
