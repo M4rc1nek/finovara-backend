@@ -8,12 +8,14 @@ import com.finovara.activitylogservice.activitylog.mainaccount.sharedaccount.rep
 import com.finovara.activitylogservice.feignclient.AuthBackendClient;
 import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
 import com.finovara.contracts.mainaccount.activity.model.SharedAccountChangeHistoryActivityType;
+import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
 import com.finovara.contracts.util.SortType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
@@ -24,14 +26,29 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class SharedAccountChangeHistoryActivityServiceTest {
 
     private static final Long USER_ID = 1L;
+    private static final SortType SORT = SortType.NEWEST;
+    private static final int PAGE_SIZE = 10;
+    private static final LocalDate CREATED_DATE = LocalDate.of(2026, 2, 12);
+    private static final LocalDateTime OCCURRED_AT = LocalDateTime.of(2026, 2, 12, 3, 2);
+    private static final SharedAccountChangeHistoryActivityType ACTIVITY_TYPE = SharedAccountChangeHistoryActivityType.LEFT_SHARED_ACCOUNT;
 
     @Mock
     private SharedAccountChangeHistoryActivityRepository sharedAccountChangeHistoryActivityRepository;
@@ -42,30 +59,26 @@ class SharedAccountChangeHistoryActivityServiceTest {
     @Mock
     private AuthBackendClient authBackendClient;
 
+    @InjectMocks
     private SharedAccountChangeHistoryActivityService sharedAccountChangeHistoryActivityService;
 
     @BeforeEach
     void setUp() {
-        sharedAccountChangeHistoryActivityService = new SharedAccountChangeHistoryActivityService(
-                sharedAccountChangeHistoryActivityRepository,
-                sharedAccountActivityMapper,
-                authBackendClient
-        );
-        ReflectionTestUtils.setField(sharedAccountChangeHistoryActivityService, "pageSize", 10);
+        ReflectionTestUtils.setField(sharedAccountChangeHistoryActivityService, "pageSize", PAGE_SIZE);
     }
 
     @Nested
-    class HandleEventTests {
+    class HandleEvent {
 
         @Test
         void shouldSaveActivityWhenEventIsValid() {
             SharedAccountChangeHistoryActivityEvent event = mock(SharedAccountChangeHistoryActivityEvent.class);
             when(event.userId()).thenReturn(1L);
-            when(event.type()).thenReturn(SharedAccountChangeHistoryActivityType.values()[0]);
+            when(event.type()).thenReturn(ACTIVITY_TYPE);
             when(event.refundedBalance()).thenReturn(BigDecimal.TEN);
             when(event.coFounderUsername()).thenReturn("cofounder");
             when(event.coFounderEmail()).thenReturn("cofounder@finovara.com");
-            when(event.occurredAt()).thenReturn(LocalDateTime.of(2026, 2, 12, 3, 2));
+            when(event.occurredAt()).thenReturn(OCCURRED_AT);
 
             sharedAccountChangeHistoryActivityService.handleEvent(event);
 
@@ -74,11 +87,11 @@ class SharedAccountChangeHistoryActivityServiceTest {
 
             SharedAccountChangeHistoryActivity savedActivity = captor.getValue();
             assertEquals(1L, savedActivity.getUserId());
-            assertEquals(SharedAccountChangeHistoryActivityType.values()[0], savedActivity.getType());
+            assertEquals(ACTIVITY_TYPE, savedActivity.getType());
             assertEquals(BigDecimal.TEN, savedActivity.getRefundedBalance());
             assertEquals("cofounder", savedActivity.getCoFounderUsername());
             assertEquals("cofounder@finovara.com", savedActivity.getCoFounderEmail());
-            assertEquals(LocalDateTime.of(2026, 2, 12, 3, 2), savedActivity.getCreatedAt());
+            assertEquals(OCCURRED_AT, savedActivity.getCreatedAt());
         }
 
         @Test
@@ -118,22 +131,22 @@ class SharedAccountChangeHistoryActivityServiceTest {
     }
 
     @Nested
-    class GetSharedAccountChangeHistoryActivityTests {
+    class GetSharedAccountActivity {
 
         @Test
         void shouldReturnMappedActivitiesWhenActivitiesExist() {
             Long userId = 1L;
-            SortType sortType = SortType.values()[0];
+            SortType sortType = SORT;
 
             SharedAccountChangeHistoryActivity entity = SharedAccountChangeHistoryActivity.builder()
                     .userId(userId)
                     .build();
             SharedAccountChangeHistoryActivityDto dto = new SharedAccountChangeHistoryActivityDto(
-                    SharedAccountChangeHistoryActivityType.values()[0],
+                    ACTIVITY_TYPE,
                     BigDecimal.TEN,
                     "cofounder",
                     "cofounder@finovara.com",
-                    LocalDateTime.now()
+                    OCCURRED_AT
             );
 
             when(sharedAccountChangeHistoryActivityRepository.findByUserId(eq(userId), any(Pageable.class)))
@@ -149,7 +162,7 @@ class SharedAccountChangeHistoryActivityServiceTest {
         @Test
         void shouldReturnEmptyListWhenNoActivitiesExist() {
             Long userId = 1L;
-            SortType sortType = SortType.values()[0];
+            SortType sortType = SORT;
 
             when(sharedAccountChangeHistoryActivityRepository.findByUserId(eq(userId), any(Pageable.class)))
                     .thenReturn(List.of());
@@ -162,7 +175,7 @@ class SharedAccountChangeHistoryActivityServiceTest {
         @Test
         void shouldCallRepositoryWithGivenUserIdWhenFetchingActivities() {
             Long userId = 7L;
-            SortType sortType = SortType.values()[0];
+            SortType sortType = SORT;
 
             when(sharedAccountChangeHistoryActivityRepository.findByUserId(eq(userId), any(Pageable.class)))
                     .thenReturn(List.of());
@@ -175,16 +188,16 @@ class SharedAccountChangeHistoryActivityServiceTest {
         @Test
         void shouldMapEachReturnedEntityWhenFetchingActivities() {
             Long userId = 5L;
-            SortType sortType = SortType.values()[0];
+            SortType sortType = SORT;
 
             SharedAccountChangeHistoryActivity firstEntity = SharedAccountChangeHistoryActivity.builder().userId(userId).build();
             SharedAccountChangeHistoryActivity secondEntity = SharedAccountChangeHistoryActivity.builder().userId(userId).build();
 
             SharedAccountChangeHistoryActivityDto firstDto = new SharedAccountChangeHistoryActivityDto(
-                    SharedAccountChangeHistoryActivityType.values()[0], BigDecimal.ONE, "first", "first@finovara.com", LocalDateTime.now()
+                    ACTIVITY_TYPE, BigDecimal.ONE, "first", "first@finovara.com", OCCURRED_AT
             );
             SharedAccountChangeHistoryActivityDto secondDto = new SharedAccountChangeHistoryActivityDto(
-                    SharedAccountChangeHistoryActivityType.values()[0], BigDecimal.TWO, "second", "second@finovara.com", LocalDateTime.now()
+                    ACTIVITY_TYPE, BigDecimal.TWO, "second", "second@finovara.com", OCCURRED_AT
             );
 
             when(sharedAccountChangeHistoryActivityRepository.findByUserId(eq(userId), any(Pageable.class)))
@@ -201,7 +214,7 @@ class SharedAccountChangeHistoryActivityServiceTest {
         @Test
         void shouldThrowExceptionWhenRepositoryThrowsException() {
             Long userId = 1L;
-            SortType sortType = SortType.values()[0];
+            SortType sortType = SORT;
 
             when(sharedAccountChangeHistoryActivityRepository.findByUserId(eq(userId), any(Pageable.class)))
                     .thenThrow(new RuntimeException("query failed"));
@@ -212,7 +225,7 @@ class SharedAccountChangeHistoryActivityServiceTest {
         @Test
         void shouldThrowExceptionWhenMapperThrowsException() {
             Long userId = 1L;
-            SortType sortType = SortType.values()[0];
+            SortType sortType = SORT;
             SharedAccountChangeHistoryActivity entity = SharedAccountChangeHistoryActivity.builder().userId(userId).build();
 
             when(sharedAccountChangeHistoryActivityRepository.findByUserId(eq(userId), any(Pageable.class)))
@@ -225,17 +238,46 @@ class SharedAccountChangeHistoryActivityServiceTest {
 
         @Test
         void shouldThrowExceptionWhenUserIdIsNull() {
-            SortType sortType = SortType.values()[0];
+            SortType sortType = SORT;
 
             when(sharedAccountChangeHistoryActivityRepository.findByUserId(eq(null), any(Pageable.class)))
                     .thenThrow(new IllegalArgumentException("userId must not be null"));
 
             assertThrows(IllegalArgumentException.class, () -> sharedAccountChangeHistoryActivityService.getSharedAccountActivity(null, sortType, 1));
         }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> sharedAccountChangeHistoryActivityService.getSharedAccountActivity(USER_ID, SortType.NEWEST, -1));
+        }
     }
 
     @Nested
-    class GetRepositoryFindByUserIdTests {
+    class ConfirmPassword {
+
+        @Test
+        void shouldDelegatePasswordVerificationWhenDtoIsProvided() {
+            ConfirmPasswordDto confirmPasswordDto = new ConfirmPasswordDto("Secret123");
+
+            sharedAccountChangeHistoryActivityService.confirmPassword(USER_ID, confirmPasswordDto);
+
+            verify(authBackendClient).verifyPassword(USER_ID, confirmPasswordDto);
+        }
+
+        @Test
+        void shouldPropagateExceptionWhenPasswordVerificationFails() {
+            ConfirmPasswordDto confirmPasswordDto = new ConfirmPasswordDto("Secret123");
+            doThrow(new IllegalArgumentException("invalid password")).when(authBackendClient)
+                    .verifyPassword(USER_ID, confirmPasswordDto);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> sharedAccountChangeHistoryActivityService.confirmPassword(USER_ID, confirmPasswordDto));
+        }
+    }
+
+    @Nested
+    class GetRepositoryFindByUserId {
 
         @Test
         void shouldReturnActivitiesWhenRepositoryReturnsResults() {
@@ -276,17 +318,17 @@ class SharedAccountChangeHistoryActivityServiceTest {
     }
 
     @Nested
-    class MapToDtoTests {
+    class MapToDto {
 
         @Test
         void shouldReturnDtoWhenEntityIsValid() {
             SharedAccountChangeHistoryActivity entity = SharedAccountChangeHistoryActivity.builder().userId(1L).build();
             SharedAccountChangeHistoryActivityDto dto = new SharedAccountChangeHistoryActivityDto(
-                    SharedAccountChangeHistoryActivityType.values()[0],
+                    ACTIVITY_TYPE,
                     BigDecimal.TEN,
                     "cofounder",
                     "cofounder@finovara.com",
-                    LocalDateTime.now()
+                    OCCURRED_AT
             );
 
             when(sharedAccountActivityMapper.mapToSharedAccountActivity(entity)).thenReturn(dto);
@@ -319,16 +361,16 @@ class SharedAccountChangeHistoryActivityServiceTest {
     }
 
     @Nested
-    class FilterSharedAccountChangeHistoryActivity {
+    class FilterSharedAccountActivity {
 
         @Test
-        void shouldFilterActivitiesUsingCreatedDateRangeAndRepository() {
+        void shouldReturnFilteredActivitiesWhenCreatedDateMatches() {
             SharedAccountChangeHistoryActivityFilterDto filter = new SharedAccountChangeHistoryActivityFilterDto(
                     SharedAccountChangeHistoryActivityType.LEFT_SHARED_ACCOUNT,
                     BigDecimal.TEN,
                     "cofounder",
                     "cofounder@finovara.com",
-                    LocalDate.of(2026, 2, 12)
+                    CREATED_DATE
             );
             SharedAccountChangeHistoryActivity activity = SharedAccountChangeHistoryActivity.builder().userId(USER_ID).build();
             SharedAccountChangeHistoryActivityDto dto = new SharedAccountChangeHistoryActivityDto(
@@ -336,7 +378,7 @@ class SharedAccountChangeHistoryActivityServiceTest {
                     BigDecimal.TEN,
                     "cofounder",
                     "cofounder@finovara.com",
-                    LocalDateTime.of(2026, 2, 12, 3, 2)
+                    OCCURRED_AT
             );
 
             when(sharedAccountChangeHistoryActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class)))
@@ -348,10 +390,30 @@ class SharedAccountChangeHistoryActivityServiceTest {
             assertEquals(List.of(dto), result);
             verify(sharedAccountChangeHistoryActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class));
         }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatchFilter() {
+            SharedAccountChangeHistoryActivityFilterDto filter = new SharedAccountChangeHistoryActivityFilterDto(null, null, null, null, null);
+            when(sharedAccountChangeHistoryActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(null), any(Pageable.class)))
+                    .thenReturn(List.of());
+
+            List<SharedAccountChangeHistoryActivityDto> result = sharedAccountChangeHistoryActivityService.filterSharedAccountActivity(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(sharedAccountActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            SharedAccountChangeHistoryActivityFilterDto filter = new SharedAccountChangeHistoryActivityFilterDto(null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> sharedAccountChangeHistoryActivityService.filterSharedAccountActivity(USER_ID, filter, -1));
+        }
     }
 
     @Nested
-    class DeleteByUserIdTests {
+    class DeleteByUserId {
 
         @Test
         void shouldDeleteActivitiesWhenUserIdIsValid() {
