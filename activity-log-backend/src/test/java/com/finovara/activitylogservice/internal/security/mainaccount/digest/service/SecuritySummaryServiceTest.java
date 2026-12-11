@@ -6,10 +6,10 @@ import com.finovara.activitylogservice.internal.security.mainaccount.digest.dto.
 import com.finovara.activitylogservice.internal.security.mainaccount.digest.dto.LoginDigestSummaryDto;
 import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
 import com.finovara.contracts.mainaccount.activity.model.LoginActivityStatus;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -34,12 +34,8 @@ class SecuritySummaryServiceTest {
     @Mock
     private AccountChangeActivityRepository accountChangeActivityRepository;
 
+    @InjectMocks
     private SecuritySummaryService securitySummaryService;
-
-    @BeforeEach
-    void setUp() {
-        securitySummaryService = new SecuritySummaryService(loginActivityRepository, accountChangeActivityRepository);
-    }
 
     @Nested
     class CalculateLoginSummary {
