@@ -33,7 +33,7 @@ class SharedLimitManagerTest {
     class GetLimitsByUserId {
 
         @Test
-        void shouldReturnLimitsForUser() {
+        void shouldReturnLimitsWhenUserOwnsLimits() {
             when(sharedLimitRepository.findAllByUserId(USER_ID)).thenReturn(List.of(limit));
 
             List<SharedLimit> result = manager.getLimitsByUserId(USER_ID);
