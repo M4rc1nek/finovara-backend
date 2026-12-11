@@ -185,6 +185,17 @@ class AccountChangeActivityServiceTest {
 
             assertThrows(IllegalStateException.class, () -> accountChangeActivityService.deleteByUserId(USER_ID));
         }
+
+        @Test
+        void shouldDeleteActivitiesWhenUserIdIsNull() {
+            when(accountChangeActivityRepository.findAllByUserId(null)).thenReturn(List.of());
+
+            accountChangeActivityService.deleteByUserId(null);
+
+            verify(accountChangeActivityRepository).findAllByUserId(null);
+            verify(accountChangeActivityRepository).deleteAll(List.of());
+        }
+
     }
 
     @Nested
@@ -272,6 +283,53 @@ class AccountChangeActivityServiceTest {
             assertEquals(List.of(dto), result);
             verify(accountChangeActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class));
         }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatch() {
+            AccountChangeActivityFilterDto filter = new AccountChangeActivityFilterDto(
+                    AccountChangeActivityType.PASSWORD_CHANGED, null, null, null, null);
+            when(accountChangeActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenReturn(List.of());
+
+            List<AccountChangeActivityDto> result = accountChangeActivityService.filterAccountChangeActivity(USER_ID, filter, PAGE);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(accountChangeActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            AccountChangeActivityFilterDto filter = new AccountChangeActivityFilterDto(
+                    AccountChangeActivityType.PASSWORD_CHANGED, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> accountChangeActivityService.filterAccountChangeActivity(USER_ID, filter, -1));
+
+            verifyNoInteractions(accountChangeActivityRepository, accountChangeActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenRepositoryFilteringFails() {
+            AccountChangeActivityFilterDto filter = new AccountChangeActivityFilterDto(
+                    AccountChangeActivityType.PASSWORD_CHANGED, null, null, null, null);
+            when(accountChangeActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenThrow(new IllegalStateException());
+
+            assertThrows(IllegalStateException.class,
+                    () -> accountChangeActivityService.filterAccountChangeActivity(USER_ID, filter, PAGE));
+        }
+
+        @Test
+        void shouldThrowExceptionWhenMapperFailsDuringFiltering() {
+            AccountChangeActivityFilterDto filter = new AccountChangeActivityFilterDto(
+                    AccountChangeActivityType.PASSWORD_CHANGED, null, null, null, null);
+            when(accountChangeActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenReturn(List.of(accountChangeActivity));
+            when(accountChangeActivityMapper.mapToDto(accountChangeActivity)).thenThrow(new IllegalArgumentException());
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> accountChangeActivityService.filterAccountChangeActivity(USER_ID, filter, PAGE));
+        }
     }
 
     @Nested
@@ -299,37 +357,4 @@ class AccountChangeActivityServiceTest {
         }
     }
 
-    @Nested
-    class DeleteByUserIdFromRepository {
-
-        @Test
-        void shouldDeleteActivitiesWhenUserIdIsProvided() {
-            List<AccountChangeActivity> activities = List.of(accountChangeActivity);
-            when(accountChangeActivityRepository.findAllByUserId(USER_ID)).thenReturn(activities);
-
-            accountChangeActivityService.deleteByUserId(USER_ID);
-
-            verify(accountChangeActivityRepository).findAllByUserId(USER_ID);
-            verify(accountChangeActivityRepository).deleteAll(activities);
-        }
-
-        @Test
-        void shouldDeleteActivitiesWhenUserIdIsNull() {
-            when(accountChangeActivityRepository.findAllByUserId(null)).thenReturn(List.of());
-
-            accountChangeActivityService.deleteByUserId(null);
-
-            verify(accountChangeActivityRepository).findAllByUserId(null);
-            verify(accountChangeActivityRepository).deleteAll(List.of());
-        }
-
-        @Test
-        void shouldThrowExceptionWhenRepositoryDeleteFails() {
-            List<AccountChangeActivity> activities = List.of(accountChangeActivity);
-            when(accountChangeActivityRepository.findAllByUserId(USER_ID)).thenReturn(activities);
-            doThrow(new IllegalStateException()).when(accountChangeActivityRepository).deleteAll(activities);
-
-            assertThrows(IllegalStateException.class, () -> accountChangeActivityService.deleteByUserId(USER_ID));
-        }
-    }
 }

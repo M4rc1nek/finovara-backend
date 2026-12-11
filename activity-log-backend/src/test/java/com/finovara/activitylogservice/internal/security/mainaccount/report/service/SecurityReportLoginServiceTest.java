@@ -18,7 +18,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 
@@ -38,6 +37,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -80,197 +80,7 @@ class SecurityReportLoginServiceTest {
     }
 
     @Nested
-    class LoginCounts {
-
-        @BeforeEach
-        void setUp() {
-            when(clientInfoResolver.getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(clientInfoDto);
-            when(clientInfoDto.locationShares()).thenReturn(List.of());
-            when(clientInfoDto.browserShares()).thenReturn(List.of());
-        }
-
-        @Test
-        void shouldReturnSuccessfulLoginsCountWhenLoginsExist() {
-            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(10L);
-            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.UNSUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(0L);
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals(10L, result.successfulLogins());
-        }
-
-        @Test
-        void shouldReturnFailedLoginsCountWhenFailedLoginsExist() {
-            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(0L);
-            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.UNSUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(4L);
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals(4L, result.failedLogins());
-        }
-
-        @Test
-        void shouldKeepSuccessfulAndFailedCountsSeparateWhenBothExist() {
-            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(7L);
-            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.UNSUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(2L);
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals(7L, result.successfulLogins());
-            assertEquals(2L, result.failedLogins());
-        }
-
-        @Test
-        void shouldReturnZeroCountsWhenNoLoginsExist() {
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals(0L, result.successfulLogins());
-            assertEquals(0L, result.failedLogins());
-        }
-
-        @Test
-        void shouldReturnMaxLongCountWhenCountIsAtUpperBound() {
-            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(Long.MAX_VALUE);
-            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.UNSUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(0L);
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals(Long.MAX_VALUE, result.successfulLogins());
-        }
-
-        @Test
-        void shouldReturnKnownDevicesCountWhenDevicesExist() {
-            when(loginActivityRepository.countDistinctDevices(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(3L);
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals(3L, result.knownDevicesCount());
-        }
-
-        @Test
-        void shouldReturnZeroKnownDevicesCountWhenNoDevicesExist() {
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals(0L, result.knownDevicesCount());
-        }
-    }
-
-    @Nested
-    class FirstAndLastLogin {
-
-        @BeforeEach
-        void setUp() {
-            when(clientInfoResolver.getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(clientInfoDto);
-            when(clientInfoDto.locationShares()).thenReturn(List.of());
-            when(clientInfoDto.browserShares()).thenReturn(List.of());
-        }
-
-        @Test
-        void shouldReturnFirstLoginLocationAndDateWhenFirstLoginExists() {
-            when(firstLogin.getLocation()).thenReturn("Warsaw");
-            when(firstLogin.getCreatedAt()).thenReturn(FIRST_LOGIN_AT);
-            when(loginActivityRepository.findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(firstLogin));
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals("Warsaw", result.firstLoginFrom());
-            assertEquals(FIRST_LOGIN_AT.toLocalDate(), result.firstLoginAt());
-        }
-
-        @Test
-        void shouldReturnNullFirstLoginDataWhenNoFirstLoginExists() {
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertNull(result.firstLoginFrom());
-            assertNull(result.firstLoginAt());
-        }
-
-        @Test
-        void shouldReturnLastLoginLocationAndDateWhenLastLoginExists() {
-            when(lastLogin.getLocation()).thenReturn("Krakow");
-            when(lastLogin.getCreatedAt()).thenReturn(LAST_LOGIN_AT);
-            when(loginActivityRepository.findLastLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(lastLogin));
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals("Krakow", result.lastLoginFrom());
-            assertEquals(LAST_LOGIN_AT.toLocalDate(), result.lastLoginAt());
-        }
-
-        @Test
-        void shouldReturnNullLastLoginDataWhenNoLastLoginExists() {
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertNull(result.lastLoginFrom());
-            assertNull(result.lastLoginAt());
-        }
-
-        @Test
-        void shouldReturnNullFirstLoginLocationWhenFirstLoginHasNoLocation() {
-            when(firstLogin.getLocation()).thenReturn(null);
-            when(firstLogin.getCreatedAt()).thenReturn(FIRST_LOGIN_AT);
-            when(loginActivityRepository.findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(firstLogin));
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertNull(result.firstLoginFrom());
-            assertEquals(FIRST_LOGIN_AT.toLocalDate(), result.firstLoginAt());
-        }
-
-        @Test
-        void shouldReturnNullLastLoginLocationWhenLastLoginHasNoLocation() {
-            when(lastLogin.getLocation()).thenReturn(null);
-            when(lastLogin.getCreatedAt()).thenReturn(LAST_LOGIN_AT);
-            when(loginActivityRepository.findLastLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(lastLogin));
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertNull(result.lastLoginFrom());
-            assertEquals(LAST_LOGIN_AT.toLocalDate(), result.lastLoginAt());
-        }
-
-        @Test
-        void shouldKeepFirstAndLastLoginIndependentWhenOnlyLastLoginExists() {
-            when(lastLogin.getLocation()).thenReturn("Krakow");
-            when(lastLogin.getCreatedAt()).thenReturn(LAST_LOGIN_AT);
-            when(loginActivityRepository.findLastLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(lastLogin));
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertNull(result.firstLoginFrom());
-            assertNull(result.firstLoginAt());
-            assertEquals("Krakow", result.lastLoginFrom());
-        }
-
-        @Test
-        void shouldKeepFirstAndLastLoginIndependentWhenOnlyFirstLoginExists() {
-            when(firstLogin.getLocation()).thenReturn("Warsaw");
-            when(firstLogin.getCreatedAt()).thenReturn(FIRST_LOGIN_AT);
-            when(loginActivityRepository.findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(firstLogin));
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals("Warsaw", result.firstLoginFrom());
-            assertNull(result.lastLoginFrom());
-            assertNull(result.lastLoginAt());
-        }
-
-        @Test
-        void shouldUseFirstElementWhenRepositoryReturnsMultipleFirstLogins() {
-            LoginActivity secondLogin = Mockito.mock(LoginActivity.class);
-            when(firstLogin.getLocation()).thenReturn("Warsaw");
-            when(firstLogin.getCreatedAt()).thenReturn(FIRST_LOGIN_AT);
-            when(loginActivityRepository.findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(firstLogin, secondLogin));
-
-            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
-
-            assertEquals("Warsaw", result.firstLoginFrom());
-        }
-    }
-
-    @Nested
-    class ClientInfoShares {
-
+    class GetLoginSummary {
         private List<ShareStatDto> locationShares;
         private List<ShareStatDto> browserShares;
 
@@ -284,11 +94,206 @@ class SecurityReportLoginServiceTest {
                     new ShareStatDto("Chrome", calculatePercentage(BigDecimal.valueOf(6L), BigDecimal.valueOf(8L))),
                     new ShareStatDto("Firefox", calculatePercentage(BigDecimal.valueOf(2L), BigDecimal.valueOf(8L)))
             );
-            when(clientInfoResolver.getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(clientInfoDto);
+        }
+
+        private void stubEmptyClientInfo() {
+            when(clientInfoResolver.getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class)))
+                    .thenReturn(clientInfoDto);
+            when(clientInfoDto.locationShares()).thenReturn(List.of());
+            when(clientInfoDto.browserShares()).thenReturn(List.of());
+        }
+
+        private void stubClientInfoResolver() {
+            when(clientInfoResolver.getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class)))
+                    .thenReturn(clientInfoDto);
+        }
+
+        @Test
+        void shouldReturnSuccessfulLoginsCountWhenLoginsExist() {
+            stubEmptyClientInfo();
+            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(10L);
+            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.UNSUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(0L);
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals(10L, result.successfulLogins());
+        }
+
+        @Test
+        void shouldReturnFailedLoginsCountWhenFailedLoginsExist() {
+            stubEmptyClientInfo();
+            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(0L);
+            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.UNSUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(4L);
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals(4L, result.failedLogins());
+        }
+
+        @Test
+        void shouldKeepSuccessfulAndFailedCountsSeparateWhenBothExist() {
+            stubEmptyClientInfo();
+            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(7L);
+            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.UNSUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(2L);
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals(7L, result.successfulLogins());
+            assertEquals(2L, result.failedLogins());
+        }
+
+        @Test
+        void shouldReturnZeroCountsWhenNoLoginsExist() {
+            stubEmptyClientInfo();
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals(0L, result.successfulLogins());
+            assertEquals(0L, result.failedLogins());
+        }
+
+        @Test
+        void shouldReturnMaxLongCountWhenCountIsAtUpperBound() {
+            stubEmptyClientInfo();
+            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(Long.MAX_VALUE);
+            when(loginActivityRepository.countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.UNSUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(0L);
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals(Long.MAX_VALUE, result.successfulLogins());
+        }
+
+        @Test
+        void shouldReturnKnownDevicesCountWhenDevicesExist() {
+            stubEmptyClientInfo();
+            when(loginActivityRepository.countDistinctDevices(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(3L);
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals(3L, result.knownDevicesCount());
+        }
+
+        @Test
+        void shouldReturnZeroKnownDevicesCountWhenNoDevicesExist() {
+            stubEmptyClientInfo();
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals(0L, result.knownDevicesCount());
+        }
+
+        @Test
+        void shouldReturnFirstLoginLocationAndDateWhenFirstLoginExists() {
+            stubEmptyClientInfo();
+            when(firstLogin.getLocation()).thenReturn("Warsaw");
+            when(firstLogin.getCreatedAt()).thenReturn(FIRST_LOGIN_AT);
+            when(loginActivityRepository.findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(firstLogin));
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals("Warsaw", result.firstLoginFrom());
+            assertEquals(FIRST_LOGIN_AT.toLocalDate(), result.firstLoginAt());
+        }
+
+        @Test
+        void shouldReturnNullFirstLoginDataWhenNoFirstLoginExists() {
+            stubEmptyClientInfo();
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertNull(result.firstLoginFrom());
+            assertNull(result.firstLoginAt());
+        }
+
+        @Test
+        void shouldReturnLastLoginLocationAndDateWhenLastLoginExists() {
+            stubEmptyClientInfo();
+            when(lastLogin.getLocation()).thenReturn("Krakow");
+            when(lastLogin.getCreatedAt()).thenReturn(LAST_LOGIN_AT);
+            when(loginActivityRepository.findLastLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(lastLogin));
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals("Krakow", result.lastLoginFrom());
+            assertEquals(LAST_LOGIN_AT.toLocalDate(), result.lastLoginAt());
+        }
+
+        @Test
+        void shouldReturnNullLastLoginDataWhenNoLastLoginExists() {
+            stubEmptyClientInfo();
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertNull(result.lastLoginFrom());
+            assertNull(result.lastLoginAt());
+        }
+
+        @Test
+        void shouldReturnNullFirstLoginLocationWhenFirstLoginHasNoLocation() {
+            stubEmptyClientInfo();
+            when(firstLogin.getLocation()).thenReturn(null);
+            when(firstLogin.getCreatedAt()).thenReturn(FIRST_LOGIN_AT);
+            when(loginActivityRepository.findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(firstLogin));
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertNull(result.firstLoginFrom());
+            assertEquals(FIRST_LOGIN_AT.toLocalDate(), result.firstLoginAt());
+        }
+
+        @Test
+        void shouldReturnNullLastLoginLocationWhenLastLoginHasNoLocation() {
+            stubEmptyClientInfo();
+            when(lastLogin.getLocation()).thenReturn(null);
+            when(lastLogin.getCreatedAt()).thenReturn(LAST_LOGIN_AT);
+            when(loginActivityRepository.findLastLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(lastLogin));
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertNull(result.lastLoginFrom());
+            assertEquals(LAST_LOGIN_AT.toLocalDate(), result.lastLoginAt());
+        }
+
+        @Test
+        void shouldKeepFirstAndLastLoginIndependentWhenOnlyLastLoginExists() {
+            stubEmptyClientInfo();
+            when(lastLogin.getLocation()).thenReturn("Krakow");
+            when(lastLogin.getCreatedAt()).thenReturn(LAST_LOGIN_AT);
+            when(loginActivityRepository.findLastLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(lastLogin));
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertNull(result.firstLoginFrom());
+            assertNull(result.firstLoginAt());
+            assertEquals("Krakow", result.lastLoginFrom());
+        }
+
+        @Test
+        void shouldKeepFirstAndLastLoginIndependentWhenOnlyFirstLoginExists() {
+            stubEmptyClientInfo();
+            when(firstLogin.getLocation()).thenReturn("Warsaw");
+            when(firstLogin.getCreatedAt()).thenReturn(FIRST_LOGIN_AT);
+            when(loginActivityRepository.findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(firstLogin));
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals("Warsaw", result.firstLoginFrom());
+            assertNull(result.lastLoginFrom());
+            assertNull(result.lastLoginAt());
+        }
+
+        @Test
+        void shouldUseFirstElementWhenRepositoryReturnsMultipleFirstLogins() {
+            stubEmptyClientInfo();
+            LoginActivity secondLogin = mock(LoginActivity.class);
+            when(firstLogin.getLocation()).thenReturn("Warsaw");
+            when(firstLogin.getCreatedAt()).thenReturn(FIRST_LOGIN_AT);
+            when(loginActivityRepository.findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT))).thenReturn(List.of(firstLogin, secondLogin));
+
+            ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
+
+            assertEquals("Warsaw", result.firstLoginFrom());
         }
 
         @Test
         void shouldReturnLocationSharesFromClientInfoWhenLocationsExist() {
+            stubClientInfoResolver();
             when(clientInfoDto.locationShares()).thenReturn(locationShares);
             when(clientInfoDto.browserShares()).thenReturn(List.of());
 
@@ -299,6 +304,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldReturnBrowserSharesFromClientInfoWhenBrowsersExist() {
+            stubClientInfoResolver();
             when(clientInfoDto.locationShares()).thenReturn(List.of());
             when(clientInfoDto.browserShares()).thenReturn(browserShares);
 
@@ -309,6 +315,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldReturnDistinctLocationsCountWhenLocationsExist() {
+            stubClientInfoResolver();
             when(clientInfoDto.locationShares()).thenReturn(locationShares);
             when(clientInfoDto.browserShares()).thenReturn(List.of());
 
@@ -319,6 +326,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldReturnEmptySharesAndZeroDistinctLocationsWhenNoClientDataExists() {
+            stubClientInfoResolver();
             when(clientInfoDto.locationShares()).thenReturn(List.of());
             when(clientInfoDto.browserShares()).thenReturn(List.of());
 
@@ -331,6 +339,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldNotAffectLocationSharesWhenOnlyBrowsersExist() {
+            stubClientInfoResolver();
             when(clientInfoDto.locationShares()).thenReturn(List.of());
             when(clientInfoDto.browserShares()).thenReturn(browserShares);
 
@@ -342,6 +351,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldNotAffectBrowserSharesWhenOnlyLocationsExist() {
+            stubClientInfoResolver();
             when(clientInfoDto.locationShares()).thenReturn(locationShares);
             when(clientInfoDto.browserShares()).thenReturn(List.of());
 
@@ -352,6 +362,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldReturnSameShareInstancesWhenClientInfoProvidesShares() {
+            stubClientInfoResolver();
             when(clientInfoDto.locationShares()).thenReturn(locationShares);
             when(clientInfoDto.browserShares()).thenReturn(browserShares);
 
@@ -360,20 +371,10 @@ class SecurityReportLoginServiceTest {
             assertSame(locationShares, result.locationShares());
             assertSame(browserShares, result.browserShares());
         }
-    }
-
-    @Nested
-    class DateRange {
-
-        @BeforeEach
-        void setUp() {
-            when(clientInfoResolver.getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(clientInfoDto);
-            when(clientInfoDto.locationShares()).thenReturn(List.of());
-            when(clientInfoDto.browserShares()).thenReturn(List.of());
-        }
 
         @Test
         void shouldQueryFromStartOfPeriodWhenSummaryIsRequested() {
+            stubEmptyClientInfo();
             LocalDateTime expectedFrom = periodType.getStartDate(LocalDate.now()).atStartOfDay();
 
             securityReportLoginService.getLoginSummary(USER_ID, periodType);
@@ -384,6 +385,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldQueryUntilCurrentMomentWhenSummaryIsRequested() {
+            stubEmptyClientInfo();
             LocalDateTime before = LocalDateTime.now();
 
             securityReportLoginService.getLoginSummary(USER_ID, periodType);
@@ -395,6 +397,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldPassSameDateRangeToClientInfoResolverWhenSummaryIsRequested() {
+            stubEmptyClientInfo();
             securityReportLoginService.getLoginSummary(USER_ID, periodType);
 
             verify(loginActivityRepository).countDistinctDevices(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), fromCaptor.capture(), toCaptor.capture());
@@ -403,6 +406,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldPassSameDateRangeToFirstAndLastLoginQueriesWhenSummaryIsRequested() {
+            stubEmptyClientInfo();
             securityReportLoginService.getLoginSummary(USER_ID, periodType);
 
             verify(loginActivityRepository).countDistinctDevices(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), fromCaptor.capture(), toCaptor.capture());
@@ -412,6 +416,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldRequestSingleElementPageWhenFindingFirstAndLastLogin() {
+            stubEmptyClientInfo();
             securityReportLoginService.getLoginSummary(USER_ID, periodType);
 
             verify(loginActivityRepository).findFirstLogins(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class), eq(FIRST_ELEMENT));
@@ -421,6 +426,7 @@ class SecurityReportLoginServiceTest {
         @ParameterizedTest
         @EnumSource(PeriodType.class)
         void shouldQueryFromStartOfPeriodWhenPeriodTypeIsAnySupportedValue(PeriodType type) {
+            stubEmptyClientInfo();
             LocalDateTime expectedFrom = type.getStartDate(LocalDate.now()).atStartOfDay();
 
             securityReportLoginService.getLoginSummary(USER_ID, type);
@@ -428,20 +434,10 @@ class SecurityReportLoginServiceTest {
             verify(loginActivityRepository).countDistinctDevices(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), fromCaptor.capture(), toCaptor.capture());
             assertEquals(expectedFrom, fromCaptor.getValue());
         }
-    }
-
-    @Nested
-    class RepositoryInteractions {
-
-        @BeforeEach
-        void setUp() {
-            when(clientInfoResolver.getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(clientInfoDto);
-            when(clientInfoDto.locationShares()).thenReturn(List.of());
-            when(clientInfoDto.browserShares()).thenReturn(List.of());
-        }
 
         @Test
         void shouldQueryEachStatusCountOnceWhenSummaryIsRequested() {
+            stubEmptyClientInfo();
             securityReportLoginService.getLoginSummary(USER_ID, periodType);
 
             verify(loginActivityRepository).countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class));
@@ -450,6 +446,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldCallOnlyExpectedRepositoryMethodsWhenSummaryIsRequested() {
+            stubEmptyClientInfo();
             securityReportLoginService.getLoginSummary(USER_ID, periodType);
 
             verify(loginActivityRepository).countByUserIdAndStatusAndCreatedAtBetween(eq(USER_ID), eq(LoginActivityStatus.SUCCESSFUL), any(LocalDateTime.class), any(LocalDateTime.class));
@@ -462,26 +459,17 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldResolveClientContextOnceForUserWhenSummaryIsRequested() {
+            stubEmptyClientInfo();
             securityReportLoginService.getLoginSummary(USER_ID, periodType);
 
             verify(clientInfoResolver).getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class));
             verifyNoMoreInteractions(clientInfoResolver);
         }
-    }
-
-    @Nested
-    class GetLoginSummary {
-
-        @BeforeEach
-        void setUp() {
-            when(clientInfoResolver.getClientContext(eq(USER_ID), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(clientInfoDto);
-            when(clientInfoDto.locationShares()).thenReturn(List.of());
-            when(clientInfoDto.browserShares()).thenReturn(List.of());
-        }
 
         @ParameterizedTest
         @EnumSource(PeriodType.class)
         void shouldReturnSummaryWhenPeriodTypeIsAnySupportedValue(PeriodType type) {
+            stubEmptyClientInfo();
             ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, type);
 
             assertNotNull(result);
@@ -489,6 +477,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldReturnEmptySummaryWhenNoActivitiesExist() {
+            stubEmptyClientInfo();
             ReportLoginDto expected = new ReportLoginDto(0L, 0L, 0L, null, null, null, null, 0, List.of(), List.of());
 
             ReportLoginDto result = securityReportLoginService.getLoginSummary(USER_ID, periodType);
@@ -498,6 +487,7 @@ class SecurityReportLoginServiceTest {
 
         @Test
         void shouldReturnCompleteSummaryWhenAllActivitiesExist() {
+            stubEmptyClientInfo();
             List<ShareStatDto> locationShares = List.of(
                     new ShareStatDto("Warsaw", calculatePercentage(BigDecimal.valueOf(6L), BigDecimal.valueOf(8L))),
                     new ShareStatDto("Krakow", calculatePercentage(BigDecimal.valueOf(2L), BigDecimal.valueOf(8L)))
@@ -522,10 +512,6 @@ class SecurityReportLoginServiceTest {
 
             assertEquals(expected, result);
         }
-    }
-
-    @Nested
-    class Exceptions {
 
         @Test
         void shouldThrowExceptionWhenPeriodTypeIsNull() {

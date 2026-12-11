@@ -22,10 +22,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 @ExtendWith(MockitoExtension.class)
@@ -107,7 +114,7 @@ class LoginActivityArchiveServiceTest {
     class FilterLoginActivityArchive {
 
         @Test
-        void shouldFilterArchivesUsingMoveToArchiveAndCreatedDateRanges() {
+        void shouldReturnFilteredArchivesWhenDateRangesMatch() {
             LoginActivityArchiveFilterDto filter = new LoginActivityArchiveFilterDto(
                     LoginActivityStatus.SUCCESSFUL,
                     "Safari",
@@ -134,6 +141,25 @@ class LoginActivityArchiveServiceTest {
 
             assertEquals(List.of(dto), result);
             verify(loginActivityArchiveRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.moveToArchiveDate()), eq(filter.createdAt()), any(Pageable.class));
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoArchivesMatchFilter() {
+            LoginActivityArchiveFilterDto filter = new LoginActivityArchiveFilterDto(null, null, null, null, null, null);
+            when(loginActivityArchiveRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(null), eq(null), any(Pageable.class)))
+                    .thenReturn(List.of());
+
+            List<LoginActivityArchiveDto> result = loginActivityArchiveService.filterLoginActivityArchive(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(loginActivityArchiveMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            LoginActivityArchiveFilterDto filter = new LoginActivityArchiveFilterDto(null, null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class, () -> loginActivityArchiveService.filterLoginActivityArchive(USER_ID, filter, -1));
         }
     }
 
@@ -219,6 +245,11 @@ class LoginActivityArchiveServiceTest {
             when(loginActivityArchiveMapper.mapToDto(loginActivityArchive)).thenThrow(new IllegalArgumentException());
 
             assertThrows(IllegalArgumentException.class, () -> loginActivityArchiveService.getLoginActivityArchive(USER_ID, SORT, 1));
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            assertThrows(IllegalArgumentException.class, () -> loginActivityArchiveService.getLoginActivityArchive(USER_ID, SORT, -1));
         }
     }
 

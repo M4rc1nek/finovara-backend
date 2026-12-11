@@ -26,10 +26,19 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +51,11 @@ class PiggyBankActivityServiceTest {
     private static final Long OTHER_USER_ID = 2L;
     private static final String NAME = "Vacation";
     private static final String PREVIOUS_NAME = "Holiday";
+    private static final BigDecimal GOAL_AMOUNT = new BigDecimal("1000.00");
+    private static final BigDecimal PREVIOUS_GOAL_AMOUNT = new BigDecimal("900.00");
+    private static final BigDecimal AMOUNT_PAID = new BigDecimal("250.00");
+    private static final BigDecimal AMOUNT_PAID_OUT = new BigDecimal("50.00");
+    private static final LocalDateTime OCCURRED_AT = LocalDateTime.of(2026, 5, 25, 15, 30);
 
     @Mock
     private PiggyBankActivityRepository piggyBankActivityRepository;
@@ -87,7 +101,13 @@ class PiggyBankActivityServiceTest {
         @Test
         void shouldSaveActivityWithEventDataWhenEventIsValid() {
             when(event.userId()).thenReturn(USER_ID);
+            when(event.type()).thenReturn(PiggyBankActivityType.ADDED_PIGGY_BANK);
             when(event.name()).thenReturn(NAME);
+            when(event.goalType()).thenReturn(PiggyBankGoalType.VACATION);
+            when(event.goalAmount()).thenReturn(GOAL_AMOUNT);
+            when(event.amountPaid()).thenReturn(AMOUNT_PAID);
+            when(event.amountPaidOut()).thenReturn(AMOUNT_PAID_OUT);
+            when(event.occurredAt()).thenReturn(OCCURRED_AT);
 
             service.handleEvent(event);
 
@@ -95,11 +115,12 @@ class PiggyBankActivityServiceTest {
             PiggyBankActivity saved = activityCaptor.getValue();
             assertEquals(USER_ID, saved.getUserId());
             assertEquals(NAME, saved.getPiggyBankName());
-            assertEquals(event.type(), saved.getActivityType());
-            assertEquals(event.goalType(), saved.getGoalType());
-            assertEquals(event.goalAmount(), saved.getGoalAmount());
-            assertEquals(event.amountPaid(), saved.getAmountPaid());
-            assertEquals(event.occurredAt(), saved.getCreatedAt());
+            assertEquals(PiggyBankActivityType.ADDED_PIGGY_BANK, saved.getActivityType());
+            assertEquals(PiggyBankGoalType.VACATION, saved.getGoalType());
+            assertEquals(GOAL_AMOUNT, saved.getGoalAmount());
+            assertEquals(AMOUNT_PAID, saved.getAmountPaid());
+            assertEquals(AMOUNT_PAID_OUT, saved.getAmountPaidOut());
+            assertEquals(OCCURRED_AT, saved.getCreatedAt());
         }
 
         @Test
@@ -164,8 +185,14 @@ class PiggyBankActivityServiceTest {
         @Test
         void shouldSaveActivityWithEventDataWhenEditEventIsValid() {
             when(editEvent.userId()).thenReturn(USER_ID);
+            when(editEvent.type()).thenReturn(PiggyBankActivityType.EDITED_PIGGY_BANK);
             when(editEvent.name()).thenReturn(NAME);
             when(editEvent.previousName()).thenReturn(PREVIOUS_NAME);
+            when(editEvent.goalType()).thenReturn(PiggyBankGoalType.VACATION);
+            when(editEvent.previousGoalType()).thenReturn(PiggyBankGoalType.OTHER);
+            when(editEvent.goalAmount()).thenReturn(GOAL_AMOUNT);
+            when(editEvent.previousGoalAmount()).thenReturn(PREVIOUS_GOAL_AMOUNT);
+            when(editEvent.occurredAt()).thenReturn(OCCURRED_AT);
 
             service.handleEditEvent(editEvent);
 
@@ -174,12 +201,12 @@ class PiggyBankActivityServiceTest {
             assertEquals(USER_ID, saved.getUserId());
             assertEquals(NAME, saved.getPiggyBankName());
             assertEquals(PREVIOUS_NAME, saved.getPreviousPiggyBankName());
-            assertEquals(editEvent.type(), saved.getActivityType());
-            assertEquals(editEvent.goalType(), saved.getGoalType());
-            assertEquals(editEvent.previousGoalType(), saved.getPreviousGoalType());
-            assertEquals(editEvent.goalAmount(), saved.getGoalAmount());
-            assertEquals(editEvent.previousGoalAmount(), saved.getPreviousGoalAmount());
-            assertEquals(editEvent.occurredAt(), saved.getCreatedAt());
+            assertEquals(PiggyBankActivityType.EDITED_PIGGY_BANK, saved.getActivityType());
+            assertEquals(PiggyBankGoalType.VACATION, saved.getGoalType());
+            assertEquals(PiggyBankGoalType.OTHER, saved.getPreviousGoalType());
+            assertEquals(GOAL_AMOUNT, saved.getGoalAmount());
+            assertEquals(PREVIOUS_GOAL_AMOUNT, saved.getPreviousGoalAmount());
+            assertEquals(OCCURRED_AT, saved.getCreatedAt());
         }
 
         @Test
@@ -356,7 +383,7 @@ class PiggyBankActivityServiceTest {
     class FilterPiggyBankActivity {
 
         @Test
-        void shouldFilterActivitiesUsingCreatedDateRangeAndRepository() {
+        void shouldReturnFilteredActivitiesWhenMatchingActivitiesExist() {
             PiggyBankActivityFilterDto filter = new PiggyBankActivityFilterDto(
                     PiggyBankActivityType.ADDED_PIGGY_BANK,
                     "Vacation",
@@ -384,6 +411,25 @@ class PiggyBankActivityServiceTest {
 
             assertEquals(List.of(dto), result);
             verify(piggyBankActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class));
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatchFilter() {
+            PiggyBankActivityFilterDto filter = new PiggyBankActivityFilterDto(null, null, null, null, null, null, null);
+            when(piggyBankActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(null), any(Pageable.class)))
+                    .thenReturn(List.of());
+
+            List<PiggyBankActivityDto> result = service.filterPiggyBankActivity(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(piggyBankActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            PiggyBankActivityFilterDto filter = new PiggyBankActivityFilterDto(null, null, null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class, () -> service.filterPiggyBankActivity(USER_ID, filter, -1));
         }
     }
 

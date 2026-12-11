@@ -5,8 +5,8 @@ import com.finovara.activitylogservice.internal.security.mainaccount.report.dto.
 import com.finovara.activitylogservice.internal.security.mainaccount.report.mapper.SecurityReportMapper;
 import com.finovara.activitylogservice.internal.security.mainaccount.report.service.SecurityReportAccountChangeService;
 import com.finovara.activitylogservice.internal.security.mainaccount.report.service.SecurityReportLoginService;
-import com.finovara.contracts.util.PeriodType;
 import com.finovara.contracts.mainaccount.report.security.dto.SecurityReportDto;
+import com.finovara.contracts.util.PeriodType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -59,15 +59,12 @@ class InternalSecurityReportServiceTest {
     @Nested
     class GetSummaryForUser {
 
-        @BeforeEach
-        void stubCollaborators() {
+        @Test
+        void shouldReturnMappedReportWhenSummariesAreAvailable() {
             when(securityReportAccountChangeService.getAccountChangesSummary(USER_ID, periodType)).thenReturn(reportAccountChangeDto);
             when(securityReportLoginService.getLoginSummary(USER_ID, periodType)).thenReturn(reportLoginDto);
             when(securityReportMapper.toDto(USER_ID, reportLoginDto, reportAccountChangeDto)).thenReturn(securityReportDto);
-        }
 
-        @Test
-        void shouldReturnMappedReportWhenSummariesAreAvailable() {
             SecurityReportDto result = internalSecurityReportService.getSummaryForUser(USER_ID, periodType);
 
             assertSame(securityReportDto, result);
@@ -75,6 +72,10 @@ class InternalSecurityReportServiceTest {
 
         @Test
         void shouldFetchAccountChangesSummaryWhenReportIsRequested() {
+            when(securityReportAccountChangeService.getAccountChangesSummary(USER_ID, periodType)).thenReturn(reportAccountChangeDto);
+            when(securityReportLoginService.getLoginSummary(USER_ID, periodType)).thenReturn(reportLoginDto);
+            when(securityReportMapper.toDto(USER_ID, reportLoginDto, reportAccountChangeDto)).thenReturn(securityReportDto);
+
             internalSecurityReportService.getSummaryForUser(USER_ID, periodType);
 
             verify(securityReportAccountChangeService).getAccountChangesSummary(USER_ID, periodType);
@@ -83,6 +84,10 @@ class InternalSecurityReportServiceTest {
 
         @Test
         void shouldFetchLoginSummaryWhenReportIsRequested() {
+            when(securityReportAccountChangeService.getAccountChangesSummary(USER_ID, periodType)).thenReturn(reportAccountChangeDto);
+            when(securityReportLoginService.getLoginSummary(USER_ID, periodType)).thenReturn(reportLoginDto);
+            when(securityReportMapper.toDto(USER_ID, reportLoginDto, reportAccountChangeDto)).thenReturn(securityReportDto);
+
             internalSecurityReportService.getSummaryForUser(USER_ID, periodType);
 
             verify(securityReportLoginService).getLoginSummary(USER_ID, periodType);
@@ -91,19 +96,19 @@ class InternalSecurityReportServiceTest {
 
         @Test
         void shouldMapBothSummariesWhenReportIsRequested() {
+            when(securityReportAccountChangeService.getAccountChangesSummary(USER_ID, periodType)).thenReturn(reportAccountChangeDto);
+            when(securityReportLoginService.getLoginSummary(USER_ID, periodType)).thenReturn(reportLoginDto);
+            when(securityReportMapper.toDto(USER_ID, reportLoginDto, reportAccountChangeDto)).thenReturn(securityReportDto);
+
             internalSecurityReportService.getSummaryForUser(USER_ID, periodType);
 
             verify(securityReportMapper).toDto(USER_ID, reportLoginDto, reportAccountChangeDto);
             verifyNoMoreInteractions(securityReportMapper);
         }
-    }
-
-    @Nested
-    class GetSummaryForUserWithAllPeriods {
 
         @ParameterizedTest
         @EnumSource(PeriodType.class)
-        void shouldReturnMappedReportWhenPeriodTypeIsAnySupportedValue(PeriodType type) {
+        void shouldReturnMappedReportWhenPeriodTypeIsSupported(PeriodType type) {
             when(securityReportAccountChangeService.getAccountChangesSummary(USER_ID, type)).thenReturn(reportAccountChangeDto);
             when(securityReportLoginService.getLoginSummary(USER_ID, type)).thenReturn(reportLoginDto);
             when(securityReportMapper.toDto(USER_ID, reportLoginDto, reportAccountChangeDto)).thenReturn(securityReportDto);
@@ -112,10 +117,6 @@ class InternalSecurityReportServiceTest {
 
             assertSame(securityReportDto, result);
         }
-    }
-
-    @Nested
-    class GetSummaryForUserFailures {
 
         @Test
         void shouldThrowExceptionWhenAccountChangeServiceFails() {
@@ -125,7 +126,7 @@ class InternalSecurityReportServiceTest {
         }
 
         @Test
-        void shouldNotCallMapperWhenAccountChangeServiceFails() {
+        void shouldNotCallLaterDependenciesWhenAccountChangeServiceFails() {
             when(securityReportAccountChangeService.getAccountChangesSummary(USER_ID, periodType)).thenThrow(new IllegalStateException());
 
             assertThrows(IllegalStateException.class, () -> internalSecurityReportService.getSummaryForUser(USER_ID, periodType));

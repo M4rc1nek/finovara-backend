@@ -6,11 +6,11 @@ import com.finovara.activitylogservice.internal.security.mainaccount.digest.dto.
 import com.finovara.activitylogservice.internal.security.mainaccount.digest.mapper.WeeklySecurityDigestReportMapper;
 import com.finovara.activitylogservice.internal.security.mainaccount.digest.service.SecuritySummaryService;
 import com.finovara.contracts.mainaccount.report.digest.security.WeeklySecurityDigestReportDto;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -51,12 +51,8 @@ class InternalSecurityDigestServiceTest {
     @Mock
     private WeeklySecurityDigestReportDto weeklySecurityDigestReportDto;
 
+    @InjectMocks
     private InternalSecurityDigestService internalSecurityDigestService;
-
-    @BeforeEach
-    void setUp() {
-        internalSecurityDigestService = new InternalSecurityDigestService(securitySummaryService, weeklySecurityDigestReportMapper, authBackendClient);
-    }
 
     @Nested
     class GetSecurityDigestReport {

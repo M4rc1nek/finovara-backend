@@ -11,6 +11,7 @@ import com.finovara.contracts.mainaccount.activity.model.TransactionType;
 import com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason;
 import com.finovara.contracts.util.SortType;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -27,7 +28,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,59 +55,116 @@ class WalletStatusActivityServiceTest {
         ReflectionTestUtils.setField(service, "pageSize", 100);
     }
 
-    @Test
-    void shouldPersistWalletStatusEvent() {
-        WalletStatusActivityEvent event = new WalletStatusActivityEvent(USER_ID, TransactionType.WITHDRAWAL,
-                WalletTransactionReason.EXPENSE, AMOUNT, OCCURRED_AT);
+    @Nested
+    class HandleEvent {
 
-        service.handleEvent(event);
+        @Test
+        void shouldPersistWalletStatusEvent() {
+            WalletStatusActivityEvent event = new WalletStatusActivityEvent(USER_ID, TransactionType.WITHDRAWAL,
+                    WalletTransactionReason.EXPENSE, AMOUNT, OCCURRED_AT);
 
-        ArgumentCaptor<WalletStatusActivity> captor = ArgumentCaptor.forClass(WalletStatusActivity.class);
-        verify(repository).save(captor.capture());
-        WalletStatusActivity saved = captor.getValue();
-        assertEquals(USER_ID, saved.getUserId());
-        assertEquals(TransactionType.WITHDRAWAL, saved.getType());
-        assertEquals(WalletTransactionReason.EXPENSE, saved.getReason());
-        assertEquals(AMOUNT, saved.getAmount());
-        assertEquals(OCCURRED_AT, saved.getCreatedAt());
+            service.handleEvent(event);
+
+            ArgumentCaptor<WalletStatusActivity> captor = ArgumentCaptor.forClass(WalletStatusActivity.class);
+            verify(repository).save(captor.capture());
+            WalletStatusActivity saved = captor.getValue();
+            assertEquals(USER_ID, saved.getUserId());
+            assertEquals(TransactionType.WITHDRAWAL, saved.getType());
+            assertEquals(WalletTransactionReason.EXPENSE, saved.getReason());
+            assertEquals(AMOUNT, saved.getAmount());
+            assertEquals(OCCURRED_AT, saved.getCreatedAt());
+        }
     }
 
-    @Test
-    void shouldFilterByAmountTypeReasonAndDate() {
-        WalletStatusActivityFilterDto filter = new WalletStatusActivityFilterDto(
-                TransactionType.WITHDRAWAL,
-                WalletTransactionReason.EXPENSE,
-                AMOUNT,
-                OCCURRED_AT.toLocalDate());
-        WalletStatusActivity activity = WalletStatusActivity.builder()
-                .userId(USER_ID)
-                .type(filter.type())
-                .reason(filter.reason())
-                .amount(filter.amount())
-                .createdAt(OCCURRED_AT)
-                .build();
-        WalletStatusActivityDto dto = new WalletStatusActivityDto(
-                filter.type(), filter.reason(), filter.amount(), OCCURRED_AT);
-        when(repository.findFilteredActivities(USER_ID, filter, filter.createdAt(), PageRequest.of(0, 100, Sort.unsorted())))
-                .thenReturn(List.of(activity));
-        when(mapper.mapToDto(activity)).thenReturn(dto);
+    @Nested
+    class FilterWalletActivity {
 
-        List<WalletStatusActivityDto> result = service.filterWalletActivity(USER_ID, filter, 0);
+        @Test
+        void shouldReturnFilteredActivitiesWhenMatchesExist() {
+            WalletStatusActivityFilterDto filter = new WalletStatusActivityFilterDto(
+                    TransactionType.WITHDRAWAL,
+                    WalletTransactionReason.EXPENSE,
+                    AMOUNT,
+                    OCCURRED_AT.toLocalDate());
+            WalletStatusActivity activity = WalletStatusActivity.builder()
+                    .userId(USER_ID)
+                    .type(filter.type())
+                    .reason(filter.reason())
+                    .amount(filter.amount())
+                    .createdAt(OCCURRED_AT)
+                    .build();
+            WalletStatusActivityDto dto = new WalletStatusActivityDto(
+                    filter.type(), filter.reason(), filter.amount(), OCCURRED_AT);
+            when(repository.findFilteredActivities(USER_ID, filter, filter.createdAt(), PageRequest.of(0, 100, Sort.unsorted())))
+                    .thenReturn(List.of(activity));
+            when(mapper.mapToDto(activity)).thenReturn(dto);
 
-        assertEquals(List.of(dto), result);
+            List<WalletStatusActivityDto> result = service.filterWalletActivity(USER_ID, filter, 0);
+
+            assertEquals(List.of(dto), result);
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatchFilter() {
+            WalletStatusActivityFilterDto filter = new WalletStatusActivityFilterDto(null, null, null, null);
+            when(repository.findFilteredActivities(USER_ID, filter, null, PageRequest.of(0, 100, Sort.unsorted()))).thenReturn(List.of());
+
+            List<WalletStatusActivityDto> result = service.filterWalletActivity(USER_ID, filter, 0);
+
+            assertEquals(List.of(), result);
+            verifyNoInteractions(mapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            WalletStatusActivityFilterDto filter = new WalletStatusActivityFilterDto(null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class, () -> service.filterWalletActivity(USER_ID, filter, -1));
+        }
     }
 
-    @Test
-    void shouldUseSharedActivityPaginationForWalletHistory() {
-        WalletStatusActivity activity = WalletStatusActivity.builder().userId(USER_ID).build();
-        WalletStatusActivityDto dto = new WalletStatusActivityDto(
-                TransactionType.DEPOSIT, WalletTransactionReason.REVENUE, AMOUNT, OCCURRED_AT);
-        when(repository.findByUserId(USER_ID, ActivityPageRequest.of(SortType.NEWEST, 0, 100)))
-                .thenReturn(List.of(activity));
-        when(mapper.mapToDto(activity)).thenReturn(dto);
+    @Nested
+    class GetWalletActivity {
 
-        List<WalletStatusActivityDto> result = service.getWalletActivity(USER_ID, SortType.NEWEST, 0);
+        @Test
+        void shouldReturnMappedActivitiesWhenUserHasActivities() {
+            WalletStatusActivity activity = WalletStatusActivity.builder().userId(USER_ID).build();
+            WalletStatusActivityDto dto = new WalletStatusActivityDto(
+                    TransactionType.DEPOSIT, WalletTransactionReason.REVENUE, AMOUNT, OCCURRED_AT);
+            when(repository.findByUserId(USER_ID, ActivityPageRequest.of(SortType.NEWEST, 0, 100)))
+                    .thenReturn(List.of(activity));
+            when(mapper.mapToDto(activity)).thenReturn(dto);
 
-        assertEquals(List.of(dto), result);
+            List<WalletStatusActivityDto> result = service.getWalletActivity(USER_ID, SortType.NEWEST, 0);
+
+            assertEquals(List.of(dto), result);
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenUserHasNoActivities() {
+            when(repository.findByUserId(USER_ID, ActivityPageRequest.of(SortType.OLDEST, 0, 100))).thenReturn(List.of());
+
+            List<WalletStatusActivityDto> result = service.getWalletActivity(USER_ID, SortType.OLDEST, 0);
+
+            assertEquals(List.of(), result);
+            verifyNoInteractions(mapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            assertThrows(IllegalArgumentException.class, () -> service.getWalletActivity(USER_ID, SortType.NEWEST, -1));
+        }
+    }
+
+    @Nested
+    class DeleteByUserId {
+
+        @Test
+        void shouldDeleteActivitiesWhenUserIdIsProvided() {
+            service.deleteByUserId(USER_ID);
+
+            verify(repository).findAllByUserId(USER_ID);
+            verify(repository).deleteAll(anyList());
+        }
     }
 }

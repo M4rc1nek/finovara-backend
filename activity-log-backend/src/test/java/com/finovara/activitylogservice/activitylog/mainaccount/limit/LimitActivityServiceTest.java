@@ -26,9 +26,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -57,7 +61,7 @@ class LimitActivityServiceTest {
     class FilterLimitActivity {
 
         @Test
-        void shouldFilterLimitActivitiesUsingCreatedDateRange() {
+        void shouldReturnFilteredActivitiesWhenMatchingActivitiesExist() {
             LimitActivityFilterDto filter = new LimitActivityFilterDto(
                     LimitActivityType.ADDED_LIMIT,
                     PeriodType.MONTHLY,
@@ -80,8 +84,26 @@ class LimitActivityServiceTest {
 
             List<LimitActivityDto> result = limitActivityService.filterLimitActivity(USER_ID, filter, 1);
 
-            assertThat(result).containsExactly(dto);
+            assertEquals(List.of(dto), result);
             verify(limitActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class));
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatchFilter() {
+            LimitActivityFilterDto filter = new LimitActivityFilterDto(null, null, null, null, null);
+            when(limitActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(null), any(Pageable.class))).thenReturn(List.of());
+
+            List<LimitActivityDto> result = limitActivityService.filterLimitActivity(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(limitActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            LimitActivityFilterDto filter = new LimitActivityFilterDto(null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class, () -> limitActivityService.filterLimitActivity(USER_ID, filter, -1));
         }
     }
 
@@ -93,7 +115,7 @@ class LimitActivityServiceTest {
             limitActivityService.deleteByUserId(USER_ID);
 
             verify(limitActivityRepository).findAllByUserId(USER_ID);
-            verify(limitActivityRepository).deleteAll(any());
+            verify(limitActivityRepository).deleteAll(anyList());
         }
     }
 
@@ -101,7 +123,7 @@ class LimitActivityServiceTest {
     class HandleEvent {
 
         @Test
-        void shouldBuildEntityAndSaveViaRepository() {
+        void shouldSaveActivityWithEventValues() {
             LimitActivityEvent event = new LimitActivityEvent(
                     USER_ID,
                     LimitActivityType.EDITED_LIMIT,
@@ -117,12 +139,34 @@ class LimitActivityServiceTest {
             verify(limitActivityRepository).save(captor.capture());
 
             LimitActivity activity = captor.getValue();
-            assertThat(activity.getUserId()).isEqualTo(USER_ID);
-            assertThat(activity.getLimitActivityType()).isEqualTo(event.type());
-            assertThat(activity.getPeriodType()).isEqualTo(PeriodType.MONTHLY);
-            assertThat(activity.getAmount()).isEqualByComparingTo(event.amount());
-            assertThat(activity.getPreviousAmount()).isEqualByComparingTo(event.previousAmount());
-            assertThat(activity.getCreatedAt()).isEqualTo(OCCURRED_AT);
+            assertEquals(USER_ID, activity.getUserId());
+            assertEquals(event.type(), activity.getLimitActivityType());
+            assertEquals(PeriodType.MONTHLY, activity.getPeriodType());
+            assertEquals(event.amount(), activity.getAmount());
+            assertEquals(event.previousAmount(), activity.getPreviousAmount());
+            assertEquals(OCCURRED_AT, activity.getCreatedAt());
+        }
+
+        @Test
+        void shouldSaveActivityWithNullPeriodWhenEventPeriodIsNull() {
+            LimitActivityEvent event = new LimitActivityEvent(USER_ID, LimitActivityType.ADDED_LIMIT, null,
+                    new BigDecimal("1000.00"), null, OCCURRED_AT);
+
+            limitActivityService.handleEvent(event);
+
+            ArgumentCaptor<LimitActivity> captor = ArgumentCaptor.forClass(LimitActivity.class);
+            verify(limitActivityRepository).save(captor.capture());
+            assertNull(captor.getValue().getPeriodType());
+        }
+
+        @Test
+        void shouldThrowExceptionWhenEventPeriodIsInvalid() {
+            LimitActivityEvent event = new LimitActivityEvent(USER_ID, LimitActivityType.ADDED_LIMIT, "INVALID",
+                    new BigDecimal("1000.00"), null, OCCURRED_AT);
+
+            assertThrows(IllegalArgumentException.class, () -> limitActivityService.handleEvent(event));
+
+            verifyNoInteractions(limitActivityRepository);
         }
     }
 
@@ -130,7 +174,7 @@ class LimitActivityServiceTest {
     class GetLimitActivity {
 
         @Test
-        void shouldReturnMappedActivities() {
+        void shouldReturnMappedActivitiesWhenUserHasActivities() {
             LimitActivity activity = LimitActivity.builder().userId(USER_ID).build();
             LimitActivityDto dto = new LimitActivityDto(
                     LimitActivityType.ADDED_LIMIT,
@@ -145,7 +189,7 @@ class LimitActivityServiceTest {
 
             List<LimitActivityDto> result = limitActivityService.getLimitActivity(USER_ID, SortType.NEWEST, 1);
 
-            assertThat(result).containsExactly(dto);
+            assertEquals(List.of(dto), result);
             verify(limitActivityRepository).findByUserId(eq(USER_ID), any(Pageable.class));
             verify(limitActivityMapper).mapToLimitActivity(activity);
         }
@@ -156,8 +200,13 @@ class LimitActivityServiceTest {
 
             List<LimitActivityDto> result = limitActivityService.getLimitActivity(USER_ID, SortType.OLDEST, 1);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
             verifyNoInteractions(limitActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            assertThrows(IllegalArgumentException.class, () -> limitActivityService.getLimitActivity(USER_ID, SortType.NEWEST, -1));
         }
     }
 }

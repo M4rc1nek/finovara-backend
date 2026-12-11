@@ -25,6 +25,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -121,10 +122,10 @@ class AccountChangeArchiveServiceTest {
             AccountChangeArchive result = accountChangeArchiveService.mapToArchive(emptyActivity);
 
             assertEquals(USER_ID, result.getUserId());
-            assertEquals(null, result.getBrowser());
-            assertEquals(null, result.getIpAddress());
-            assertEquals(null, result.getLocation());
-            assertEquals(null, result.getCreatedAt());
+            assertNull(result.getBrowser());
+            assertNull(result.getIpAddress());
+            assertNull(result.getLocation());
+            assertNull(result.getCreatedAt());
         }
 
         @Test
@@ -164,6 +165,56 @@ class AccountChangeArchiveServiceTest {
 
             assertEquals(List.of(dto), result);
             verify(accountChangeArchiveRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.moveToArchiveDate()), eq(filter.createdAt()), any(Pageable.class));
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoArchivesMatch() {
+            AccountChangeArchiveFilterDto filter = new AccountChangeArchiveFilterDto(
+                    null, null, null, null, null, null);
+            when(accountChangeArchiveRepository.findFilteredActivities(
+                    eq(USER_ID), eq(filter), eq(filter.moveToArchiveDate()), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenReturn(List.of());
+
+            List<AccountChangeArchiveDto> result = accountChangeArchiveService.filterAccountChangeArchive(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(accountChangeArchiveMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            AccountChangeArchiveFilterDto filter = new AccountChangeArchiveFilterDto(
+                    null, null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> accountChangeArchiveService.filterAccountChangeArchive(USER_ID, filter, -1));
+
+            verifyNoInteractions(accountChangeArchiveRepository, accountChangeArchiveMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenRepositoryFilteringFails() {
+            AccountChangeArchiveFilterDto filter = new AccountChangeArchiveFilterDto(
+                    null, null, null, null, null, null);
+            when(accountChangeArchiveRepository.findFilteredActivities(
+                    eq(USER_ID), eq(filter), eq(filter.moveToArchiveDate()), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenThrow(new IllegalStateException());
+
+            assertThrows(IllegalStateException.class,
+                    () -> accountChangeArchiveService.filterAccountChangeArchive(USER_ID, filter, 0));
+        }
+
+        @Test
+        void shouldThrowExceptionWhenMapperFailsDuringFiltering() {
+            AccountChangeArchiveFilterDto filter = new AccountChangeArchiveFilterDto(
+                    null, null, null, null, null, null);
+            when(accountChangeArchiveRepository.findFilteredActivities(
+                    eq(USER_ID), eq(filter), eq(filter.moveToArchiveDate()), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenReturn(List.of(accountChangeArchive));
+            when(accountChangeArchiveMapper.mapToDto(accountChangeArchive)).thenThrow(new IllegalArgumentException());
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> accountChangeArchiveService.filterAccountChangeArchive(USER_ID, filter, 0));
         }
     }
 
@@ -206,7 +257,7 @@ class AccountChangeArchiveServiceTest {
                     .thenReturn(List.of(accountChangeArchive));
             when(accountChangeArchiveMapper.mapToDto(accountChangeArchive)).thenReturn(accountChangeArchiveDto);
 
-            List<AccountChangeArchiveDto> result = accountChangeArchiveService.getAccountChangeArchive(USER_ID, SORT,1 );
+            List<AccountChangeArchiveDto> result = accountChangeArchiveService.getAccountChangeArchive(USER_ID, SORT, 1);
 
             assertEquals(List.of(accountChangeArchiveDto), result);
         }

@@ -22,26 +22,44 @@ import com.finovara.contracts.mainaccount.activity.event.secure.login.activity.L
 import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
 import com.finovara.contracts.mainaccount.activity.event.sharedaccount.SharedAccountChangeHistoryActivityEvent;
 import com.finovara.contracts.mainaccount.activity.event.wallet.WalletStatusActivityEvent;
-import com.finovara.contracts.mainaccount.activity.model.*;
+import com.finovara.contracts.mainaccount.activity.model.AccountChangeActivityType;
+import com.finovara.contracts.mainaccount.activity.model.ExpenseActivityType;
+import com.finovara.contracts.mainaccount.activity.model.LimitActivityType;
+import com.finovara.contracts.mainaccount.activity.model.LoginActivityStatus;
+import com.finovara.contracts.mainaccount.activity.model.PiggyBankActivityType;
+import com.finovara.contracts.mainaccount.activity.model.RevenueActivityType;
+import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
+import com.finovara.contracts.mainaccount.activity.model.SettingType;
+import com.finovara.contracts.mainaccount.activity.model.SharedAccountChangeHistoryActivityType;
+import com.finovara.contracts.mainaccount.activity.model.TransactionType;
+import com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason;
+import com.finovara.contracts.user.datadeletable.UserDataDeletable;
+import com.finovara.contracts.user.event.account.UserAccountDeletedEvent;
 import com.finovara.contracts.util.PeriodType;
 import com.finovara.contracts.util.model.ExpenseCategory;
 import com.finovara.contracts.util.model.PiggyBankGoalType;
 import com.finovara.contracts.util.model.RevenueCategory;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class ActivityConsumersTest {
 
     private static final Long USER_ID = 1L;
+    private static final BigDecimal AMOUNT = new BigDecimal("10.00");
     private static final LocalDateTime OCCURRED_AT = LocalDateTime.of(2026, 5, 25, 17, 0);
 
     @Mock
@@ -77,127 +95,188 @@ class ActivityConsumersTest {
     @Mock
     private UserSessionResolver userSessionResolver;
 
+    @Mock
+    private UserDataDeletable userDataDeletable;
+
     @InjectMocks
     private ActivityConsumers activityConsumers;
 
-    @Test
-    void shouldDelegateExpenseEventToService() {
-        ExpenseActivityEvent event = new ExpenseActivityEvent(USER_ID, ExpenseActivityType.ADDED_EXPENSE, new BigDecimal("10.00"), ExpenseCategory.FOOD, null, null, OCCURRED_AT);
-
-        activityConsumers.handleExpense(event);
-
-        verify(expenseActivityService).handleEvent(event);
-        verify(evictActivityCacheService).evict(ActivityCache.EXPENSE, USER_ID);
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(activityConsumers, "deletableServices", List.of(userDataDeletable));
     }
 
-    @Test
-    void shouldDelegateRevenueEventToService() {
-        RevenueActivityEvent event = new RevenueActivityEvent(USER_ID, RevenueActivityType.ADDED_REVENUE, new BigDecimal("10.00"), RevenueCategory.SALARY, null, null, OCCURRED_AT);
+    @Nested
+    class HandleSettings {
 
-        activityConsumers.handleRevenue(event);
+        @Test
+        void shouldDelegateSettingsEventToService() {
+            SettingsActivityEvent event = new SettingsActivityEvent(USER_ID, SettingType.PIGGY_BANK_ROUND_UP, SettingActivityStatus.ENABLED, OCCURRED_AT);
 
-        verify(revenueActivityService).handleEvent(event);
-        verify(evictActivityCacheService).evict(ActivityCache.REVENUE, USER_ID);
+            activityConsumers.handleSettings(event);
+
+            verify(settingsActivityService).handleEvent(event);
+            verifyNoInteractions(evictActivityCacheService, userSessionResolver);
+        }
     }
 
-    @Test
-    void shouldDelegateLimitEventToService() {
-        LimitActivityEvent event = new LimitActivityEvent(USER_ID, LimitActivityType.ADDED_LIMIT, PeriodType.DAILY.name(), new BigDecimal("10.00"), null, OCCURRED_AT);
+    @Nested
+    class HandleRevenue {
 
-        activityConsumers.handleLimit(event);
+        @Test
+        void shouldDelegateRevenueEventAndEvictItsCache() {
+            RevenueActivityEvent event = new RevenueActivityEvent(USER_ID, RevenueActivityType.ADDED_REVENUE, AMOUNT, RevenueCategory.SALARY, null, null, OCCURRED_AT);
 
-        verify(limitActivityService).handleEvent(event);
-        verify(evictActivityCacheService).evict(ActivityCache.LIMIT, USER_ID);
+            activityConsumers.handleRevenue(event);
+
+            verify(revenueActivityService).handleEvent(event);
+            verify(evictActivityCacheService).evict(ActivityCache.REVENUE, USER_ID);
+        }
     }
 
-    @Test
-    void shouldDelegatePiggyBankLifeCycleEventToService() {
-        PiggyBankActivityEvent event = new PiggyBankActivityEvent(USER_ID, PiggyBankActivityType.ADDED_PIGGY_BANK, "Gift fund", PiggyBankGoalType.GIFTS, new BigDecimal("100.00"), null,null, OCCURRED_AT);
+    @Nested
+    class HandlePiggyBank {
 
-        activityConsumers.handlePiggyBank(event);
+        @Test
+        void shouldDelegatePiggyBankEventAndEvictItsCache() {
+            PiggyBankActivityEvent event = new PiggyBankActivityEvent(USER_ID, PiggyBankActivityType.ADDED_PIGGY_BANK, "Gift fund", PiggyBankGoalType.GIFTS, new BigDecimal("100.00"), null, null, OCCURRED_AT);
 
-        verify(piggyBankActivityService).handleEvent(event);
-        verify(evictActivityCacheService).evict(ActivityCache.PIGGY_BANK, USER_ID);
+            activityConsumers.handlePiggyBank(event);
+
+            verify(piggyBankActivityService).handleEvent(event);
+            verify(evictActivityCacheService).evict(ActivityCache.PIGGY_BANK, USER_ID);
+        }
     }
 
-    @Test
-    void shouldDelegatePiggyBankEditEventToService() {
-        PiggyBankEditActivityEvent event = new PiggyBankEditActivityEvent(USER_ID,
-                PiggyBankActivityType.EDITED_PIGGY_BANK,
-                "Gift fund",
-                "Health",
-                PiggyBankGoalType.HEALTH,
-                PiggyBankGoalType.GIFTS,
-                new BigDecimal("100.00"),
-                new BigDecimal("300.00"),
-                OCCURRED_AT);
+    @Nested
+    class HandleEditPiggyBank {
 
-        activityConsumers.handleEditPiggyBank(event);
+        @Test
+        void shouldDelegatePiggyBankEditEventAndEvictItsCache() {
+            PiggyBankEditActivityEvent event = new PiggyBankEditActivityEvent(USER_ID, PiggyBankActivityType.EDITED_PIGGY_BANK,
+                    "Gift fund", "Health", PiggyBankGoalType.HEALTH, PiggyBankGoalType.GIFTS, new BigDecimal("100.00"),
+                    new BigDecimal("300.00"), OCCURRED_AT);
 
-        verify(piggyBankActivityService).handleEditEvent(event);
-        verify(evictActivityCacheService).evict(ActivityCache.PIGGY_BANK, USER_ID);
+            activityConsumers.handleEditPiggyBank(event);
+
+            verify(piggyBankActivityService).handleEditEvent(event);
+            verify(evictActivityCacheService).evict(ActivityCache.PIGGY_BANK, USER_ID);
+        }
     }
 
-    @Test
-    void shouldDelegateSettingsEventToService() {
-        SettingsActivityEvent event = new SettingsActivityEvent(USER_ID, SettingType.PIGGY_BANK_ROUND_UP, SettingActivityStatus.ENABLED, OCCURRED_AT);
+    @Nested
+    class HandlePiggyBankTransaction {
 
-        activityConsumers.handleSettings(event);
+        @Test
+        void shouldDelegatePiggyBankTransactionAndEvictItsCache() {
+            PiggyBankActivityEvent event = new PiggyBankActivityEvent(USER_ID, PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_DIRECTLY, "Gift fund", PiggyBankGoalType.GIFTS, new BigDecimal("100.00"), new BigDecimal("50.00"), null, OCCURRED_AT);
 
-        verify(settingsActivityService).handleEvent(event);
+            activityConsumers.handlePiggyBankTransaction(event);
+
+            verify(piggyBankActivityService).handleEvent(event);
+            verify(evictActivityCacheService).evict(ActivityCache.PIGGY_BANK, USER_ID);
+        }
     }
 
-    @Test
-    void shouldDelegateSharedAccountEventToService() {
-        SharedAccountChangeHistoryActivityEvent event = new SharedAccountChangeHistoryActivityEvent(USER_ID, SharedAccountChangeHistoryActivityType.ACCEPTED_INVITATION, null, "John", "example@gmail.com", OCCURRED_AT);
+    @Nested
+    class HandleLogin {
 
-        activityConsumers.handleSharedAccount(event);
+        @Test
+        void shouldDelegateLoginEventToService() {
+            LoginActivityEvent event = new LoginActivityEvent(USER_ID, LoginActivityStatus.SUCCESSFUL, "Firefox", "127.0.0.1", "Localhost", OCCURRED_AT);
 
-        verify(sharedAccountChangeHistoryActivityService).handleEvent(event);
+            activityConsumers.handleLogin(event);
+
+            verify(loginActivityService).handleEvent(event);
+            verifyNoInteractions(evictActivityCacheService, userSessionResolver);
+        }
     }
 
-    @Test
-    void shouldDelegateLoginEventToService() {
-        LoginActivityEvent event = new LoginActivityEvent(USER_ID, LoginActivityStatus.SUCCESSFUL, "Firefox", "127.0.0.1", "Localhost", OCCURRED_AT);
+    @Nested
+    class HandleLimit {
 
-        activityConsumers.handleLogin(event);
+        @Test
+        void shouldDelegateLimitEventAndEvictItsCache() {
+            LimitActivityEvent event = new LimitActivityEvent(USER_ID, LimitActivityType.ADDED_LIMIT, PeriodType.DAILY.name(), AMOUNT, null, OCCURRED_AT);
 
-        verify(loginActivityService).handleEvent(event);
+            activityConsumers.handleLimit(event);
+
+            verify(limitActivityService).handleEvent(event);
+            verify(evictActivityCacheService).evict(ActivityCache.LIMIT, USER_ID);
+        }
     }
 
-    @Test
-    void shouldDelegateAccountChangesEventToService() {
-        AccountChangeActivityEvent event = new AccountChangeActivityEvent(USER_ID, AccountChangeActivityType.PASSWORD_CHANGED, "Firefox", "127.0.0.1", "Localhost", OCCURRED_AT);
+    @Nested
+    class HandleExpense {
 
-        activityConsumers.handleAccountChanges(event);
+        @Test
+        void shouldDelegateExpenseEventAndEvictItsCache() {
+            ExpenseActivityEvent event = new ExpenseActivityEvent(USER_ID, ExpenseActivityType.ADDED_EXPENSE, AMOUNT, ExpenseCategory.FOOD, null, null, OCCURRED_AT);
 
-        verify(accountChangeActivityService).handleEvent(event);
-        verify(evictActivityCacheService).evict(ActivityCache.SHARED_ACCOUNT_ACTIVITY_LOG, USER_ID);
-        verify(userSessionResolver).evictUserInfo(USER_ID);
+            activityConsumers.handleExpense(event);
+
+            verify(expenseActivityService).handleEvent(event);
+            verify(evictActivityCacheService).evict(ActivityCache.EXPENSE, USER_ID);
+        }
     }
 
-    @Test
-    void shouldDelegatePiggyBankTransactionEventToService() {
-        PiggyBankActivityEvent event = new PiggyBankActivityEvent(USER_ID, PiggyBankActivityType.AMOUNT_ADDED_TO_PIGGY_BANK_DIRECTLY, "Gift fund", PiggyBankGoalType.GIFTS, new BigDecimal("100.00"), new BigDecimal("50.00"), null, OCCURRED_AT);
+    @Nested
+    class HandleWalletStatus {
 
-        activityConsumers.handlePiggyBankTransaction(event);
+        @Test
+        void shouldDelegateWalletStatusEventAndEvictItsCache() {
+            WalletStatusActivityEvent event = new WalletStatusActivityEvent(USER_ID, TransactionType.WITHDRAWAL,
+                    WalletTransactionReason.EXPENSE, AMOUNT, OCCURRED_AT);
 
-        verify(piggyBankActivityService).handleEvent(event);
-        verify(evictActivityCacheService).evict(ActivityCache.PIGGY_BANK, USER_ID);
+            activityConsumers.handleWalletStatus(event);
+
+            verify(walletStatusActivityService).handleEvent(event);
+            verify(evictActivityCacheService).evict(ActivityCache.WALLET_STATUS, USER_ID);
+        }
     }
 
-    @Test
-    void shouldDelegateWalletStatusEventToService() {
-        WalletStatusActivityEvent event = new WalletStatusActivityEvent(
-                USER_ID,
-                TransactionType.WITHDRAWAL,
-                WalletTransactionReason.EXPENSE,
-                new BigDecimal("10.00"),
-                OCCURRED_AT);
+    @Nested
+    class HandleAccountChanges {
 
-        activityConsumers.handleWalletStatus(event);
+        @Test
+        void shouldDelegateAccountChangeAndEvictSharedAccountCaches() {
+            AccountChangeActivityEvent event = new AccountChangeActivityEvent(USER_ID, AccountChangeActivityType.PASSWORD_CHANGED,
+                    "Firefox", "127.0.0.1", "Localhost", OCCURRED_AT);
 
-        verify(walletStatusActivityService).handleEvent(event);
-        verify(evictActivityCacheService).evict(ActivityCache.WALLET_STATUS, USER_ID);
+            activityConsumers.handleAccountChanges(event);
+
+            verify(accountChangeActivityService).handleEvent(event);
+            verify(evictActivityCacheService).evict(ActivityCache.SHARED_ACCOUNT_ACTIVITY_LOG, USER_ID);
+            verify(userSessionResolver).evictUserInfo(USER_ID);
+        }
+    }
+
+    @Nested
+    class HandleSharedAccount {
+
+        @Test
+        void shouldDelegateSharedAccountEventToService() {
+            SharedAccountChangeHistoryActivityEvent event = new SharedAccountChangeHistoryActivityEvent(USER_ID,
+                    SharedAccountChangeHistoryActivityType.ACCEPTED_INVITATION, null, "John", "example@gmail.com", OCCURRED_AT);
+
+            activityConsumers.handleSharedAccount(event);
+
+            verify(sharedAccountChangeHistoryActivityService).handleEvent(event);
+            verifyNoInteractions(evictActivityCacheService, userSessionResolver);
+        }
+    }
+
+    @Nested
+    class HandleAccountDeleted {
+
+        @Test
+        void shouldDeleteUserDataAndEvictAllUserCaches() {
+            UserAccountDeletedEvent event = new UserAccountDeletedEvent(USER_ID);
+
+            activityConsumers.handleAccountDeleted(event);
+
+            verify(userDataDeletable).deleteByUserId(USER_ID);
+            verify(evictActivityCacheService).evictAllForUser(USER_ID);
+        }
     }
 }
