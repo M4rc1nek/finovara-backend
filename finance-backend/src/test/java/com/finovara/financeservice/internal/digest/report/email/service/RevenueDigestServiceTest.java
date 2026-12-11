@@ -101,7 +101,7 @@ class RevenueDigestServiceTest {
         }
 
         @Test
-        void shouldQueryRepositoryWithCorrectPageRequestForTopCategory() {
+        void shouldQueryTopCategoryWhenPageRequestIsConfigured() {
             when(revenueRepository.sumRevenuesByUserAndDateRange(USER_ID, FROM, TO)).thenReturn(Optional.of(BigDecimal.ZERO));
             when(revenueRepository.findTopRevenueCategoriesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
             when(revenueRepository.findTopRevenuesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
@@ -114,7 +114,7 @@ class RevenueDigestServiceTest {
         }
 
         @Test
-        void shouldQueryRepositoryWithCorrectDateRange() {
+        void shouldQueryRevenuesWhenDateRangeIsProvided() {
             when(revenueRepository.sumRevenuesByUserAndDateRange(USER_ID, FROM, TO)).thenReturn(Optional.of(BigDecimal.ZERO));
             when(revenueRepository.findTopRevenueCategoriesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
             when(revenueRepository.findTopRevenuesByUserIdAndPeriod(eq(USER_ID), eq(FROM), eq(TO), eq(PageRequest.of(0, 1)))).thenReturn(List.of());
