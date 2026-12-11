@@ -2,9 +2,11 @@ package com.finovara.financeservice.sharedaccount.wallet.repository;
 
 import com.finovara.financeservice.sharedaccount.wallet.model.SharedWallet;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
@@ -19,6 +21,7 @@ public interface SharedWalletRepository extends JpaRepository<SharedWallet, Long
     Optional<SharedWallet> findByOwnerIdAndMemberId(Long ownerId, Long memberId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT sw FROM SharedWallet sw WHERE sw.ownerId = :ownerId OR sw.memberId = :memberId")
     Optional<SharedWallet> findByOwnerIdOrMemberIdForUpdate(Long ownerId, Long memberId);
 }
