@@ -5,11 +5,11 @@ import com.finovara.contracts.mainaccount.notification.NotificationType;
 import com.finovara.notificationservice.consumer.notification.sharedaccount.invitation.UserAcceptSharedAccountInvitationConsumer;
 import com.finovara.notificationservice.notification.NotificationPersistenceService;
 import com.finovara.notificationservice.notification.dto.sharedaccount.invitation.UserAcceptSharedAccountInvitationDto;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -27,12 +27,8 @@ class UserAcceptSharedAccountInvitationConsumerTest {
     @Mock
     private NotificationPersistenceService notificationPersistenceService;
 
+    @InjectMocks
     private UserAcceptSharedAccountInvitationConsumer consumer;
-
-    @BeforeEach
-    void setUp() {
-        consumer = new UserAcceptSharedAccountInvitationConsumer(notificationPersistenceService);
-    }
 
     @Nested
     class Handle {
