@@ -33,7 +33,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -124,7 +124,8 @@ class OAuth2LoginCompletionServiceTest {
         void shouldThrowInvalidCredentialsExceptionWhenPendingLoginCookieMissing() {
             when(pendingLoginCookie.readPendingLogin(request)).thenReturn(Optional.empty());
 
-            assertThrows(InvalidCredentialsException.class, () -> oAuth2LoginCompletionService.complete(request, response));
+            assertThatThrownBy(() -> oAuth2LoginCompletionService.complete(request, response))
+                    .isInstanceOf(InvalidCredentialsException.class);
 
             verifyNoInteractions(userManagerService, riskGuardService, jwtService, kafkaTemplate);
         }
@@ -144,7 +145,8 @@ class OAuth2LoginCompletionServiceTest {
             when(userManagerService.getTwoFactorLoginDataByIdOrThrow(USER_ID))
                     .thenThrow(new RequestedEntityNotFoundException("User not found"));
 
-            assertThrows(RequestedEntityNotFoundException.class, () -> oAuth2LoginCompletionService.complete(request, response));
+            assertThatThrownBy(() -> oAuth2LoginCompletionService.complete(request, response))
+                    .isInstanceOf(RequestedEntityNotFoundException.class);
 
             verifyNoInteractions(riskGuardService, jwtService, kafkaTemplate);
             verify(pendingLoginCookie, never()).clearPendingLogin(any());
@@ -170,7 +172,8 @@ class OAuth2LoginCompletionServiceTest {
             doThrow(new RuntimeException("Risk detected"))
                     .when(riskGuardService).guard(USER_ID, RiskTriggerType.LOGIN, EMAIL, SOURCE_EVENT_ID, request);
 
-            assertThrows(RuntimeException.class, () -> oAuth2LoginCompletionService.complete(request, response));
+            assertThatThrownBy(() -> oAuth2LoginCompletionService.complete(request, response))
+                    .isInstanceOf(RuntimeException.class);
 
             verifyNoInteractions(kafkaTemplate, jwtService);
         }
@@ -182,7 +185,8 @@ class OAuth2LoginCompletionServiceTest {
             doThrow(new RuntimeException("Risk detected"))
                     .when(riskGuardService).guard(USER_ID, RiskTriggerType.LOGIN, EMAIL, SOURCE_EVENT_ID, request);
 
-            assertThrows(RuntimeException.class, () -> oAuth2LoginCompletionService.complete(request, response));
+            assertThatThrownBy(() -> oAuth2LoginCompletionService.complete(request, response))
+                    .isInstanceOf(RuntimeException.class);
 
             verify(response, never()).addCookie(any(Cookie.class));
             verify(pendingLoginCookie, never()).clearPendingLogin(any());
@@ -316,7 +320,7 @@ class OAuth2LoginCompletionServiceTest {
     class TwoFactorHandoff {
 
         @Test
-        void shouldTransferOAuthLoginToTwoFactorChallengeWithoutCompletingLogin() {
+        void shouldTransferOAuthLoginToTwoFactorChallengeWhenTwoFactorIsEnabled() {
             user.setSecuritySettings(SecuritySettings.builder().twoFactorEnabled(true).build());
             when(pendingLoginCookie.readPendingLogin(request)).thenReturn(Optional.of(pendingLogin));
             when(userManagerService.getTwoFactorLoginDataByIdOrThrow(USER_ID)).thenReturn(loginData());
