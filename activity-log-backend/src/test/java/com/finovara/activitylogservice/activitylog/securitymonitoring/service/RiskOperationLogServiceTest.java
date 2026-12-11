@@ -4,6 +4,7 @@ import com.finovara.activitylogservice.activitylog.securitymonitoring.dto.RiskOp
 import com.finovara.activitylogservice.activitylog.securitymonitoring.dto.RiskOperationActivityFilterDto;
 import com.finovara.activitylogservice.activitylog.securitymonitoring.mapper.RiskOperationActivityMapper;
 import com.finovara.activitylogservice.activitylog.securitymonitoring.model.RiskOperationActivity;
+import com.finovara.activitylogservice.activitylog.securitymonitoring.model.RiskRuleCollectionActivity;
 import com.finovara.activitylogservice.activitylog.securitymonitoring.repository.RiskOperationActivityRepository;
 import com.finovara.activitylogservice.feignclient.AuthBackendClient;
 import com.finovara.contracts.mainaccount.activity.event.securitymonitoring.RiskOperationCreatedEvent;
@@ -29,10 +30,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class RiskOperationLogServiceTest {
@@ -116,6 +124,49 @@ class RiskOperationLogServiceTest {
                     CREATED_AT,
                     List.of(RiskRule.REPEAT_CHANGE, RiskRule.UNKNOWN_DEVICE)
             );
+        }
+
+        @Test
+        void shouldSaveActivityWithEventValuesWhenEventIsNew() {
+            when(riskOperationActivityRepository.existsBySourceEventId(SOURCE_EVENT_ID)).thenReturn(false);
+
+            riskOperationLogService.handleEvent(event);
+
+            ArgumentCaptor<RiskOperationActivity> activityCaptor = ArgumentCaptor.forClass(RiskOperationActivity.class);
+            verify(riskOperationActivityRepository).save(activityCaptor.capture());
+            RiskOperationActivity activity = activityCaptor.getValue();
+            assertEquals(USER_ID, activity.getUserId());
+            assertEquals(SOURCE_EVENT_ID, activity.getSourceEventId());
+            assertEquals(TRIGGER_TYPE, activity.getTriggerType());
+            assertEquals(SCORE, activity.getScore());
+            assertEquals(ACTION, activity.getAction());
+            assertEquals(OPERATION_DATE, activity.getOperationDate());
+            assertEquals(CREATED_AT, activity.getCreatedAt());
+            assertEquals(List.of(RiskRule.REPEAT_CHANGE, RiskRule.UNKNOWN_DEVICE),
+                    activity.getRiskRuleCollectionActivities().stream().map(RiskRuleCollectionActivity::getRiskRule).toList());
+            assertTrue(activity.getRiskRuleCollectionActivities().stream()
+                    .allMatch(rule -> rule.getRiskOperationActivity() == activity));
+        }
+
+        @Test
+        void shouldSaveActivityWithoutRulesWhenEventHasNoRiskRules() {
+            RiskOperationCreatedEvent eventWithoutRules = new RiskOperationCreatedEvent(
+                    USER_ID,
+                    SOURCE_EVENT_ID,
+                    TRIGGER_TYPE,
+                    SCORE,
+                    ACTION,
+                    OPERATION_DATE,
+                    CREATED_AT,
+                    List.of()
+            );
+            when(riskOperationActivityRepository.existsBySourceEventId(SOURCE_EVENT_ID)).thenReturn(false);
+
+            riskOperationLogService.handleEvent(eventWithoutRules);
+
+            ArgumentCaptor<RiskOperationActivity> activityCaptor = ArgumentCaptor.forClass(RiskOperationActivity.class);
+            verify(riskOperationActivityRepository).save(activityCaptor.capture());
+            assertTrue(activityCaptor.getValue().getRiskRuleCollectionActivities().isEmpty());
         }
 
         @Test
@@ -234,6 +285,25 @@ class RiskOperationLogServiceTest {
             verify(riskOperationActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), captor.capture());
             assertEquals(PAGE_SIZE, captor.getValue().getPageSize());
             assertEquals(2, captor.getValue().getPageNumber());
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatchFilter() {
+            RiskOperationActivityFilterDto filter = new RiskOperationActivityFilterDto(null, null, null, null, null, null);
+            when(riskOperationActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(null), any(Pageable.class)))
+                    .thenReturn(List.of());
+
+            List<RiskOperationActivityDto> result = riskOperationLogService.filterRiskActivity(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(riskOperationActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            RiskOperationActivityFilterDto filter = new RiskOperationActivityFilterDto(null, null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class, () -> riskOperationLogService.filterRiskActivity(USER_ID, filter, -1));
         }
     }
 
