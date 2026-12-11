@@ -1,15 +1,14 @@
 package com.finovara.notificationservice.consumer.notification.sharedaccount.deletion;
 
-import com.finovara.contracts.sharedaccount.event.deletion.NotificationSharedAccountLeftEvent;
 import com.finovara.contracts.mainaccount.notification.NotificationType;
-import com.finovara.notificationservice.consumer.notification.sharedaccount.deletion.SharedAccountLeftConsumer;
+import com.finovara.contracts.sharedaccount.event.deletion.NotificationSharedAccountLeftEvent;
 import com.finovara.notificationservice.notification.NotificationPersistenceService;
 import com.finovara.notificationservice.notification.dto.sharedaccount.deletion.SharedAccountLeftDto;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -32,25 +31,16 @@ class SharedAccountLeftConsumerTest {
     @Mock
     private NotificationPersistenceService notificationPersistenceService;
 
+    @InjectMocks
     private SharedAccountLeftConsumer consumer;
 
-    @BeforeEach
-    void setUp() {
-        consumer = new SharedAccountLeftConsumer(notificationPersistenceService);
-    }
-
     @Nested
-    class WhenEventIsConsumed {
-
-        private NotificationSharedAccountLeftEvent event;
-
-        @BeforeEach
-        void setUpEvent() {
-            event = new NotificationSharedAccountLeftEvent(ACCOUNT_ID, RECIPIENT_USER_ID, LEFT_USERNAME);
-        }
+    class Handle {
 
         @Test
         void shouldPersistNotificationWithCorrectRecipientAndPayload() {
+            NotificationSharedAccountLeftEvent event =
+                    new NotificationSharedAccountLeftEvent(ACCOUNT_ID, RECIPIENT_USER_ID, LEFT_USERNAME);
             LocalDateTime before = LocalDateTime.now();
 
             consumer.handle(event);
@@ -68,10 +58,6 @@ class SharedAccountLeftConsumerTest {
             assertFalse(savedDto.createdAt().isBefore(before));
             assertFalse(savedDto.createdAt().isAfter(after));
         }
-    }
-
-    @Nested
-    class EdgeCases {
 
         @Test
         void shouldPersistNotificationEvenWhenLeftUsernameIsBlank() {
@@ -81,8 +67,7 @@ class SharedAccountLeftConsumerTest {
             consumer.handle(blankUsernameEvent);
 
             ArgumentCaptor<SharedAccountLeftDto> dtoCaptor = ArgumentCaptor.forClass(SharedAccountLeftDto.class);
-            verify(notificationPersistenceService, times(1))
-                    .save(eq(RECIPIENT_USER_ID), dtoCaptor.capture());
+            verify(notificationPersistenceService).save(eq(RECIPIENT_USER_ID), dtoCaptor.capture());
 
             assertEquals("", dtoCaptor.getValue().leftUsername());
         }
