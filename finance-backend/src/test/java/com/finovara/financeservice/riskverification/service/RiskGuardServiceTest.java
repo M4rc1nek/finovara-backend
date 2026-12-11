@@ -19,7 +19,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.Arrays;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -89,7 +90,7 @@ class RiskGuardServiceTest {
         }
 
         @Test
-        void shouldThrowRiskVerificationRequiredExceptionWhenNotFullyVerifiedAndActionRequiresVerification() {
+        void shouldThrowExceptionWhenActionRequiresVerificationAndOperationIsNotVerified() {
             when(response.action()).thenReturn(nonLogOnlyAction());
             when(response.isFullyVerified()).thenReturn(false);
             when(securityMonitoringClient.evaluate(any(RiskEvaluationRequest.class))).thenReturn(response);
@@ -109,7 +110,7 @@ class RiskGuardServiceTest {
         }
 
         @Test
-        void shouldPassUserIdTriggerTypeSourceEventIdAmountCategoryAndEmailToEvaluationRequest() {
+        void shouldPassRiskFieldsWhenCreatingEvaluationRequest() {
             when(response.action()).thenReturn(RiskAction.LOG_ONLY);
             when(securityMonitoringClient.evaluate(any(RiskEvaluationRequest.class))).thenReturn(response);
 
@@ -119,12 +120,12 @@ class RiskGuardServiceTest {
             verify(securityMonitoringClient).evaluate(captor.capture());
 
             RiskEvaluationRequest capturedRequest = captor.getValue();
-            assertThat(capturedRequest.userId()).isEqualTo(USER_ID);
-            assertThat(capturedRequest.triggerType()).isEqualTo(TRIGGER_TYPE);
-            assertThat(capturedRequest.sourceEventId()).isEqualTo(SOURCE_EVENT_ID);
-            assertThat(capturedRequest.amount()).isEqualTo(AMOUNT);
-            assertThat(capturedRequest.category()).isEqualTo(CATEGORY);
-            assertThat(capturedRequest.email()).isEqualTo(EMAIL);
+            assertEquals(USER_ID, capturedRequest.userId());
+            assertEquals(TRIGGER_TYPE, capturedRequest.triggerType());
+            assertEquals(SOURCE_EVENT_ID, capturedRequest.sourceEventId());
+            assertEquals(AMOUNT, capturedRequest.amount());
+            assertEquals(CATEGORY, capturedRequest.category());
+            assertEquals(EMAIL, capturedRequest.email());
         }
 
         @Test
@@ -136,7 +137,7 @@ class RiskGuardServiceTest {
 
             ArgumentCaptor<RiskEvaluationRequest> captor = ArgumentCaptor.forClass(RiskEvaluationRequest.class);
             verify(securityMonitoringClient).evaluate(captor.capture());
-            assertThat(captor.getValue().category()).isNull();
+            assertNull(captor.getValue().category());
         }
 
         @Test
@@ -148,7 +149,7 @@ class RiskGuardServiceTest {
 
             ArgumentCaptor<RiskEvaluationRequest> captor = ArgumentCaptor.forClass(RiskEvaluationRequest.class);
             verify(securityMonitoringClient).evaluate(captor.capture());
-            assertThat(captor.getValue().amount()).isNull();
+            assertNull(captor.getValue().amount());
         }
 
         @Test
@@ -160,11 +161,11 @@ class RiskGuardServiceTest {
 
             ArgumentCaptor<RiskEvaluationRequest> captor = ArgumentCaptor.forClass(RiskEvaluationRequest.class);
             verify(securityMonitoringClient).evaluate(captor.capture());
-            assertThat(captor.getValue().sourceEventId()).isNull();
+            assertNull(captor.getValue().sourceEventId());
         }
 
         @Test
-        void shouldEvaluateExactlyOnceRegardlessOfOutcome() {
+        void shouldEvaluateRiskExactlyOnceWhenGuardIsInvoked() {
             when(response.action()).thenReturn(RiskAction.LOG_ONLY);
             when(securityMonitoringClient.evaluate(any(RiskEvaluationRequest.class))).thenReturn(response);
 
