@@ -53,7 +53,7 @@ class AccountRemovalTemplateTest {
         }
 
         @Test
-        void shouldLockAvailableUsersBeforeRemovingIncompleteAccountAndClearingFlags() {
+        void shouldLockAvailableUsersBeforeRemovingIncompleteAccountAndClearingFlagsWhenProcessingRemoval() {
             Long accountId = 10L;
             Long actingUserId = 1L;
             SharedAccount account = SharedAccount.builder().id(accountId).build();
