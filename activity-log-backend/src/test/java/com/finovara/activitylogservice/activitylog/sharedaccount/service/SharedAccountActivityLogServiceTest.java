@@ -24,15 +24,23 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.*;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,6 +55,7 @@ class SharedAccountActivityLogServiceTest {
     private static final Long OWNER_ID = 10L;
     private static final Long MEMBER_ID = 20L;
     private static final Long TARGET_ID = 30L;
+    private static final LocalDate CREATED_DATE = LocalDate.of(2026, 5, 25);
 
     @Mock
     private SharedAccountActivityLogRepository sharedAccountActivityLogRepository;
@@ -102,17 +111,6 @@ class SharedAccountActivityLogServiceTest {
     @BeforeEach
     void setUp() {
         setField(service, "pageSize", PAGE_SIZE);
-        lenient().when(userSessionResolver.getUserInfoByIds(anyList())).thenAnswer(invocation -> {
-            List<Long> userIds = invocation.getArgument(0);
-            Map<Long, UserDataDto> usersById = new HashMap<>();
-            for (Long userId : userIds) {
-                UserDataDto user = userSessionResolver.getUserInfo(userId);
-                if (user != null) {
-                    usersById.put(userId, user);
-                }
-            }
-            return usersById;
-        });
     }
 
     @Nested
@@ -204,8 +202,8 @@ class SharedAccountActivityLogServiceTest {
                     .thenReturn(List.of(firstActivity, secondActivity));
             when(firstActivity.getUserId()).thenReturn(USER_ID);
             when(secondActivity.getUserId()).thenReturn(OTHER_USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(userData);
-            when(userSessionResolver.getUserInfo(OTHER_USER_ID)).thenReturn(otherUserData);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID, OTHER_USER_ID)))
+                    .thenReturn(Map.of(USER_ID, userData, OTHER_USER_ID, otherUserData));
             when(sharedAccountActivityLogMapper.mapToDto(firstActivity, userData)).thenReturn(firstDto);
             when(sharedAccountActivityLogMapper.mapToDto(secondActivity, otherUserData)).thenReturn(secondDto);
 
@@ -268,7 +266,7 @@ class SharedAccountActivityLogServiceTest {
                     .thenReturn(List.of(firstActivity, secondActivity));
             when(firstActivity.getUserId()).thenReturn(USER_ID);
             when(secondActivity.getUserId()).thenReturn(USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(userData);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID))).thenReturn(Map.of(USER_ID, userData));
             when(sharedAccountActivityLogMapper.mapToDto(firstActivity, userData)).thenReturn(firstDto);
             when(sharedAccountActivityLogMapper.mapToDto(secondActivity, userData)).thenReturn(secondDto);
 
@@ -285,8 +283,8 @@ class SharedAccountActivityLogServiceTest {
             when(firstActivity.getUserId()).thenReturn(USER_ID);
             when(secondActivity.getUserId()).thenReturn(OTHER_USER_ID);
             when(thirdActivity.getUserId()).thenReturn(USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(userData);
-            when(userSessionResolver.getUserInfo(OTHER_USER_ID)).thenReturn(otherUserData);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID, OTHER_USER_ID)))
+                    .thenReturn(Map.of(USER_ID, userData, OTHER_USER_ID, otherUserData));
             when(sharedAccountActivityLogMapper.mapToDto(firstActivity, userData)).thenReturn(firstDto);
             when(sharedAccountActivityLogMapper.mapToDto(secondActivity, otherUserData)).thenReturn(secondDto);
             when(sharedAccountActivityLogMapper.mapToDto(thirdActivity, userData)).thenReturn(thirdDto);
@@ -308,9 +306,8 @@ class SharedAccountActivityLogServiceTest {
             when(firstActivity.getUserId()).thenReturn(USER_ID);
             when(secondActivity.getUserId()).thenReturn(OTHER_USER_ID);
             when(thirdActivity.getUserId()).thenReturn(THIRD_USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(userData);
-            when(userSessionResolver.getUserInfo(OTHER_USER_ID)).thenReturn(otherUserData);
-            when(userSessionResolver.getUserInfo(THIRD_USER_ID)).thenReturn(thirdUserData);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID, OTHER_USER_ID, THIRD_USER_ID)))
+                    .thenReturn(Map.of(USER_ID, userData, OTHER_USER_ID, otherUserData, THIRD_USER_ID, thirdUserData));
             when(sharedAccountActivityLogMapper.mapToDto(firstActivity, userData)).thenReturn(firstDto);
             when(sharedAccountActivityLogMapper.mapToDto(secondActivity, otherUserData)).thenReturn(secondDto);
             when(sharedAccountActivityLogMapper.mapToDto(thirdActivity, thirdUserData)).thenReturn(thirdDto);
@@ -326,8 +323,8 @@ class SharedAccountActivityLogServiceTest {
                     .thenReturn(List.of(secondActivity, firstActivity));
             when(firstActivity.getUserId()).thenReturn(USER_ID);
             when(secondActivity.getUserId()).thenReturn(OTHER_USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(userData);
-            when(userSessionResolver.getUserInfo(OTHER_USER_ID)).thenReturn(otherUserData);
+            when(userSessionResolver.getUserInfoByIds(List.of(OTHER_USER_ID, USER_ID)))
+                    .thenReturn(Map.of(USER_ID, userData, OTHER_USER_ID, otherUserData));
             when(sharedAccountActivityLogMapper.mapToDto(firstActivity, userData)).thenReturn(firstDto);
             when(sharedAccountActivityLogMapper.mapToDto(secondActivity, otherUserData)).thenReturn(secondDto);
 
@@ -343,8 +340,8 @@ class SharedAccountActivityLogServiceTest {
                     .thenReturn(List.of(firstActivity, secondActivity));
             when(firstActivity.getUserId()).thenReturn(USER_ID);
             when(secondActivity.getUserId()).thenReturn(OTHER_USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(userData);
-            when(userSessionResolver.getUserInfo(OTHER_USER_ID)).thenReturn(otherUserData);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID, OTHER_USER_ID)))
+                    .thenReturn(Map.of(USER_ID, userData, OTHER_USER_ID, otherUserData));
 
             service.getSharedAccountLogActivity(USER_ID, SORT, PAGE);
 
@@ -358,7 +355,7 @@ class SharedAccountActivityLogServiceTest {
             when(sharedAccountActivityLogRepository.findAllByOwnerIdOrMemberId(any(Long.class), any(Pageable.class)))
                     .thenReturn(List.of(firstActivity));
             when(firstActivity.getUserId()).thenReturn(USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(null);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID))).thenReturn(Map.of());
             when(sharedAccountActivityLogMapper.mapToDto(firstActivity, null)).thenReturn(firstDto);
 
             List<SharedAccountActivityLogDto> result = service.getSharedAccountLogActivity(USER_ID, SORT, PAGE);
@@ -373,8 +370,8 @@ class SharedAccountActivityLogServiceTest {
                     .thenReturn(List.of(firstActivity, secondActivity));
             when(firstActivity.getUserId()).thenReturn(USER_ID);
             when(secondActivity.getUserId()).thenReturn(OTHER_USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(null);
-            when(userSessionResolver.getUserInfo(OTHER_USER_ID)).thenReturn(otherUserData);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID, OTHER_USER_ID)))
+                    .thenReturn(Map.of(OTHER_USER_ID, otherUserData));
             when(sharedAccountActivityLogMapper.mapToDto(firstActivity, null)).thenReturn(firstDto);
             when(sharedAccountActivityLogMapper.mapToDto(secondActivity, otherUserData)).thenReturn(secondDto);
 
@@ -390,7 +387,7 @@ class SharedAccountActivityLogServiceTest {
             when(sharedAccountActivityLogRepository.findAllByOwnerIdOrMemberId(any(Long.class), any(Pageable.class)))
                     .thenReturn(List.of(firstActivity));
             when(firstActivity.getUserId()).thenReturn(USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenThrow(new IllegalStateException());
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID))).thenThrow(new IllegalStateException());
 
             assertThrows(IllegalStateException.class,
                     () -> service.getSharedAccountLogActivity(USER_ID, SORT, PAGE));
@@ -403,7 +400,7 @@ class SharedAccountActivityLogServiceTest {
             when(sharedAccountActivityLogRepository.findAllByOwnerIdOrMemberId(any(Long.class), any(Pageable.class)))
                     .thenReturn(List.of(firstActivity));
             when(firstActivity.getUserId()).thenReturn(USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(userData);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID))).thenReturn(Map.of(USER_ID, userData));
             when(sharedAccountActivityLogMapper.mapToDto(firstActivity, userData))
                     .thenThrow(new IllegalStateException());
 
@@ -442,13 +439,13 @@ class SharedAccountActivityLogServiceTest {
                             null,
                             null,
                            SharedRole.OWNER,
-                            LocalDate.now()
+                            CREATED_DATE
                     );
             SharedAccountActivityLog activity = mock(SharedAccountActivityLog.class);
             when(sharedAccountActivityLogRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(OWNER_ID), eq(filter.createdAt()), any(Pageable.class)))
                     .thenReturn(List.of(activity));
             when(activity.getUserId()).thenReturn(USER_ID);
-            when(userSessionResolver.getUserInfo(USER_ID)).thenReturn(userData);
+            when(userSessionResolver.getUserInfoByIds(List.of(USER_ID))).thenReturn(Map.of(USER_ID, userData));
             when(sharedAccountActivityLogMapper.mapToDto(activity, userData)).thenReturn(firstDto);
             when(authBackendClient.getSharedAccountMembers(USER_ID)).thenReturn(List.of(
                     new SharedAccountMemberInfoDto(OWNER_ID, "owner", SharedRole.OWNER),
@@ -459,7 +456,26 @@ class SharedAccountActivityLogServiceTest {
 
             assertEquals(List.of(firstDto), result);
             verify(authBackendClient).getSharedAccountMembers(USER_ID);
-            verify(sharedAccountActivityLogRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(OWNER_ID), eq(filter.createdAt()), any(Pageable.class));
+            verify(sharedAccountActivityLogRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(OWNER_ID), eq(filter.createdAt()), pageableCaptor.capture());
+            assertEquals(2, pageableCaptor.getValue().getPageNumber());
+            assertEquals(PAGE_SIZE, pageableCaptor.getValue().getPageSize());
+        }
+
+        @Test
+        void shouldUseFilterUserIdWhenRoleIsNotSpecified() {
+            SharedAccountActivityLogFilterDto filter = new SharedAccountActivityLogFilterDto(
+                    null, null, OTHER_USER_ID, null, CREATED_DATE);
+            when(sharedAccountActivityLogRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(OTHER_USER_ID),
+                    eq(CREATED_DATE), any(Pageable.class))).thenReturn(List.of());
+
+            List<SharedAccountActivityLogDto> result = service.filterSharedAccountLogActivity(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verify(sharedAccountActivityLogRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(OTHER_USER_ID),
+                    eq(CREATED_DATE), pageableCaptor.capture());
+            assertEquals(0, pageableCaptor.getValue().getPageNumber());
+            assertEquals(PAGE_SIZE, pageableCaptor.getValue().getPageSize());
+            verifyNoInteractions(authBackendClient, userSessionResolver, sharedAccountActivityLogMapper);
         }
 
         @Test
@@ -470,7 +486,7 @@ class SharedAccountActivityLogServiceTest {
                             null,
                             null,
                             SharedRole.MEMBER,
-                            LocalDate.now()
+                            CREATED_DATE
                     );
             when(authBackendClient.getSharedAccountMembers(USER_ID)).thenReturn(List.of(
                     new SharedAccountMemberInfoDto(OWNER_ID, "owner", SharedRole.OWNER)
