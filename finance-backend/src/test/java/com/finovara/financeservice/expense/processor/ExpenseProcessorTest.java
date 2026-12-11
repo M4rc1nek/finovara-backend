@@ -83,7 +83,7 @@ class ExpenseProcessorTest {
         }
 
         @Test
-        void shouldPublishLimitStatsForUsersFromOneLimitsQuery() {
+        void shouldPublishLimitStatsWhenLimitsAreLoadedWithOneQuery() {
             Expense expense = expense(10L, FIRST_USER_ID);
             when(expenseRepository.findUserIdsWithActiveExpenses()).thenReturn(List.of(FIRST_USER_ID));
             when(expenseRepository.findAllActiveByUserIdInForUpdate(List.of(FIRST_USER_ID)))
