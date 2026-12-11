@@ -23,11 +23,12 @@ public interface FundReservationRepository extends JpaRepository<FundReservation
     Optional<FundReservation> findByIdAndWalletId(Long reservationId, Long walletId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT fr FROM FundReservation fr WHERE fr.id = :reservationId AND fr.walletId = :walletId AND fr.deletedAt IS NOT NULL")
     Optional<FundReservation> findTrashedByIdAndWalletIdForUpdate(Long reservationId, Long walletId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT reservation FROM FundReservation reservation WHERE reservation.id IN :ids AND reservation.deletedAt IS NOT NULL ORDER BY reservation.id")
-    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
     List<FundReservation> findAllByIdInAndDeletedAtIsNotNullForUpdate(List<Long> ids);
 }
