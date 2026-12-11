@@ -355,4 +355,23 @@ class WalletServiceTest {
             verifyNoInteractions(walletRepository);
         }
     }
+
+    @Nested
+    class PublishStatusChange {
+
+        @Test
+        void shouldPublishWalletStatusEventWhenStatusChanges() {
+            when(wallet.getId()).thenReturn(WALLET_ID);
+
+            service.publishStatusChange(USER_ID, wallet, DEPOSIT, REVENUE, AMOUNT);
+
+            ArgumentCaptor<WalletStatusActivityEvent> eventCaptor = ArgumentCaptor.forClass(WalletStatusActivityEvent.class);
+            verify(outboxService).save(eq("Wallet"), eq(WALLET_ID.toString()), eq("wallet-status.changed"), eventCaptor.capture());
+            WalletStatusActivityEvent event = eventCaptor.getValue();
+            assertEquals(USER_ID, event.userId());
+            assertEquals(DEPOSIT, event.type());
+            assertEquals(REVENUE, event.reason());
+            assertEquals(AMOUNT, event.amount());
+        }
+    }
 }
