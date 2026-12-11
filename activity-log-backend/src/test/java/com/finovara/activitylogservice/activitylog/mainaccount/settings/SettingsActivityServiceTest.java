@@ -25,8 +25,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -56,7 +59,7 @@ class SettingsActivityServiceTest {
     class FilterSettingsActivity {
 
         @Test
-        void shouldFilterActivitiesUsingCreatedDateRangeAndPageable() {
+        void shouldReturnFilteredActivitiesWhenMatchingActivitiesExist() {
             SettingsActivityFilterDto filter = new SettingsActivityFilterDto(
                    SettingActivityStatus.ENABLED,
                    SettingType.NOTIFICATION_PASSWORD_CHANGED,
@@ -75,8 +78,26 @@ class SettingsActivityServiceTest {
 
             List<SettingsActivityDto> result = settingsActivityService.filterSettingsActivity(USER_ID, filter, 2);
 
-            assertThat(result).containsExactly(dto);
+            assertEquals(List.of(dto), result);
             verify(settingsActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class));
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatchFilter() {
+            SettingsActivityFilterDto filter = new SettingsActivityFilterDto(null, null, null);
+            when(settingsActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(null), any(Pageable.class))).thenReturn(List.of());
+
+            List<SettingsActivityDto> result = settingsActivityService.filterSettingsActivity(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(settingsActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            SettingsActivityFilterDto filter = new SettingsActivityFilterDto(null, null, null);
+
+            assertThrows(IllegalArgumentException.class, () -> settingsActivityService.filterSettingsActivity(USER_ID, filter, -1));
         }
     }
 
@@ -88,7 +109,7 @@ class SettingsActivityServiceTest {
             settingsActivityService.deleteByUserId(USER_ID);
 
             verify(settingsActivityRepository).findAllByUserId(USER_ID);
-            verify(settingsActivityRepository).deleteAll(any());
+            verify(settingsActivityRepository).deleteAll(anyList());
         }
     }
 
@@ -96,7 +117,7 @@ class SettingsActivityServiceTest {
     class HandleEvent {
 
         @Test
-        void shouldBuildEntityAndSaveViaRepository() {
+        void shouldSaveActivityWithEventValues() {
             SettingsActivityEvent event = new SettingsActivityEvent(
                     USER_ID,
                     SettingType.NOTIFICATION_PASSWORD_CHANGED,
@@ -110,10 +131,10 @@ class SettingsActivityServiceTest {
             verify(settingsActivityRepository).save(captor.capture());
 
             SettingsActivity activity = captor.getValue();
-            assertThat(activity.getUserId()).isEqualTo(USER_ID);
-            assertThat(activity.getSettingType()).isEqualTo(event.settingType());
-            assertThat(activity.getStatus()).isEqualTo(event.status());
-            assertThat(activity.getCreatedAt()).isEqualTo(OCCURRED_AT);
+            assertEquals(USER_ID, activity.getUserId());
+            assertEquals(event.settingType(), activity.getSettingType());
+            assertEquals(event.status(), activity.getStatus());
+            assertEquals(OCCURRED_AT, activity.getCreatedAt());
         }
     }
 
@@ -121,7 +142,7 @@ class SettingsActivityServiceTest {
     class GetSettingsActivities {
 
         @Test
-        void shouldReturnMappedActivities() {
+        void shouldReturnMappedActivitiesWhenUserHasActivities() {
             SettingsActivity activity = SettingsActivity.builder().userId(USER_ID).build();
             SettingsActivityDto dto = new SettingsActivityDto(
                     SettingActivityStatus.DISABLED,
@@ -134,7 +155,7 @@ class SettingsActivityServiceTest {
 
             List<SettingsActivityDto> result = settingsActivityService.getSettingsActivities(USER_ID, SortType.NEWEST, 1);
 
-            assertThat(result).containsExactly(dto);
+            assertEquals(List.of(dto), result);
             verify(settingsActivityRepository).findByUserId(eq(USER_ID), any(Pageable.class));
             verify(settingsActivityMapper).mapToSettingActivity(activity);
         }
@@ -145,8 +166,13 @@ class SettingsActivityServiceTest {
 
             List<SettingsActivityDto> result = settingsActivityService.getSettingsActivities(USER_ID, SortType.OLDEST, 1);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
             verifyNoInteractions(settingsActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            assertThrows(IllegalArgumentException.class, () -> settingsActivityService.getSettingsActivities(USER_ID, SortType.NEWEST, -1));
         }
     }
 }
