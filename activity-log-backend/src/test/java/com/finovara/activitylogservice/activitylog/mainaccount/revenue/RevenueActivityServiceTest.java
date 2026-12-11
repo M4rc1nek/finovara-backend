@@ -26,8 +26,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -57,7 +60,7 @@ class RevenueActivityServiceTest {
     class FilterRevenueActivity {
 
         @Test
-        void shouldFilterRevenueUsingCreatedDateRange() {
+        void shouldReturnFilteredActivitiesWhenMatchingActivitiesExist() {
             RevenueActivityFilterDto filter = new RevenueActivityFilterDto(
                     RevenueActivityType.ADDED_REVENUE,
                     new BigDecimal("1000.00"),
@@ -82,8 +85,26 @@ class RevenueActivityServiceTest {
 
             List<RevenueActivityDto> result = revenueActivityService.filterRevenueActivity(USER_ID, filter, 1);
 
-            assertThat(result).containsExactly(dto);
+            assertEquals(List.of(dto), result);
             verify(revenueActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class));
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatchFilter() {
+            RevenueActivityFilterDto filter = new RevenueActivityFilterDto(null, null, null, null, null, null);
+            when(revenueActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(null), any(Pageable.class))).thenReturn(List.of());
+
+            List<RevenueActivityDto> result = revenueActivityService.filterRevenueActivity(USER_ID, filter, 0);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(revenueActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenFilterPageIsNegative() {
+            RevenueActivityFilterDto filter = new RevenueActivityFilterDto(null, null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class, () -> revenueActivityService.filterRevenueActivity(USER_ID, filter, -1));
         }
     }
 
@@ -95,7 +116,7 @@ class RevenueActivityServiceTest {
             revenueActivityService.deleteByUserId(USER_ID);
 
             verify(revenueActivityRepository).findAllByUserId(USER_ID);
-            verify(revenueActivityRepository).deleteAll(any());
+            verify(revenueActivityRepository).deleteAll(anyList());
         }
     }
 
@@ -103,7 +124,7 @@ class RevenueActivityServiceTest {
     class HandleEvent {
 
         @Test
-        void shouldBuildEntityAndSaveViaRepository() {
+        void shouldSaveActivityWithEventValues() {
             RevenueActivityEvent event = new RevenueActivityEvent(
                     USER_ID,
                     RevenueActivityType.EDITED_REVENUE,
@@ -120,13 +141,13 @@ class RevenueActivityServiceTest {
             verify(revenueActivityRepository).save(captor.capture());
 
             RevenueActivity activity = captor.getValue();
-            assertThat(activity.getUserId()).isEqualTo(USER_ID);
-            assertThat(activity.getType()).isEqualTo(event.type());
-            assertThat(activity.getAmount()).isEqualByComparingTo(event.amount());
-            assertThat(activity.getCategory()).isEqualTo(event.category());
-            assertThat(activity.getPreviousAmount()).isEqualByComparingTo(event.previousAmount());
-            assertThat(activity.getPreviousCategory()).isEqualTo(event.previousCategory());
-            assertThat(activity.getCreatedAt()).isEqualTo(OCCURRED_AT);
+            assertEquals(USER_ID, activity.getUserId());
+            assertEquals(event.type(), activity.getType());
+            assertEquals(event.amount(), activity.getAmount());
+            assertEquals(event.category(), activity.getCategory());
+            assertEquals(event.previousAmount(), activity.getPreviousAmount());
+            assertEquals(event.previousCategory(), activity.getPreviousCategory());
+            assertEquals(OCCURRED_AT, activity.getCreatedAt());
         }
     }
 
@@ -134,7 +155,7 @@ class RevenueActivityServiceTest {
     class GetRevenueActivity {
 
         @Test
-        void shouldReturnMappedActivities() {
+        void shouldReturnMappedActivitiesWhenUserHasActivities() {
             RevenueActivity activity = RevenueActivity.builder().userId(USER_ID).build();
             RevenueActivityDto dto = new RevenueActivityDto(
                     RevenueActivityType.ADDED_REVENUE,
@@ -150,7 +171,7 @@ class RevenueActivityServiceTest {
 
             List<RevenueActivityDto> result = revenueActivityService.getRevenueActivity(USER_ID, SortType.NEWEST, 1);
 
-            assertThat(result).containsExactly(dto);
+            assertEquals(List.of(dto), result);
             verify(revenueActivityRepository).findByUserId(eq(USER_ID), any(Pageable.class));
             verify(revenueActivityMapper).mapToRevenueActivity(activity);
         }
@@ -161,8 +182,13 @@ class RevenueActivityServiceTest {
 
             List<RevenueActivityDto> result = revenueActivityService.getRevenueActivity(USER_ID, SortType.OLDEST, 1);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
             verifyNoInteractions(revenueActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            assertThrows(IllegalArgumentException.class, () -> revenueActivityService.getRevenueActivity(USER_ID, SortType.NEWEST, -1));
         }
     }
 }
