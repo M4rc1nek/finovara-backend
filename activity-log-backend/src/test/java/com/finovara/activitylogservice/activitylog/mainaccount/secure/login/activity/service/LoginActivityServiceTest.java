@@ -123,6 +123,19 @@ class LoginActivityServiceTest {
         }
 
         @Test
+        void shouldNotArchiveActivitiesWhenCountEqualsPageSize() {
+            List<LoginActivity> oldestActivities = List.of(
+                    oldestActivity, oldestActivity, oldestActivity, oldestActivity, oldestActivity);
+            when(loginActivityRepository.findOldestForArchive(eq(USER_ID), any(Pageable.class)))
+                    .thenReturn(oldestActivities);
+
+            loginActivityService.handleEvent(event);
+
+            verify(loginActivityArchiveService, never()).archive(anyList());
+            verify(loginActivityRepository, never()).deleteAll(anyList());
+        }
+
+        @Test
         void shouldArchiveOldestActivitiesWhenThresholdIsExceeded() {
             List<LoginActivity> oldestActivities = List.of(oldestActivity, oldestActivity, oldestActivity, oldestActivity, oldestActivity, oldestActivity);
             when(loginActivityRepository.findOldestForArchive(eq(USER_ID), any(Pageable.class)))
@@ -180,6 +193,54 @@ class LoginActivityServiceTest {
             assertEquals(List.of(dto), result);
             verify(loginActivityRepository).findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class));
         }
+
+        @Test
+        void shouldReturnEmptyListWhenNoActivitiesMatch() {
+            LoginActivityFilterDto filter = new LoginActivityFilterDto(
+                    LoginActivityStatus.SUCCESSFUL, null, null, null, null);
+            when(loginActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenReturn(List.of());
+
+            List<LoginActivityDto> result = loginActivityService.filterLoginActivity(USER_ID, filter, 1);
+
+            assertTrue(result.isEmpty());
+            verifyNoInteractions(loginActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPageIsNegative() {
+            LoginActivityFilterDto filter = new LoginActivityFilterDto(
+                    LoginActivityStatus.SUCCESSFUL, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> loginActivityService.filterLoginActivity(USER_ID, filter, -1));
+
+            verifyNoInteractions(loginActivityRepository, loginActivityMapper);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenRepositoryFilteringFails() {
+            LoginActivityFilterDto filter = new LoginActivityFilterDto(
+                    LoginActivityStatus.SUCCESSFUL, null, null, null, null);
+            when(loginActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenThrow(new IllegalStateException());
+
+            assertThrows(IllegalStateException.class,
+                    () -> loginActivityService.filterLoginActivity(USER_ID, filter, 1));
+        }
+
+        @Test
+        void shouldThrowExceptionWhenMapperFailsDuringFiltering() {
+            LoginActivityFilterDto filter = new LoginActivityFilterDto(
+                    LoginActivityStatus.SUCCESSFUL, null, null, null, null);
+            LoginActivity activity = LoginActivity.builder().userId(USER_ID).build();
+            when(loginActivityRepository.findFilteredActivities(eq(USER_ID), eq(filter), eq(filter.createdAt()), any(Pageable.class)))
+                    .thenReturn(List.of(activity));
+            when(loginActivityMapper.mapToDto(activity)).thenThrow(new IllegalArgumentException());
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> loginActivityService.filterLoginActivity(USER_ID, filter, 1));
+        }
     }
 
     @Nested
@@ -202,6 +263,16 @@ class LoginActivityServiceTest {
             doThrow(new IllegalStateException("delete failed")).when(loginActivityRepository).deleteAll(activities);
 
             assertThrows(IllegalStateException.class, () -> loginActivityService.deleteByUserId(USER_ID));
+        }
+
+        @Test
+        void shouldDeleteActivitiesWhenUserIdIsNull() {
+            when(loginActivityRepository.findAllByUserId(null)).thenReturn(List.of());
+
+            loginActivityService.deleteByUserId(null);
+
+            verify(loginActivityRepository).findAllByUserId(null);
+            verify(loginActivityRepository).deleteAll(List.of());
         }
     }
 
@@ -287,37 +358,4 @@ class LoginActivityServiceTest {
         }
     }
 
-    @Nested
-    class DeleteByUserIdFromRepository {
-
-        @Test
-        void shouldDeleteActivitiesWhenUserIdIsProvided() {
-            List<LoginActivity> activities = List.of(new LoginActivity());
-            when(loginActivityRepository.findAllByUserId(USER_ID)).thenReturn(activities);
-
-            loginActivityService.deleteByUserId(USER_ID);
-
-            verify(loginActivityRepository).findAllByUserId(USER_ID);
-            verify(loginActivityRepository).deleteAll(activities);
-        }
-
-        @Test
-        void shouldDeleteActivitiesWhenUserIdIsNull() {
-            when(loginActivityRepository.findAllByUserId(null)).thenReturn(List.of());
-
-            loginActivityService.deleteByUserId(null);
-
-            verify(loginActivityRepository).findAllByUserId(null);
-            verify(loginActivityRepository).deleteAll(List.of());
-        }
-
-        @Test
-        void shouldThrowExceptionWhenRepositoryDeleteFails() {
-            List<LoginActivity> activities = List.of(new LoginActivity());
-            when(loginActivityRepository.findAllByUserId(USER_ID)).thenReturn(activities);
-            doThrow(new IllegalStateException("delete failed")).when(loginActivityRepository).deleteAll(activities);
-
-            assertThrows(IllegalStateException.class, () -> loginActivityService.deleteByUserId(USER_ID));
-        }
-    }
 }
