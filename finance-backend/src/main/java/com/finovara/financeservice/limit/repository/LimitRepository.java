@@ -35,11 +35,12 @@ public interface LimitRepository extends JpaRepository<Limit, Long> {
     List<Limit> findAllByUserId(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT l FROM Limit l WHERE l.id = :id AND l.userId = :userId AND l.deletedAt IS NOT NULL")
     Optional<Limit> findTrashedByIdAndUserIdForUpdate(Long id, Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT lim FROM Limit lim WHERE lim.id IN :ids AND lim.deletedAt IS NOT NULL ORDER BY lim.id")
-    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
     List<Limit> findAllByIdInAndDeletedAtIsNotNullForUpdate(List<Long> ids);
 }
