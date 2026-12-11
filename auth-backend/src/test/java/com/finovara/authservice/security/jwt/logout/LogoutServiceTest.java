@@ -58,7 +58,7 @@ class LogoutServiceTest {
     class LogoutTests {
 
         @Test
-        void shouldBlacklistResolvedTokenUntilJwtExpiration() {
+        void shouldBlacklistResolvedTokenUntilJwtExpirationWhenLoggingOut() {
             Instant expiresAt = Instant.parse("2026-05-17T11:00:00Z");
 
             when(jwtTokenResolver.resolve(request)).thenReturn(Optional.of("jwt-token"));
@@ -79,7 +79,7 @@ class LogoutServiceTest {
         }
 
         @Test
-        void shouldIgnoreInvalidToken() {
+        void shouldIgnoreInvalidTokenWhenLoggingOut() {
             when(jwtTokenResolver.resolve(request)).thenReturn(Optional.of("invalid-token"));
             when(jwtService.extractExpiration("invalid-token")).thenThrow(new JwtException("Invalid token"));
 
@@ -89,7 +89,7 @@ class LogoutServiceTest {
         }
 
         @Test
-        void shouldClearOAuth2CookieAndSecurityContext() {
+        void shouldClearOAuth2CookieAndSecurityContextWhenLoggingOut() {
             SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("user", null));
             when(jwtTokenResolver.resolve(request)).thenReturn(Optional.empty());
 
