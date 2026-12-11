@@ -1,32 +1,52 @@
 package com.finovara.notificationservice.notificationemail.util.emailtemplate;
 
 import com.finovara.contracts.exception.serviceunavailable.ServiceUnavailableException;
+import jakarta.mail.Multipart;
+import jakarta.mail.BodyPart;
 import jakarta.mail.Session;
 import jakarta.mail.Address;
 import jakarta.mail.Message;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Collections;
 import java.util.Map;
 import java.util.Properties;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class EmailTemplateServiceTest {
 
     private static final String SENDER_ADDRESS = "no-reply@finovara.com";
     private static final String RECIPIENT_EMAIL = "recipient@example.com";
     private static final String SUBJECT = "Test subject";
-    private static final String TEMPLATE_PATH = "com/finovara/notificationservice/notificationemail/util/emailtemplate/EmailTemplateService.class";
+    private static final String TEMPLATE_PATH = "email/new-login.html";
 
+    @Mock
     private JavaMailSender javaMailSender;
+
+    @InjectMocks
     private EmailTemplateService service;
+
     private MimeMessage mimeMessage;
 
     @Nested
@@ -34,10 +54,7 @@ class EmailTemplateServiceTest {
 
         @BeforeEach
         void setUp() {
-            javaMailSender = mock(JavaMailSender.class);
             mimeMessage = new MimeMessage(Session.getInstance(new Properties()));
-            service = new EmailTemplateService(javaMailSender);
-
             ReflectionTestUtils.setField(service, "senderAddress", SENDER_ADDRESS);
 
             when(javaMailSender.createMimeMessage()).thenReturn(mimeMessage);
@@ -52,12 +69,23 @@ class EmailTemplateServiceTest {
         }
 
         @Test
-        void shouldSendEmailWhenPlaceholdersAreProvided() {
-            Map<String, String> placeholders = Map.of("name", "John", "code", "123456");
+        void shouldSendEmailWhenPlaceholdersAreProvided() throws Exception {
+            Map<String, String> placeholders = Map.of(
+                    "username", "John",
+                    "date", "11.12.2026 10:30:00",
+                    "ipAddress", "192.0.2.1",
+                    "location", "Warsaw");
 
             service.sendEmail(RECIPIENT_EMAIL, SUBJECT, TEMPLATE_PATH, placeholders);
 
             verify(javaMailSender).send(mimeMessage);
+            Multipart multipart = assertInstanceOf(Multipart.class, assertDoesNotThrow(mimeMessage::getContent));
+            String html = getTextContent(multipart);
+            assertTrue(html.contains("<strong>John</strong>"));
+            assertTrue(html.contains("11.12.2026 10:30:00"));
+            assertTrue(html.contains("192.0.2.1"));
+            assertTrue(html.contains("Warsaw"));
+            assertFalse(html.contains("{username}"));
         }
 
         @Test
@@ -164,6 +192,20 @@ class EmailTemplateServiceTest {
 
             verify(javaMailSender).createMimeMessage();
             verify(javaMailSender, never()).send(mimeMessage);
+        }
+
+        private String getTextContent(Multipart multipart) throws Exception {
+            for (int index = 0; index < multipart.getCount(); index++) {
+                BodyPart bodyPart = multipart.getBodyPart(index);
+                Object content = bodyPart.getContent();
+                if (content instanceof String text) {
+                    return text;
+                }
+                if (content instanceof Multipart nestedMultipart) {
+                    return getTextContent(nestedMultipart);
+                }
+            }
+            throw new AssertionError("Email has no text body");
         }
     }
 }

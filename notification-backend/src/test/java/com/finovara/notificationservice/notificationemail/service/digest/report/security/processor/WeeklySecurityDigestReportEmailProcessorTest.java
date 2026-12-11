@@ -1,6 +1,5 @@
 package com.finovara.notificationservice.notificationemail.service.digest.report.security.processor;
 
-import com.finovara.contracts.user.authorization.dto.UserDataResponse;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import com.finovara.contracts.mainaccount.report.digest.security.WeeklySecurityDigestReportDto;
 import com.finovara.notificationservice.feignclient.ActivityLogBackendClient;
@@ -8,7 +7,6 @@ import com.finovara.notificationservice.feignclient.AuthBackendClient;
 import com.finovara.notificationservice.notificationemail.model.ScheduledEmailNotificationType;
 import com.finovara.notificationservice.notificationemail.digest.report.security.processor.WeeklySecurityDigestReportEmailProcessor;
 import com.finovara.notificationservice.notificationemail.util.EmailNotifier;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,14 +18,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -55,26 +50,8 @@ class WeeklySecurityDigestReportEmailProcessorTest {
     @Mock
     private WeeklySecurityDigestReportDto otherReport;
 
-    @Mock
-    private UserDataResponse userDataResponse;
-
-    @Mock
-    private UserDataResponse otherUserDataResponse;
-
     @InjectMocks
     private WeeklySecurityDigestReportEmailProcessor processor;
-
-    @BeforeEach
-    void setUp() {
-        processor = new WeeklySecurityDigestReportEmailProcessor(authBackendClient, activityLogBackendClient, emailNotifier);
-        lenient().when(authBackendClient.getUserSessions(anyList())).thenAnswer(invocation -> {
-            List<Long> userIds = invocation.getArgument(0);
-            return userIds.stream().map(userId -> {
-                UserDataResponse user = authBackendClient.getUserData(userId);
-                return new UserDataDto(userId, user.username().orElse(null), user.email().orElse(null), null);
-            }).toList();
-        });
-    }
 
     private void stubFullReport(WeeklySecurityDigestReportDto reportMock, Long userId) {
         when(reportMock.userId()).thenReturn(userId);
@@ -113,22 +90,41 @@ class WeeklySecurityDigestReportEmailProcessorTest {
         void shouldSendEmailWhenUserHasEmail() {
             stubFullReport(report, USER_ID);
             when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userDataResponse);
-            when(userDataResponse.email()).thenReturn(Optional.of(USER_EMAIL));
-            when(userDataResponse.username()).thenReturn(Optional.of("john"));
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", USER_EMAIL, null)));
+            ArgumentCaptor<Map<String, String>> placeholdersCaptor = captor();
 
             processor.sendWeeklySecurityDigestEmail();
 
-            verify(emailNotifier).send(eq(ScheduledEmailNotificationType.WEEKLY_SECURITY_DIGEST_REPORT_EMAIL), eq(USER_EMAIL), anyMap());
+            verify(emailNotifier).send(eq(ScheduledEmailNotificationType.WEEKLY_SECURITY_DIGEST_REPORT_EMAIL),
+                    eq(USER_EMAIL), placeholdersCaptor.capture());
+            assertEquals(Map.ofEntries(
+                    Map.entry("username", "john"),
+                    Map.entry("weekStart", "10.08.2026"),
+                    Map.entry("weekEnd", "17.08.2026"),
+                    Map.entry("successfulLogins", "5"),
+                    Map.entry("failedLogins", "2"),
+                    Map.entry("ipAddresses", "1.1.1.1, 2.2.2.2"),
+                    Map.entry("locations", "Warsaw"),
+                    Map.entry("browsers", "Chrome"),
+                    Map.entry("passwordChanges", "1"),
+                    Map.entry("lastPasswordChangeDate", "11.08.2026"),
+                    Map.entry("emailChanges", "1"),
+                    Map.entry("lastEmailChangeDate", "12.08.2026"),
+                    Map.entry("usernameChanges", "1"),
+                    Map.entry("lastUsernameChangeDate", "13.08.2026"),
+                    Map.entry("profileImageChanges", "1"),
+                    Map.entry("lastProfileImageChangeDate", "14.08.2026"),
+                    Map.entry("profileImageDeleted", "1"),
+                    Map.entry("lastProfileImageDeleteDate", "15.08.2026")), placeholdersCaptor.getValue());
         }
 
         @Test
         void shouldUseDefaultUsernameWhenUsernameIsEmpty() {
             stubFullReport(report, USER_ID);
             when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userDataResponse);
-            when(userDataResponse.email()).thenReturn(Optional.of(USER_EMAIL));
-            when(userDataResponse.username()).thenReturn(Optional.empty());
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, null, USER_EMAIL, null)));
 
             ArgumentCaptor<Map<String, String>> placeholdersCaptor = captor();
             processor.sendWeeklySecurityDigestEmail();
@@ -141,9 +137,8 @@ class WeeklySecurityDigestReportEmailProcessorTest {
         void shouldFormatDatesUsingConfiguredPatternWhenDatesArePresent() {
             stubFullReport(report, USER_ID);
             when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userDataResponse);
-            when(userDataResponse.email()).thenReturn(Optional.of(USER_EMAIL));
-            when(userDataResponse.username()).thenReturn(Optional.of("john"));
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", USER_EMAIL, null)));
 
             ArgumentCaptor<Map<String, String>> placeholdersCaptor = captor();
             processor.sendWeeklySecurityDigestEmail();
@@ -160,9 +155,8 @@ class WeeklySecurityDigestReportEmailProcessorTest {
             stubFullReport(report, USER_ID);
             when(report.lastEmailChangeDate()).thenReturn(null);
             when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userDataResponse);
-            when(userDataResponse.email()).thenReturn(Optional.of(USER_EMAIL));
-            when(userDataResponse.username()).thenReturn(Optional.of("john"));
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", USER_EMAIL, null)));
 
             ArgumentCaptor<Map<String, String>> placeholdersCaptor = captor();
             processor.sendWeeklySecurityDigestEmail();
@@ -176,9 +170,8 @@ class WeeklySecurityDigestReportEmailProcessorTest {
             stubFullReport(report, USER_ID);
             when(report.locations()).thenReturn(List.of());
             when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userDataResponse);
-            when(userDataResponse.email()).thenReturn(Optional.of(USER_EMAIL));
-            when(userDataResponse.username()).thenReturn(Optional.of("john"));
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", USER_EMAIL, null)));
 
             ArgumentCaptor<Map<String, String>> placeholdersCaptor = captor();
             processor.sendWeeklySecurityDigestEmail();
@@ -191,9 +184,8 @@ class WeeklySecurityDigestReportEmailProcessorTest {
         void shouldJoinListValuesWithCommaWhenListHasMultipleElements() {
             stubFullReport(report, USER_ID);
             when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userDataResponse);
-            when(userDataResponse.email()).thenReturn(Optional.of(USER_EMAIL));
-            when(userDataResponse.username()).thenReturn(Optional.of("john"));
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", USER_EMAIL, null)));
 
             ArgumentCaptor<Map<String, String>> placeholdersCaptor = captor();
             processor.sendWeeklySecurityDigestEmail();
@@ -206,9 +198,8 @@ class WeeklySecurityDigestReportEmailProcessorTest {
         void shouldIncludeNumericCountsAsStringsInPlaceholders() {
             stubFullReport(report, USER_ID);
             when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userDataResponse);
-            when(userDataResponse.email()).thenReturn(Optional.of(USER_EMAIL));
-            when(userDataResponse.username()).thenReturn(Optional.of("john"));
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", USER_EMAIL, null)));
 
             ArgumentCaptor<Map<String, String>> placeholdersCaptor = captor();
             processor.sendWeeklySecurityDigestEmail();
@@ -225,17 +216,52 @@ class WeeklySecurityDigestReportEmailProcessorTest {
             stubFullReport(report, USER_ID);
             stubFullReport(otherReport, OTHER_USER_ID);
             when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report, otherReport));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userDataResponse);
-            when(userDataResponse.email()).thenReturn(Optional.of(USER_EMAIL));
-            when(userDataResponse.username()).thenReturn(Optional.of("john"));
-            when(authBackendClient.getUserData(OTHER_USER_ID)).thenReturn(otherUserDataResponse);
-            when(otherUserDataResponse.email()).thenReturn(Optional.of("other@finovara.com"));
-            when(otherUserDataResponse.username()).thenReturn(Optional.of("jane"));
+            when(authBackendClient.getUserSessions(List.of(USER_ID, OTHER_USER_ID))).thenReturn(List.of(
+                    new UserDataDto(USER_ID, "john", USER_EMAIL, null),
+                    new UserDataDto(OTHER_USER_ID, "jane", "other@finovara.com", null)));
 
             processor.sendWeeklySecurityDigestEmail();
 
             verify(authBackendClient, times(1)).getUserSessions(List.of(USER_ID, OTHER_USER_ID));
             verify(emailNotifier, times(2)).send(eq(ScheduledEmailNotificationType.WEEKLY_SECURITY_DIGEST_REPORT_EMAIL), anyString(), anyMap());
+        }
+
+        @Test
+        void shouldSkipEmailWhenUserIsMissingFromUserSessions() {
+            when(report.userId()).thenReturn(USER_ID);
+            when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
+            when(authBackendClient.getUserSessions(List.of(USER_ID))).thenReturn(List.of());
+
+            processor.sendWeeklySecurityDigestEmail();
+
+            verifyNoInteractions(emailNotifier);
+        }
+
+        @Test
+        void shouldSkipEmailWhenUserEmailIsMissing() {
+            when(report.userId()).thenReturn(USER_ID);
+            when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", null, null)));
+
+            processor.sendWeeklySecurityDigestEmail();
+
+            verifyNoInteractions(emailNotifier);
+        }
+
+        @Test
+        void shouldFormatNullListAsNotAvailable() {
+            stubFullReport(report, USER_ID);
+            when(report.ipAddresses()).thenReturn(null);
+            when(activityLogBackendClient.getSecurityDigestReport()).thenReturn(List.of(report));
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", USER_EMAIL, null)));
+            ArgumentCaptor<Map<String, String>> placeholdersCaptor = captor();
+
+            processor.sendWeeklySecurityDigestEmail();
+
+            verify(emailNotifier).send(eq(ScheduledEmailNotificationType.WEEKLY_SECURITY_DIGEST_REPORT_EMAIL), eq(USER_EMAIL), placeholdersCaptor.capture());
+            assertEquals("—", placeholdersCaptor.getValue().get("ipAddresses"));
         }
     }
 

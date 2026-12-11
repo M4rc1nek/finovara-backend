@@ -399,6 +399,22 @@ class NotificationPersistenceServiceTest {
         }
 
         @Test
+        void shouldSkipNotificationWhenCreatedAtCannotBeParsed() throws JsonProcessingException {
+            ObjectNode notificationJson = JsonNodeFactory.instance.objectNode();
+            notificationJson.put("createdAt", "not-a-date");
+            when(notificationRepository.findNewestByUserId(USER_ID, pageRequest)).thenReturn(List.of(firstNotification));
+            when(firstNotification.getPayload()).thenReturn(PAYLOAD);
+            when(firstNotification.getId()).thenReturn(NOTIFICATION_ID);
+            when(objectMapper.readTree(PAYLOAD)).thenReturn(notificationJson);
+
+            List<NotificationResponse> result = service.getUserNotifications(USER_ID, SortType.NEWEST, PAGE);
+
+            assertTrue(result.isEmpty());
+            verify(objectMapper).readTree(PAYLOAD);
+            verify(objectMapper, never()).treeToValue(any(JsonNode.class), eq(NotificationResponse.class));
+        }
+
+        @Test
         void shouldSkipMalformedNotificationAndReturnOtherValidNotifications() throws JsonProcessingException {
             when(notificationRepository.findNewestByUserId(USER_ID, pageRequest))
                     .thenReturn(List.of(firstNotification, secondNotification));

@@ -6,6 +6,7 @@ import com.finovara.contracts.util.model.PiggyBankGoalType;
 import com.finovara.notificationservice.consumer.notification.piggybank.PiggyBankWarningConsumer;
 import com.finovara.notificationservice.notification.dto.piggybank.PiggyBankWarningDto;
 import com.finovara.notificationservice.notification.NotificationPersistenceService;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -30,58 +31,62 @@ class PiggyBankWarningConsumerTest {
     @InjectMocks
     private PiggyBankWarningConsumer piggyBankWarningConsumer;
 
-    @Test
-    void shouldSaveNotificationWhenPercentageIsExactly75() {
-        PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(75), PiggyBankGoalType.VACATION, "Wakacje");
+    @Nested
+    class Handle {
 
-        piggyBankWarningConsumer.handle(event);
+        @Test
+        void shouldSaveNotificationWhenPercentageIsExactly75() {
+            PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(75), PiggyBankGoalType.VACATION, "Wakacje");
 
-        ArgumentCaptor<PiggyBankWarningDto> captor = ArgumentCaptor.forClass(PiggyBankWarningDto.class);
-        verify(notificationPersistenceService).save(eq(1L), captor.capture());
+            piggyBankWarningConsumer.handle(event);
 
-        PiggyBankWarningDto dto = captor.getValue();
-        assertThat(dto.type()).isEqualTo(NotificationType.PIGGY_BANK_GOAL_APPROACHING);
-        assertThat(dto.piggyBankId()).isEqualTo(5L);
-        assertThat(dto.piggyBankName()).isEqualTo("Wakacje");
-        assertThat(dto.goalType()).isEqualTo(PiggyBankGoalType.VACATION);
-        assertThat(dto.threshold()).isEqualByComparingTo(BigDecimal.valueOf(75));
-    }
+            ArgumentCaptor<PiggyBankWarningDto> captor = ArgumentCaptor.forClass(PiggyBankWarningDto.class);
+            verify(notificationPersistenceService).save(eq(1L), captor.capture());
 
-    @Test
-    void shouldSaveNotificationWhenPercentageIsBetween75And100() {
-        PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(90), PiggyBankGoalType.VACATION, "Wakacje");
+            PiggyBankWarningDto dto = captor.getValue();
+            assertThat(dto.type()).isEqualTo(NotificationType.PIGGY_BANK_GOAL_APPROACHING);
+            assertThat(dto.piggyBankId()).isEqualTo(5L);
+            assertThat(dto.piggyBankName()).isEqualTo("Wakacje");
+            assertThat(dto.goalType()).isEqualTo(PiggyBankGoalType.VACATION);
+            assertThat(dto.threshold()).isEqualByComparingTo(BigDecimal.valueOf(75));
+        }
 
-        piggyBankWarningConsumer.handle(event);
+        @Test
+        void shouldSaveNotificationWhenPercentageIsBetween75And100() {
+            PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(90), PiggyBankGoalType.VACATION, "Wakacje");
 
-        ArgumentCaptor<PiggyBankWarningDto> captor = ArgumentCaptor.forClass(PiggyBankWarningDto.class);
-        verify(notificationPersistenceService).save(eq(1L), captor.capture());
-        assertThat(captor.getValue().type()).isEqualTo(NotificationType.PIGGY_BANK_GOAL_APPROACHING);
-    }
+            piggyBankWarningConsumer.handle(event);
 
-    @Test
-    void shouldNotSaveWhenPercentageIsBelow75() {
-        PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(74.99), PiggyBankGoalType.VACATION, "Wakacje");
+            ArgumentCaptor<PiggyBankWarningDto> captor = ArgumentCaptor.forClass(PiggyBankWarningDto.class);
+            verify(notificationPersistenceService).save(eq(1L), captor.capture());
+            assertThat(captor.getValue().type()).isEqualTo(NotificationType.PIGGY_BANK_GOAL_APPROACHING);
+        }
 
-        piggyBankWarningConsumer.handle(event);
+        @Test
+        void shouldNotSaveWhenPercentageIsBelow75() {
+            PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(74.99), PiggyBankGoalType.VACATION, "Wakacje");
 
-        verify(notificationPersistenceService, never()).save(any(), any());
-    }
+            piggyBankWarningConsumer.handle(event);
 
-    @Test
-    void shouldNotSaveWhenPercentageIsExactly100() {
-        PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(100), PiggyBankGoalType.VACATION, "Wakacje");
+            verify(notificationPersistenceService, never()).save(any(), any());
+        }
 
-        piggyBankWarningConsumer.handle(event);
+        @Test
+        void shouldNotSaveWhenPercentageIsExactly100() {
+            PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(100), PiggyBankGoalType.VACATION, "Wakacje");
 
-        verify(notificationPersistenceService, never()).save(any(), any());
-    }
+            piggyBankWarningConsumer.handle(event);
 
-    @Test
-    void shouldNotSaveWhenPercentageIsAbove100() {
-        PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(120), PiggyBankGoalType.VACATION, "Wakacje");
+            verify(notificationPersistenceService, never()).save(any(), any());
+        }
 
-        piggyBankWarningConsumer.handle(event);
+        @Test
+        void shouldNotSaveWhenPercentageIsAbove100() {
+            PiggyBankProgressEvent event = new PiggyBankProgressEvent(1L, 5L, BigDecimal.valueOf(120), PiggyBankGoalType.VACATION, "Wakacje");
 
-        verify(notificationPersistenceService, never()).save(any(), any());
-    }
+            piggyBankWarningConsumer.handle(event);
+
+            verify(notificationPersistenceService, never()).save(any(), any());
+        }
+        }
 }

@@ -10,11 +10,11 @@ import com.finovara.notificationservice.notificationemail.dto.NotificationEmailD
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
 import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
 import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -53,13 +53,8 @@ class NotifyOnAccountDeletedServiceActionTest {
     @Mock
     private NotificationEmailSettings notificationEmailSettings;
 
+    @InjectMocks
     private NotifyOnAccountDeletedServiceAction service;
-
-    @BeforeEach
-    void setUp() {
-        service = new NotifyOnAccountDeletedServiceAction(notificationEmailSettingsRepository, notificationEmailSettingsManager,
-                authBackendClient, outboxService, additionalAuthorizationCodeResolver);
-    }
 
     @Nested
     class ApplySetting {

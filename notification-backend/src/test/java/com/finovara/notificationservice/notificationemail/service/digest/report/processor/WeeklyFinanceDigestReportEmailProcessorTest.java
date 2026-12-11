@@ -1,6 +1,5 @@
 package com.finovara.notificationservice.notificationemail.service.digest.report.processor;
 
-import com.finovara.contracts.user.authorization.dto.UserDataResponse;
 import com.finovara.contracts.user.authorization.dto.UserDataDto;
 import com.finovara.contracts.mainaccount.report.digest.finance.PiggyBankSummaryDto;
 import com.finovara.contracts.mainaccount.report.digest.finance.WeeklyFinanceDigestReportDto;
@@ -11,7 +10,6 @@ import com.finovara.notificationservice.notificationemail.util.EmailNotifier;
 import com.finovara.notificationservice.notificationemail.digest.report.finance.processor.WeeklyFinanceDigestReportEmailProcessor;
 import com.finovara.notificationservice.notificationemail.util.CategoryLabelResolver;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,15 +22,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -57,18 +52,6 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
 
     @InjectMocks
     private WeeklyFinanceDigestReportEmailProcessor processor;
-
-    @BeforeEach
-    void setUp() {
-        processor = new WeeklyFinanceDigestReportEmailProcessor(authBackendClient, financeBackendClient, emailNotifier, categoryLabelResolver);
-        lenient().when(authBackendClient.getUserSessions(anyList())).thenAnswer(invocation -> {
-            List<Long> userIds = invocation.getArgument(0);
-            return userIds.stream().map(userId -> {
-                UserDataResponse user = authBackendClient.getUserData(userId);
-                return new UserDataDto(userId, user.username().orElse(null), user.email().orElse(null), null);
-            }).toList();
-        });
-    }
 
     private WeeklyFinanceDigestReportDto fullReport() {
         return new WeeklyFinanceDigestReportDto(
@@ -115,30 +98,54 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
     }
 
     @Nested
-    class SendDigestEmailReport {
+    class SendWeeklyFinanceDigestEmail {
 
         @Test
         void shouldSendEmailWhenUserHasEmail() {
             WeeklyFinanceDigestReportDto report = fullReport();
-            UserDataResponse user = new UserDataResponse(USER_ID, Optional.of("john"), Optional.of("john@example.com"));
 
             when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(user);
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", "john@example.com", null)));
             when(categoryLabelResolver.resolveExpenseCategoryName(isNull())).thenReturn("Jedzenie");
             when(categoryLabelResolver.resolveRevenueCategoryName(isNull())).thenReturn("Wynagrodzenie");
+            ArgumentCaptor<Map<String, String>> placeholdersCaptor = ArgumentCaptor.forClass(Map.class);
 
             processor.sendWeeklyFinanceDigestEmail();
 
-            verify(emailNotifier).send(eq(ScheduledEmailNotificationType.WEEKLY_FINANCE_DIGEST_REPORT_EMAIL), eq("john@example.com"), any());
+            verify(emailNotifier).send(eq(ScheduledEmailNotificationType.WEEKLY_FINANCE_DIGEST_REPORT_EMAIL),
+                    eq("john@example.com"), placeholdersCaptor.capture());
+            assertEquals(Map.ofEntries(
+                    Map.entry("username", "john"),
+                    Map.entry("weekStart", "01.01.2026"),
+                    Map.entry("weekEnd", "07.01.2026"),
+                    Map.entry("expensesSum", "100.00"),
+                    Map.entry("topExpenseCategory", "Jedzenie"),
+                    Map.entry("revenuesSum", "200.00"),
+                    Map.entry("topRevenueCategory", "Wynagrodzenie"),
+                    Map.entry("remainingBudgetPercentage", "50.00"),
+                    Map.entry("savedMoney", "30.00"),
+                    Map.entry("daysWithoutExpense", "5"),
+                    Map.entry("highestExpenseAmount", "40.00"),
+                    Map.entry("highestExpenseCategory", "Jedzenie"),
+                    Map.entry("highestExpenseDate", "03.01.2026"),
+                    Map.entry("highestRevenueAmount", "80.00"),
+                    Map.entry("highestRevenueCategory", "Wynagrodzenie"),
+                    Map.entry("highestRevenueDate", "05.01.2026"),
+                    Map.entry("piggyBankQuantity", "2"),
+                    Map.entry("piggyBankTotalDeposited", "500.00"),
+                    Map.entry("piggyBankProgressPercentage", "75.00"),
+                    Map.entry("piggyBankRemainingAmount", "125.00"),
+                    Map.entry("piggyBankGoalCompleted", "Tak")), placeholdersCaptor.getValue());
         }
 
         @Test
         void shouldNotSendEmailWhenUserEmailIsEmpty() {
             WeeklyFinanceDigestReportDto report = fullReport();
-            UserDataResponse user = new UserDataResponse(USER_ID, Optional.of("john"), Optional.empty());
 
             when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(user);
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", null, null)));
 
             processor.sendWeeklyFinanceDigestEmail();
 
@@ -166,12 +173,10 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
                     new BigDecimal("8.00"), null, LocalDate.of(2026, 1, 10),
                     new PiggyBankSummaryDto(1, new BigDecimal("50.00"), new BigDecimal("10.00"), new BigDecimal("40.00"), false)
             );
-            UserDataResponse userOne = new UserDataResponse(USER_ID, Optional.of("john"), Optional.of("john@example.com"));
-            UserDataResponse userTwo = new UserDataResponse(2L, Optional.of("anna"), Optional.of("anna@example.com"));
-
             when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(reportOne, reportTwo));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(userOne);
-            when(authBackendClient.getUserData(2L)).thenReturn(userTwo);
+            when(authBackendClient.getUserSessions(List.of(USER_ID, 2L))).thenReturn(List.of(
+                    new UserDataDto(USER_ID, "john", "john@example.com", null),
+                    new UserDataDto(2L, "anna", "anna@example.com", null)));
             when(categoryLabelResolver.resolveExpenseCategoryName(isNull())).thenReturn("Jedzenie");
             when(categoryLabelResolver.resolveRevenueCategoryName(isNull())).thenReturn("Wynagrodzenie");
 
@@ -184,10 +189,10 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
         @Test
         void shouldUseDefaultUsernameWhenUsernameIsAbsent() {
             WeeklyFinanceDigestReportDto report = fullReport();
-            UserDataResponse user = new UserDataResponse(USER_ID, Optional.empty(), Optional.of("john@example.com"));
 
             when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(user);
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, null, "john@example.com", null)));
             when(categoryLabelResolver.resolveExpenseCategoryName(isNull())).thenReturn("Jedzenie");
             when(categoryLabelResolver.resolveRevenueCategoryName(isNull())).thenReturn("Wynagrodzenie");
 
@@ -202,10 +207,10 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
         @Test
         void shouldFormatNullValuesAsNotAvailable() {
             WeeklyFinanceDigestReportDto report = emptyReport();
-            UserDataResponse user = new UserDataResponse(USER_ID, Optional.of("john"), Optional.of("john@example.com"));
 
             when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(user);
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", "john@example.com", null)));
             when(categoryLabelResolver.resolveExpenseCategoryName(isNull())).thenReturn(null);
             when(categoryLabelResolver.resolveRevenueCategoryName(isNull())).thenReturn(null);
 
@@ -214,21 +219,37 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
             processor.sendWeeklyFinanceDigestEmail();
 
             verify(emailNotifier).send(any(), any(), captor.capture());
-            Map<String, String> placeholders = captor.getValue();
-            assertEquals("—", placeholders.get("weekStart"));
-            assertEquals("—", placeholders.get("expensesSum"));
-            assertEquals("—", placeholders.get("topExpenseCategory"));
-            assertEquals("—", placeholders.get("daysWithoutExpense"));
-            assertEquals("Nie", placeholders.get("piggyBankGoalCompleted"));
+            assertEquals(Map.ofEntries(
+                    Map.entry("username", "john"),
+                    Map.entry("weekStart", "—"),
+                    Map.entry("weekEnd", "—"),
+                    Map.entry("expensesSum", "—"),
+                    Map.entry("topExpenseCategory", "—"),
+                    Map.entry("revenuesSum", "—"),
+                    Map.entry("topRevenueCategory", "—"),
+                    Map.entry("remainingBudgetPercentage", "—"),
+                    Map.entry("savedMoney", "—"),
+                    Map.entry("daysWithoutExpense", "—"),
+                    Map.entry("highestExpenseAmount", "—"),
+                    Map.entry("highestExpenseCategory", "—"),
+                    Map.entry("highestExpenseDate", "—"),
+                    Map.entry("highestRevenueAmount", "—"),
+                    Map.entry("highestRevenueCategory", "—"),
+                    Map.entry("highestRevenueDate", "—"),
+                    Map.entry("piggyBankQuantity", "0"),
+                    Map.entry("piggyBankTotalDeposited", "—"),
+                    Map.entry("piggyBankProgressPercentage", "—"),
+                    Map.entry("piggyBankRemainingAmount", "—"),
+                    Map.entry("piggyBankGoalCompleted", "Nie")), captor.getValue());
         }
 
         @Test
         void shouldFormatGoalCompletedAsTakWhenTrue() {
             WeeklyFinanceDigestReportDto report = fullReport();
-            UserDataResponse user = new UserDataResponse(USER_ID, Optional.of("john"), Optional.of("john@example.com"));
 
             when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(user);
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", "john@example.com", null)));
             when(categoryLabelResolver.resolveExpenseCategoryName(isNull())).thenReturn("Jedzenie");
             when(categoryLabelResolver.resolveRevenueCategoryName(isNull())).thenReturn("Wynagrodzenie");
 
@@ -243,10 +264,10 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
         @Test
         void shouldFormatDatesUsingDdMmYyyyPattern() {
             WeeklyFinanceDigestReportDto report = fullReport();
-            UserDataResponse user = new UserDataResponse(USER_ID, Optional.of("john"), Optional.of("john@example.com"));
 
             when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(user);
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", "john@example.com", null)));
             when(categoryLabelResolver.resolveExpenseCategoryName(isNull())).thenReturn("Jedzenie");
             when(categoryLabelResolver.resolveRevenueCategoryName(isNull())).thenReturn("Wynagrodzenie");
 
@@ -262,10 +283,10 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
         @Test
         void shouldIncludePiggyBankQuantityAsPlainNumber() {
             WeeklyFinanceDigestReportDto report = fullReport();
-            UserDataResponse user = new UserDataResponse(USER_ID, Optional.of("john"), Optional.of("john@example.com"));
 
             when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(report));
-            when(authBackendClient.getUserData(USER_ID)).thenReturn(user);
+            when(authBackendClient.getUserSessions(List.of(USER_ID)))
+                    .thenReturn(List.of(new UserDataDto(USER_ID, "john", "john@example.com", null)));
             when(categoryLabelResolver.resolveExpenseCategoryName(isNull())).thenReturn("Jedzenie");
             when(categoryLabelResolver.resolveRevenueCategoryName(isNull())).thenReturn("Wynagrodzenie");
 
@@ -275,6 +296,16 @@ class WeeklyFinanceDigestReportEmailProcessorTest {
 
             verify(emailNotifier).send(any(), any(), captor.capture());
             assertEquals("2", captor.getValue().get("piggyBankQuantity"));
+        }
+
+        @Test
+        void shouldSkipReportWhenUserIsMissingFromUserSessions() {
+            when(financeBackendClient.getWeeklyFinanceDigestReports()).thenReturn(List.of(fullReport()));
+            when(authBackendClient.getUserSessions(List.of(USER_ID))).thenReturn(List.of());
+
+            processor.sendWeeklyFinanceDigestEmail();
+
+            verifyNoInteractions(emailNotifier, categoryLabelResolver);
         }
     }
 }

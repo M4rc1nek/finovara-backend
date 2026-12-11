@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -51,6 +52,7 @@ class AbstractActionNotificationEmailServiceTest {
     @Mock
     private NotificationEmailSettings notificationEmailSettings;
 
+    @InjectMocks
     private TestActionNotificationEmailService service;
 
     static class TestActionNotificationEmailService
@@ -77,13 +79,6 @@ class AbstractActionNotificationEmailServiceTest {
         @Override
         protected void handleActivity(Long userId, boolean enabled) {
         }
-    }
-
-    @BeforeEach
-    void setUp() {
-        service = new TestActionNotificationEmailService(
-                notificationEmailSettingsRepository, notificationEmailSettingsManager, authBackendClient,
-                additionalAuthorizationCodeResolver, outboxService);
     }
 
     @Nested

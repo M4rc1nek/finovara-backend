@@ -5,7 +5,6 @@ import com.finovara.contracts.mainaccount.notification.NotificationType;
 import com.finovara.notificationservice.consumer.notification.sharedaccount.invitation.UserSentSharedAccountInvitationConsumer;
 import com.finovara.notificationservice.notification.NotificationPersistenceService;
 import com.finovara.notificationservice.notification.dto.sharedaccount.invitation.UserSentSharedAccountInvitationDto;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,16 +30,11 @@ class UserSentSharedAccountInvitationConsumerTest {
     @InjectMocks
     private UserSentSharedAccountInvitationConsumer consumer;
 
-    @BeforeEach
-    void setUp() {
-        consumer = new UserSentSharedAccountInvitationConsumer(notificationPersistenceService);
-    }
-
     @Nested
     class Handle {
 
         @Test
-        void shouldSaveNotificationWhenInvitationRejected() {
+        void shouldSaveNotificationWhenInvitationIsSent() {
             Long userId = 1L;
             String inviteeUsername = "john.doe";
             UserSentSharedAccountInvitationEvent event =

@@ -1,28 +1,31 @@
 package com.finovara.notificationservice.notificationemail.settings.action.usernamechange.service;
 
-import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
-import com.finovara.contracts.outbox.OutboxService;
-import com.finovara.notificationservice.feignclient.AuthBackendClient;
-import com.finovara.notificationservice.notificationemail.dto.NotificationEmailDto;
-import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
-import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
-import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Optional;
-
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
+import com.finovara.contracts.outbox.OutboxService;
+import com.finovara.contracts.mainaccount.activity.event.settings.SettingsActivityEvent;
+import com.finovara.contracts.mainaccount.activity.model.SettingActivityStatus;
+import com.finovara.contracts.mainaccount.activity.model.SettingType;
+import com.finovara.notificationservice.feignclient.AuthBackendClient;
+import com.finovara.notificationservice.notificationemail.dto.NotificationEmailDto;
+import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
+import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
+import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
+import java.util.Optional;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class NotifyUsernameChangeServiceActionTest {
@@ -48,13 +51,8 @@ class NotifyUsernameChangeServiceActionTest {
     @Mock
     private NotificationEmailSettings notificationEmailSettings;
 
+    @InjectMocks
     private NotifyUsernameChangeServiceAction action;
-
-    @BeforeEach
-    void setUp() {
-        action = new NotifyUsernameChangeServiceAction(notificationEmailSettingsRepository, notificationEmailSettingsManager,
-                authBackendClient, outboxService, additionalAuthorizationCodeResolver);
-    }
 
     @Nested
     class ApplySetting {
@@ -104,22 +102,32 @@ class NotifyUsernameChangeServiceActionTest {
     class HandleActivity {
 
         @Test
-        void shouldSendKafkaEventWhenHandlingActivity() {
+        void shouldSendEnabledActivityEventToKafka() {
             action.handleActivity(USER_ID, true);
 
-            verify(outboxService).save(eq("NotificationSettings"), eq(USER_ID.toString()), eq("settings.changed"), any());
+            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
+            verify(outboxService).save(eq("NotificationSettings"), eq(USER_ID.toString()), eq("settings.changed"), eventCaptor.capture());
+            SettingsActivityEvent event = eventCaptor.getValue();
+            assertEquals(USER_ID, event.userId());
+            assertEquals(SettingType.NOTIFICATION_USERNAME_CHANGED, event.settingType());
+            assertEquals(SettingActivityStatus.ENABLED, event.status());
         }
 
         @Test
-        void shouldSendKafkaEventWhenDisabled() {
+        void shouldSendDisabledActivityEventToKafka() {
             action.handleActivity(USER_ID, false);
 
-            verify(outboxService).save(eq("NotificationSettings"), eq(USER_ID.toString()), eq("settings.changed"), any());
+            ArgumentCaptor<SettingsActivityEvent> eventCaptor = ArgumentCaptor.forClass(SettingsActivityEvent.class);
+            verify(outboxService).save(eq("NotificationSettings"), eq(USER_ID.toString()), eq("settings.changed"), eventCaptor.capture());
+            SettingsActivityEvent event = eventCaptor.getValue();
+            assertEquals(USER_ID, event.userId());
+            assertEquals(SettingType.NOTIFICATION_USERNAME_CHANGED, event.settingType());
+            assertEquals(SettingActivityStatus.DISABLED, event.status());
         }
     }
 
     @Nested
-    class SaveEmailNotificationIntegration {
+    class SaveEmailNotification {
 
         @Test
         void shouldApplySettingAndTriggerKafkaEventWhenSaving() {

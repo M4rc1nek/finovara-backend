@@ -31,7 +31,7 @@ class NotificationEmailSettingsManagerTest {
     private NotificationEmailSettingsManager manager;
 
     @Nested
-    class GetByUserId {
+    class FindByUserId {
 
         @Test
         void shouldReturnSettingsWhenUserIdExists() {

@@ -7,9 +7,10 @@ import com.finovara.notificationservice.notificationemail.dto.NotificationEmailD
 import com.finovara.notificationservice.notificationemail.model.NotificationEmailSettings;
 import com.finovara.notificationservice.notificationemail.settings.repository.NotificationEmailSettingsRepository;
 import com.finovara.notificationservice.util.notificationemail.NotificationEmailSettingsManager;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -45,42 +46,45 @@ class NotifyNewLoginServiceActionTest {
     @Mock
     private NotificationEmailSettings settings;
 
+    @InjectMocks
     private NotifyNewLoginServiceAction service;
 
-    @BeforeEach
-    void setUp() {
-        service = new NotifyNewLoginServiceAction(
-                notificationEmailSettingsRepository, settingsManager, authBackendClient, outboxService, authorizationCodeResolver);
+    @Nested
+    class GetEmailNotification {
+
+        @Test
+        void shouldReturnCurrentNewLoginSetting() {
+            when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+            when(settings.isNotifyOnNewLogin()).thenReturn(true);
+
+            NotificationEmailDto result = service.getEmailNotification(USER_ID);
+
+            assertTrue(result.enabled());
+        }
+
+        @Test
+        void shouldReturnDisabledSettingWhenOff() {
+            when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+            when(settings.isNotifyOnNewLogin()).thenReturn(false);
+
+            NotificationEmailDto result = service.getEmailNotification(USER_ID);
+
+            assertFalse(result.enabled());
+        }
     }
 
-    @Test
-    void shouldReturnCurrentNewLoginSetting() {
-        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
-        when(settings.isNotifyOnNewLogin()).thenReturn(true);
+    @Nested
+    class SaveEmailNotification {
 
-        NotificationEmailDto result = service.getEmailNotification(USER_ID);
+        @Test
+        void shouldSaveSettingAndPublishActivity() {
+            when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
 
-        assertTrue(result.enabled());
-    }
+            service.saveEmailNotification(USER_ID, new NotificationEmailDto(true, null));
 
-    @Test
-    void shouldSaveSettingAndPublishActivity() {
-        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
-
-        service.saveEmailNotification(USER_ID, new NotificationEmailDto(true, null));
-
-        verify(settings).setNotifyOnNewLogin(true);
-        verify(notificationEmailSettingsRepository).save(settings);
-        verify(outboxService).save(eq("NotificationSettings"), eq(USER_ID.toString()), eq("settings.changed"), any());
-    }
-
-    @Test
-    void shouldReturnDisabledSettingWhenOff() {
-        when(settingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
-        when(settings.isNotifyOnNewLogin()).thenReturn(false);
-
-        NotificationEmailDto result = service.getEmailNotification(USER_ID);
-
-        assertFalse(result.enabled());
+            verify(settings).setNotifyOnNewLogin(true);
+            verify(notificationEmailSettingsRepository).save(settings);
+            verify(outboxService).save(eq("NotificationSettings"), eq(USER_ID.toString()), eq("settings.changed"), any());
+        }
     }
 }
