@@ -9,13 +9,13 @@ import com.finovara.financeservice.expense.suggestions.dto.ExpenseSuggestionDto;
 import com.finovara.financeservice.internal.report.util.dto.ExpenseCategorySumDto;
 import com.finovara.financeservice.internal.report.util.dto.MonthlyExpenseTotalByCategoryDto;
 import com.finovara.financeservice.limit.dto.LimitSpendingDto;
-import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
@@ -166,15 +166,17 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     List<Long> findUserIdsWithActiveExpenses();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT e FROM Expense e WHERE e.userId IN :userIds AND e.deletedAt IS NULL ORDER BY e.userId, e.id")
     List<Expense> findAllActiveByUserIdInForUpdate(List<Long> userIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT e FROM Expense e WHERE e.id = :id AND e.userId = :userId AND e.deletedAt IS NOT NULL")
     Optional<Expense> findTrashedByIdAndUserIdForUpdate(Long id, Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT expense FROM Expense expense WHERE expense.id IN :ids AND expense.deletedAt IS NOT NULL ORDER BY expense.id")
-    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
     List<Expense> findAllByIdInAndDeletedAtIsNotNullForUpdate(List<Long> ids);
 }

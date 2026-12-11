@@ -14,13 +14,11 @@ import java.util.TimeZone;
 @EnableFeignClients
 @EnableCaching
 @EnableAspectJAutoProxy
-@SpringBootApplication(
-        exclude = {DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, LiquibaseAutoConfiguration.class},
+@SpringBootApplication(exclude = {DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, LiquibaseAutoConfiguration.class},
         scanBasePackages = {"com.finovara.reportservice", "com.finovara.contracts.cache", "com.finovara.contracts.logging"}
 )
 
 public class ReportServiceApplication {
-
     public static void main(String[] args) {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         SpringApplication.run(ReportServiceApplication.class, args);

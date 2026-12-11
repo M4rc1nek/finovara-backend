@@ -4,10 +4,12 @@ import com.finovara.authservice.sharedaccount.dto.ExpiredInvitationDto;
 import com.finovara.authservice.sharedaccount.dto.InvitationResponse;
 import com.finovara.authservice.sharedaccount.model.SharedAccountInvitation;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -20,6 +22,7 @@ public interface SharedAccountInvitationRepository extends JpaRepository<SharedA
     Optional<SharedAccountInvitation> findByIdAndInviteeUserId(Long id, Long inviteeUserId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT i FROM SharedAccountInvitation i WHERE i.id = :id AND i.inviteeUserId = :inviteeUserId")
     Optional<SharedAccountInvitation> findByIdAndInviteeUserIdForUpdate(Long id, Long inviteeUserId);
 
@@ -48,6 +51,7 @@ public interface SharedAccountInvitationRepository extends JpaRepository<SharedA
     List<SharedAccountInvitation> findByIds(List<Long> ids);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT i FROM SharedAccountInvitation i WHERE i.id IN :ids ORDER BY i.id")
     List<SharedAccountInvitation> findByIdsForUpdate(List<Long> ids);
 

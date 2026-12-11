@@ -22,6 +22,7 @@ public interface PiggyBankRepository extends JpaRepository<PiggyBank, Long> {
     boolean existsByIdAndUserIdAndDeletedAtIsNull(Long piggyBankId, Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT pb FROM PiggyBank pb WHERE pb.id = :piggyBankId AND pb.userId = :userId AND pb.deletedAt IS NULL")
     Optional<PiggyBank> findByIdAndUserIdForUpdate(Long piggyBankId, Long userId);
 
@@ -56,12 +57,13 @@ public interface PiggyBankRepository extends JpaRepository<PiggyBank, Long> {
     boolean existsByNameIgnoreCaseExcludingId(Long userId, String name, Long excludedId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT pb FROM PiggyBank pb WHERE pb.id = :id AND pb.userId = :userId AND pb.deletedAt IS NOT NULL")
     Optional<PiggyBank> findTrashedByIdAndUserIdForUpdate(Long id, Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "4000"))
     @Query("SELECT pb FROM PiggyBank pb WHERE pb.id IN :ids AND pb.deletedAt IS NOT NULL ORDER BY pb.id")
-    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
     List<PiggyBank> findAllByIdInAndDeletedAtIsNotNullForUpdate(List<Long> ids);
 
     @Query("""
