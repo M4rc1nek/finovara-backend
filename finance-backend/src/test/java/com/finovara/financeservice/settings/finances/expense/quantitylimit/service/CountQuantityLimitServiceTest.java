@@ -25,9 +25,16 @@ import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class CountQuantityLimitServiceTest {
@@ -77,7 +84,7 @@ class CountQuantityLimitServiceTest {
     class SaveCountQuantityLimit {
 
         @Test
-        void shouldEnableLimitSuccessfully() {
+        void shouldEnableLimitWhenInputIsValid() {
             when(expenseRepository.countExpensesByUserIdAndCreatedAtBetween(anyLong(), any(), any())).thenReturn(2L);
 
             CountQuantityLimitDto dto = new CountQuantityLimitDto(true, PeriodType.DAILY, 5, null);
@@ -92,7 +99,7 @@ class CountQuantityLimitServiceTest {
             assertEquals(SettingActivityStatus.ENABLED, eventCaptor.getValue().status());
         }
         @Test
-        void shouldThrowWhenLimitExceeded() {
+        void shouldThrowExceptionWhenLimitIsExceeded() {
             when(expenseRepository.countExpensesByUserIdAndCreatedAtBetween(anyLong(), any(), any())).thenReturn(5L);
 
             CountQuantityLimitDto dto = new CountQuantityLimitDto(true, PeriodType.DAILY, 3, null);
@@ -101,7 +108,7 @@ class CountQuantityLimitServiceTest {
         }
 
         @Test
-        void shouldDisableLimit() {
+        void shouldDisableLimitWhenLimitIsActive() {
             expenseSettings.setQuantityLimitEmergencyModeUsed(true);
 
             CountQuantityLimitDto dto = new CountQuantityLimitDto(false, PeriodType.DAILY, 5, null);
@@ -195,7 +202,7 @@ class CountQuantityLimitServiceTest {
     @Nested
     class GetCountQuantityLimit {
         @Test
-        void shouldReturnEnabledLimit() {
+        void shouldReturnEnabledLimitWhenLimitIsActive() {
             expenseSettings.setCountQuantityLimitEnabled(true);
             expenseSettings.setPeriodType(PeriodType.DAILY);
             expenseSettings.setNumberOfQuantityLimit(5);
@@ -208,7 +215,7 @@ class CountQuantityLimitServiceTest {
         }
 
         @Test
-        void shouldReturnDisabledLimit() {
+        void shouldReturnDisabledLimitWhenLimitIsInactive() {
             expenseSettings.setCountQuantityLimitEnabled(false);
             expenseSettings.setPeriodType(PeriodType.WEEKLY);
             expenseSettings.setNumberOfQuantityLimit(10);
