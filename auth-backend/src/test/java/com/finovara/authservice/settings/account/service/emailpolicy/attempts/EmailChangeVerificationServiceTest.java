@@ -44,7 +44,7 @@ class EmailChangeVerificationServiceTest {
     @Nested
     class GenerateCode {
         @Test
-        void shouldGenerateCode() {
+        void shouldGenerateCodeWhenRequestingEmailChangeVerification() {
             when(secretGenerator.generateSecureCode()).thenReturn(123456);
 
             int result = service.generateCode();
@@ -53,7 +53,7 @@ class EmailChangeVerificationServiceTest {
         }
 
         @Test
-        void shouldDelegateCodePersistenceToWriter() {
+        void shouldDelegateCodePersistenceToWriterWhenSavingVerificationCode() {
             when(properties.getCodeExpirationMinutes()).thenReturn(15);
 
             service.saveCode(1L, "new@example.com", 123456);
