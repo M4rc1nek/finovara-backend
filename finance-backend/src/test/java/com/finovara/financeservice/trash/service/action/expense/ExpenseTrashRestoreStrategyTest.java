@@ -33,7 +33,9 @@ import java.util.Optional;
 import static com.finovara.contracts.mainaccount.activity.model.TransactionType.WITHDRAWAL;
 import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.EXPENSE;
 import static com.finovara.financeservice.settings.piggybank.autopayments.model.PiggyBankAutomationMode.APPLY;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -81,12 +83,17 @@ class ExpenseTrashRestoreStrategyTest {
                 .entityId(EXPENSE_ID)
                 .userId(USER_ID)
                 .build();
-        when(expenseRepository.findTrashedByIdAndUserIdForUpdate(EXPENSE_ID, USER_ID))
-                .thenReturn(Optional.of(expense));
     }
 
     @Nested
     class Restore {
+
+        @BeforeEach
+        void setUp() {
+            when(expenseRepository.findTrashedByIdAndUserIdForUpdate(EXPENSE_ID, USER_ID))
+                    .thenReturn(Optional.of(expense));
+        }
+
         @Test
         void shouldRestoreExpenseAndReverseFinancialEffectsWhenFlagIsTrue() {
             when(limitManagerService.getActiveLimitsByUserId(USER_ID)).thenReturn(List.of());
@@ -141,6 +148,20 @@ class ExpenseTrashRestoreStrategyTest {
                     .thenReturn(Optional.empty());
 
             assertThrows(RequestedEntityNotFoundException.class, () -> strategy.restore(item));
+        }
+    }
+
+    @Nested
+    class Supports {
+
+        @Test
+        void shouldReturnTrueWhenEntityTypeIsExpense() {
+            assertTrue(strategy.supports(TrashEntityType.EXPENSE));
+        }
+
+        @Test
+        void shouldReturnFalseWhenEntityTypeIsNotExpense() {
+            assertFalse(strategy.supports(TrashEntityType.REVENUE));
         }
     }
 }
