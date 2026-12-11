@@ -3,13 +3,14 @@ package com.finovara.financeservice.util.transaction.piggybank.manager;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.financeservice.piggybank.model.PiggyBank;
 import com.finovara.financeservice.piggybank.repository.PiggyBankRepository;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -19,59 +20,140 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PiggyBankManagerServiceTest {
 
+    private static final Long PIGGY_BANK_ID = 1L;
+    private static final Long USER_ID = 100L;
+
     @Mock
     private PiggyBankRepository piggyBankRepository;
 
     @InjectMocks
     private PiggyBankManagerService piggyBankManagerService;
 
-    @Test
-    void shouldReturnPiggyBankWhenExistsForUser() {
-        Long piggyBankId = 1L;
-        Long userId = 100L;
-        PiggyBank piggyBank = new PiggyBank();
+    @Nested
+    class FindPiggyBankByUserId {
 
-        when(piggyBankRepository.findByIdAndUserId(piggyBankId, userId)).thenReturn(Optional.of(piggyBank));
+        @Test
+        void shouldReturnOptionalPiggyBankWhenRepositoryFindsIt() {
+            PiggyBank piggyBank = new PiggyBank();
+            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
 
-        PiggyBank result = piggyBankManagerService.getPiggyBankByUserIdOrThrow(piggyBankId, userId);
+            Optional<PiggyBank> result = piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID);
 
-        assertEquals(piggyBank, result);
+            assertEquals(Optional.of(piggyBank), result);
+            verify(piggyBankRepository).findByIdAndUserId(PIGGY_BANK_ID, USER_ID);
+        }
 
-        verify(piggyBankRepository).findByIdAndUserId(piggyBankId, userId);
+        @Test
+        void shouldReturnEmptyOptionalWhenPiggyBankDoesNotExist() {
+            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
+
+            Optional<PiggyBank> result = piggyBankManagerService.findPiggyBankByUserId(PIGGY_BANK_ID, USER_ID);
+
+            assertEquals(Optional.empty(), result);
+            verify(piggyBankRepository).findByIdAndUserId(PIGGY_BANK_ID, USER_ID);
+        }
     }
 
-    @Test
-    void shouldThrowExceptionWhenPiggyBankDoesNotExist() {
-        Long piggyBankId = 1L;
-        Long userId = 100L;
+    @Nested
+    class GetPiggyBankByUserIdOrThrow {
 
-        when(piggyBankRepository.findByIdAndUserId(piggyBankId, userId)).thenReturn(Optional.empty());
+        @Test
+        void shouldReturnPiggyBankWhenRepositoryFindsIt() {
+            PiggyBank piggyBank = new PiggyBank();
+            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
 
-        assertThrows(RequestedEntityNotFoundException.class, () -> piggyBankManagerService.getPiggyBankByUserIdOrThrow(piggyBankId, userId));
+            PiggyBank result = piggyBankManagerService.getPiggyBankByUserIdOrThrow(PIGGY_BANK_ID, USER_ID);
 
-        verify(piggyBankRepository).findByIdAndUserId(piggyBankId, userId);
+            assertEquals(piggyBank, result);
+            verify(piggyBankRepository).findByIdAndUserId(PIGGY_BANK_ID, USER_ID);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPiggyBankDoesNotExist() {
+            when(piggyBankRepository.findByIdAndUserId(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
+
+            assertThrows(RequestedEntityNotFoundException.class,
+                    () -> piggyBankManagerService.getPiggyBankByUserIdOrThrow(PIGGY_BANK_ID, USER_ID));
+
+            verify(piggyBankRepository).findByIdAndUserId(PIGGY_BANK_ID, USER_ID);
+        }
     }
 
-    @Test
-    void shouldCheckPiggyBankExistsWithoutLoadingIt() {
-        Long piggyBankId = 1L;
-        Long userId = 100L;
-        when(piggyBankRepository.existsByIdAndUserIdAndDeletedAtIsNull(piggyBankId, userId)).thenReturn(true);
+    @Nested
+    class CheckPiggyBankExistsOrThrow {
 
-        piggyBankManagerService.checkPiggyBankExistsOrThrow(piggyBankId, userId);
+        @Test
+        void shouldCompleteWithoutLoadingPiggyBankWhenItExists() {
+            when(piggyBankRepository.existsByIdAndUserIdAndDeletedAtIsNull(PIGGY_BANK_ID, USER_ID)).thenReturn(true);
 
-        verify(piggyBankRepository).existsByIdAndUserIdAndDeletedAtIsNull(piggyBankId, userId);
+            piggyBankManagerService.checkPiggyBankExistsOrThrow(PIGGY_BANK_ID, USER_ID);
+
+            verify(piggyBankRepository).existsByIdAndUserIdAndDeletedAtIsNull(PIGGY_BANK_ID, USER_ID);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPiggyBankDoesNotExistForExistenceCheck() {
+            when(piggyBankRepository.existsByIdAndUserIdAndDeletedAtIsNull(PIGGY_BANK_ID, USER_ID)).thenReturn(false);
+
+            assertThrows(RequestedEntityNotFoundException.class,
+                    () -> piggyBankManagerService.checkPiggyBankExistsOrThrow(PIGGY_BANK_ID, USER_ID));
+
+            verify(piggyBankRepository).existsByIdAndUserIdAndDeletedAtIsNull(PIGGY_BANK_ID, USER_ID);
+        }
     }
 
-    @Test
-    void shouldThrowWhenPiggyBankDoesNotExistForExistenceCheck() {
-        Long piggyBankId = 1L;
-        Long userId = 100L;
-        when(piggyBankRepository.existsByIdAndUserIdAndDeletedAtIsNull(piggyBankId, userId)).thenReturn(false);
+    @Nested
+    class GetPiggyBankForUpdateOrThrow {
 
-        assertThrows(RequestedEntityNotFoundException.class,
-                () -> piggyBankManagerService.checkPiggyBankExistsOrThrow(piggyBankId, userId));
+        @Test
+        void shouldReturnLockedPiggyBankWhenRepositoryFindsIt() {
+            PiggyBank piggyBank = new PiggyBank();
+            when(piggyBankRepository.findByIdAndUserIdForUpdate(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.of(piggyBank));
 
-        verify(piggyBankRepository).existsByIdAndUserIdAndDeletedAtIsNull(piggyBankId, userId);
+            PiggyBank result = piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_BANK_ID, USER_ID);
+
+            assertEquals(piggyBank, result);
+            verify(piggyBankRepository).findByIdAndUserIdForUpdate(PIGGY_BANK_ID, USER_ID);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenLockedPiggyBankDoesNotExist() {
+            when(piggyBankRepository.findByIdAndUserIdForUpdate(PIGGY_BANK_ID, USER_ID)).thenReturn(Optional.empty());
+
+            assertThrows(RequestedEntityNotFoundException.class,
+                    () -> piggyBankManagerService.getPiggyBankForUpdateOrThrow(PIGGY_BANK_ID, USER_ID));
+
+            verify(piggyBankRepository).findByIdAndUserIdForUpdate(PIGGY_BANK_ID, USER_ID);
+        }
+    }
+
+    @Nested
+    class GetPiggyBanksByUserId {
+
+        @Test
+        void shouldReturnPiggyBanksWhenUserOwnsThem() {
+            List<PiggyBank> piggyBanks = List.of(new PiggyBank());
+            when(piggyBankRepository.findAllByUserId(USER_ID)).thenReturn(piggyBanks);
+
+            List<PiggyBank> result = piggyBankManagerService.getPiggyBanksByUserId(USER_ID);
+
+            assertEquals(piggyBanks, result);
+            verify(piggyBankRepository).findAllByUserId(USER_ID);
+        }
+    }
+
+    @Nested
+    class GetPiggyBanksByUserIdWithSettings {
+
+        @Test
+        void shouldReturnPiggyBanksWithSettingsWhenUserOwnsThem() {
+            List<PiggyBank> piggyBanks = List.of(new PiggyBank());
+            when(piggyBankRepository.findAllByUserIdWithSettings(USER_ID)).thenReturn(piggyBanks);
+
+            List<PiggyBank> result = piggyBankManagerService.getPiggyBanksByUserIdWithSettings(USER_ID);
+
+            assertEquals(piggyBanks, result);
+            verify(piggyBankRepository).findAllByUserIdWithSettings(USER_ID);
+        }
     }
 }
