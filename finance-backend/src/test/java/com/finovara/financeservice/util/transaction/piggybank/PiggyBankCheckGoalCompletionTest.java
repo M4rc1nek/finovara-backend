@@ -1,8 +1,10 @@
 package com.finovara.financeservice.util.transaction.piggybank;
 
 import com.finovara.financeservice.piggybank.model.PiggyBank;
+import com.finovara.financeservice.sharedaccount.piggybank.model.SharedPiggyBank;
 import com.finovara.financeservice.util.transaction.piggybank.PiggyBankCheckGoalCompletion;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -20,36 +22,88 @@ class PiggyBankCheckGoalCompletionTest {
         piggyBank.setAmount(new BigDecimal("150.00"));
     }
 
-    @Test
-    void shouldReturnFalseWhenGoalAmountIsNull() {
-        piggyBank.setGoalAmount(null);
+    @Nested
+    class IsGoalCompleted {
 
-        boolean result = PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank);
+        @Test
+        void shouldReturnFalseWhenGoalAmountIsNull() {
+            piggyBank.setGoalAmount(null);
 
-        assertFalse(result);
+            boolean result = PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank);
+
+            assertFalse(result);
+        }
+
+        @Test
+        void shouldReturnFalseWhenAmountIsLessThanGoalAmount() {
+            piggyBank.setGoalAmount(new BigDecimal("200.00"));
+            boolean result = PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank);
+
+            assertFalse(result);
+        }
+
+        @Test
+        void shouldReturnTrueWhenAmountEqualsGoalAmount() {
+            piggyBank.setGoalAmount(new BigDecimal("150.00"));
+            boolean result = PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank);
+
+            assertTrue(result);
+        }
+
+        @Test
+        void shouldReturnTrueWhenAmountIsGreaterThanGoalAmount() {
+            piggyBank.setGoalAmount(new BigDecimal("100.00"));
+            boolean result = PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank);
+
+            assertTrue(result);
+        }
     }
 
-    @Test
-    void shouldReturnTrueWhenAmountIsLessThanGoalAmount() {
-        piggyBank.setGoalAmount(new BigDecimal("200.00"));
-        boolean result = PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank);
+    @Nested
+    class IsSharedPiggyBankGoalCompleted {
 
-        assertFalse(result);
-    }
+        @Test
+        void shouldReturnFalseWhenGoalAmountIsNull() {
+            SharedPiggyBank sharedPiggyBank = new SharedPiggyBank();
+            sharedPiggyBank.setAmount(new BigDecimal("150.00"));
+            sharedPiggyBank.setGoalAmount(null);
 
-    @Test
-    void shouldReturnTrueWhenAmountEqualsGoalAmount() {
-        piggyBank.setGoalAmount(new BigDecimal("150.00"));
-        boolean result = PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank);
+            boolean result = PiggyBankCheckGoalCompletion.isSharedPiggyBankGoalCompleted(sharedPiggyBank);
 
-        assertTrue(result);
-    }
+            assertFalse(result);
+        }
 
-    @Test
-    void shouldReturnTrueWhenAmountIsGreaterThanGoalAmount() {
-        piggyBank.setGoalAmount(new BigDecimal("100.00"));
-        boolean result = PiggyBankCheckGoalCompletion.isGoalCompleted(piggyBank);
+        @Test
+        void shouldReturnFalseWhenAmountIsLessThanGoalAmount() {
+            SharedPiggyBank sharedPiggyBank = new SharedPiggyBank();
+            sharedPiggyBank.setAmount(new BigDecimal("150.00"));
+            sharedPiggyBank.setGoalAmount(new BigDecimal("200.00"));
 
-        assertTrue(result);
+            boolean result = PiggyBankCheckGoalCompletion.isSharedPiggyBankGoalCompleted(sharedPiggyBank);
+
+            assertFalse(result);
+        }
+
+        @Test
+        void shouldReturnTrueWhenAmountEqualsGoalAmount() {
+            SharedPiggyBank sharedPiggyBank = new SharedPiggyBank();
+            sharedPiggyBank.setAmount(new BigDecimal("150.00"));
+            sharedPiggyBank.setGoalAmount(new BigDecimal("150.00"));
+
+            boolean result = PiggyBankCheckGoalCompletion.isSharedPiggyBankGoalCompleted(sharedPiggyBank);
+
+            assertTrue(result);
+        }
+
+        @Test
+        void shouldReturnTrueWhenAmountIsGreaterThanGoalAmount() {
+            SharedPiggyBank sharedPiggyBank = new SharedPiggyBank();
+            sharedPiggyBank.setAmount(new BigDecimal("150.00"));
+            sharedPiggyBank.setGoalAmount(new BigDecimal("100.00"));
+
+            boolean result = PiggyBankCheckGoalCompletion.isSharedPiggyBankGoalCompleted(sharedPiggyBank);
+
+            assertTrue(result);
+        }
     }
 }
