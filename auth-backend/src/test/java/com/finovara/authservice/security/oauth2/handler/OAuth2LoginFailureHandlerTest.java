@@ -20,7 +20,11 @@ import java.io.StringWriter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OAuth2LoginFailureHandlerTest {
@@ -47,7 +51,7 @@ class OAuth2LoginFailureHandlerTest {
     class JsonResponse {
 
         @Test
-        void shouldReturnUnauthorizedJsonResponse() throws Exception {
+        void shouldReturnUnauthorizedJsonResponseWhenAcceptRequestsJson() throws Exception {
             when(httpServletRequest.getRequestURI()).thenReturn("/test");
             when(httpServletRequest.getHeader("Accept")).thenReturn("application/json");
             when(authenticationException.getMessage()).thenReturn("error");
@@ -77,7 +81,7 @@ class OAuth2LoginFailureHandlerTest {
         }
 
         @Test
-        void shouldHandleNullExceptionMessage() throws Exception {
+        void shouldHandleNullExceptionMessageWhenWritingJsonResponse() throws Exception {
             when(httpServletRequest.getHeader("Accept")).thenReturn("application/json");
             when(authenticationException.getMessage()).thenReturn(null);
 
@@ -144,7 +148,7 @@ class OAuth2LoginFailureHandlerTest {
         }
 
         @Test
-        void shouldRemoveAuthorizationRequestOnFailure() throws Exception {
+        void shouldRemoveAuthorizationRequestOnFailureWhenRedirecting() throws Exception {
             when(httpServletRequest.getHeader("Accept")).thenReturn("text/html");
             when(authenticationException.getMessage()).thenReturn("error");
 
