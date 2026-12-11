@@ -30,7 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
@@ -155,7 +155,8 @@ class PasswordResetServiceTest {
 
         @Test
         void shouldThrowExceptionWhenDtoIsNull() {
-            assertThrows(NullPointerException.class, () -> passwordResetService.requestPasswordReset(null));
+            assertThatThrownBy(() -> passwordResetService.requestPasswordReset(null))
+                    .isInstanceOf(NullPointerException.class);
             verifyNoInteractions(userRepository, passwordResetVerificationService, verificationCodeEmailSender);
         }
 
@@ -164,7 +165,8 @@ class PasswordResetServiceTest {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.of(user));
             when(passwordResetVerificationService.generateCode()).thenThrow(new IllegalStateException("generation failed"));
 
-            assertThrows(IllegalStateException.class, () -> passwordResetService.requestPasswordReset(dto));
+            assertThatThrownBy(() -> passwordResetService.requestPasswordReset(dto))
+                    .isInstanceOf(IllegalStateException.class);
             verifyNoInteractions(verificationCodeEmailSender);
         }
 
@@ -177,14 +179,16 @@ class PasswordResetServiceTest {
                     .when(verificationCodeEmailSender)
                     .sendPasswordResetCode(user, EMAIL, GENERATED_CODE);
 
-            assertThrows(IllegalStateException.class, () -> passwordResetService.requestPasswordReset(dto));
+            assertThatThrownBy(() -> passwordResetService.requestPasswordReset(dto))
+                    .isInstanceOf(IllegalStateException.class);
         }
 
         @Test
         void shouldThrowExceptionWhenUserLookupFails() {
             when(userRepository.findUserByEmail(EMAIL)).thenThrow(new IllegalStateException("db error"));
 
-            assertThrows(IllegalStateException.class, () -> passwordResetService.requestPasswordReset(dto));
+            assertThatThrownBy(() -> passwordResetService.requestPasswordReset(dto))
+                    .isInstanceOf(IllegalStateException.class);
             verifyNoInteractions(passwordResetVerificationService, verificationCodeEmailSender);
         }
     }
@@ -277,13 +281,15 @@ class PasswordResetServiceTest {
         void shouldThrowExceptionWhenUserDoesNotExist() {
             when(userRepository.findUserByEmail(EMAIL)).thenReturn(Optional.empty());
 
-            assertThrows(RequestedEntityNotFoundException.class, () -> passwordResetService.confirmPasswordReset(dto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(dto, request))
+                    .isInstanceOf(RequestedEntityNotFoundException.class);
             verifyNoInteractions(credentialValidationService, passwordResetVerificationService, passwordUpdateService);
         }
 
         @Test
         void shouldThrowExceptionWhenDtoIsNull() {
-            assertThrows(NullPointerException.class, () -> passwordResetService.confirmPasswordReset(null, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(null, request))
+                    .isInstanceOf(NullPointerException.class);
             verifyNoInteractions(userRepository, credentialValidationService, passwordResetVerificationService, passwordUpdateService);
         }
 
@@ -296,7 +302,8 @@ class PasswordResetServiceTest {
                     .when(credentialValidationService)
                     .validateNewPassword("short", "short", CURRENT_PASSWORD_HASH);
 
-            assertThrows(IllegalArgumentException.class, () -> passwordResetService.confirmPasswordReset(invalidDto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(invalidDto, request))
+                    .isInstanceOf(IllegalArgumentException.class);
             verify(passwordResetVerificationService, never()).verifyCodeOrThrow(eq(EMAIL), eq(VERIFICATION_CODE));
             verify(passwordResetVerificationService, never()).removeCode(settings);
             verifyNoInteractions(passwordUpdateService);
@@ -311,7 +318,8 @@ class PasswordResetServiceTest {
                     .when(credentialValidationService)
                     .validateNewPassword(NEW_PASSWORD, DIFFERENT_CONFIRM_PASSWORD, CURRENT_PASSWORD_HASH);
 
-            assertThrows(IllegalArgumentException.class, () -> passwordResetService.confirmPasswordReset(mismatchedDto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(mismatchedDto, request))
+                    .isInstanceOf(IllegalArgumentException.class);
             verifyNoInteractions(passwordResetVerificationService, passwordUpdateService);
         }
 
@@ -323,7 +331,8 @@ class PasswordResetServiceTest {
                     .when(passwordResetVerificationService)
                     .verifyCodeOrThrow(EMAIL, VERIFICATION_CODE);
 
-            assertThrows(IllegalStateException.class, () -> passwordResetService.confirmPasswordReset(dto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(dto, request))
+                    .isInstanceOf(IllegalStateException.class);
             verify(passwordResetVerificationService, never()).getCurrentAttempts(EMAIL);
             verify(passwordResetVerificationService, never()).removeCode(settings);
             verifyNoInteractions(passwordUpdateService);
@@ -341,8 +350,8 @@ class PasswordResetServiceTest {
             when(passwordResetVerificationService.verifyCodeOrThrow(EMAIL, VERIFICATION_CODE))
                     .thenReturn(new VerificationCodeData(VERIFICATION_CODE, null));
 
-            assertThrows(VerificationCodeAlreadyUsedException.class,
-                    () -> passwordResetService.confirmPasswordReset(dto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(dto, request))
+                    .isInstanceOf(VerificationCodeAlreadyUsedException.class);
 
             verify(passwordResetVerificationService, never()).removeCode(settings);
             verify(passwordUpdateService).prepare(1L, NEW_PASSWORD, request);
@@ -357,7 +366,8 @@ class PasswordResetServiceTest {
                     .when(passwordResetVerificationService)
                     .verifyCodeOrThrow(eq(EMAIL), isNull());
 
-            assertThrows(IllegalStateException.class, () -> passwordResetService.confirmPasswordReset(nullCodeDto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(nullCodeDto, request))
+                    .isInstanceOf(IllegalStateException.class);
             verifyNoInteractions(passwordUpdateService);
         }
 
@@ -367,7 +377,8 @@ class PasswordResetServiceTest {
             when(user.getPassword()).thenReturn(CURRENT_PASSWORD_HASH);
             when(passwordResetVerificationService.getCurrentAttempts(EMAIL)).thenThrow(new IllegalStateException("attempts error"));
 
-            assertThrows(IllegalStateException.class, () -> passwordResetService.confirmPasswordReset(dto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(dto, request))
+                    .isInstanceOf(IllegalStateException.class);
             verify(passwordResetVerificationService, never()).removeCode(settings);
             verifyNoInteractions(passwordUpdateService);
         }
@@ -385,7 +396,8 @@ class PasswordResetServiceTest {
                     .when(passwordResetVerificationService)
                     .removeCode(settings);
 
-            assertThrows(IllegalStateException.class, () -> passwordResetService.confirmPasswordReset(dto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(dto, request))
+                    .isInstanceOf(IllegalStateException.class);
             verify(passwordUpdateService).prepare(1L, NEW_PASSWORD, request);
         }
 
@@ -401,7 +413,8 @@ class PasswordResetServiceTest {
             doThrow(new IllegalStateException("update failed"))
                     .when(passwordUpdateWriter).update(preparedUpdate);
 
-            assertThrows(IllegalStateException.class, () -> passwordResetService.confirmPasswordReset(dto, request));
+            assertThatThrownBy(() -> passwordResetService.confirmPasswordReset(dto, request))
+                    .isInstanceOf(IllegalStateException.class);
         }
     }
 }
