@@ -3,9 +3,12 @@ package com.finovara.authservice.util.profile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@ExtendWith(MockitoExtension.class)
 class ProfileImageUrlBuilderTest {
 
     @Nested
@@ -37,14 +40,14 @@ class ProfileImageUrlBuilderTest {
         }
 
         @Test
-        void shouldReturnUnchangedHttpUrl() {
+        void shouldReturnUnchangedHttpUrlWhenPathIsExternal() {
             String result = ProfileImageUrlBuilder.buildProfileImageUrl(httpPath);
 
             assertThat(result).isEqualTo(httpPath);
         }
 
         @Test
-        void shouldReturnUnchangedHttpsUrl() {
+        void shouldReturnUnchangedHttpsUrlWhenPathIsExternal() {
             String result = ProfileImageUrlBuilder.buildProfileImageUrl(httpsPath);
 
             assertThat(result).isEqualTo(httpsPath);
@@ -64,7 +67,7 @@ class ProfileImageUrlBuilderTest {
         }
 
         @Test
-        void shouldBuildDefaultProfileImageUrlFromPath() {
+        void shouldBuildDefaultProfileImageUrlFromPathWhenUsingDefaultImage() {
             String result = ProfileImageUrlBuilder.buildProfileImageUrl(defaultImagePath);
 
             assertThat(result)
@@ -72,7 +75,7 @@ class ProfileImageUrlBuilderTest {
         }
 
         @Test
-        void shouldBuildDefaultProfileImageUrlFromFilename() {
+        void shouldBuildDefaultProfileImageUrlFromFilenameWhenUsingDefaultImage() {
             String result = ProfileImageUrlBuilder.buildProfileImageUrl(defaultImageFilename);
 
             assertThat(result)
@@ -95,7 +98,7 @@ class ProfileImageUrlBuilderTest {
         }
 
         @Test
-        void shouldBuildRegularProfileImageUrlFromUnixPath() {
+        void shouldBuildRegularProfileImageUrlFromUnixPathWhenUsingCustomImage() {
             String result = ProfileImageUrlBuilder.buildProfileImageUrl(unixPath);
 
             assertThat(result)
@@ -103,7 +106,7 @@ class ProfileImageUrlBuilderTest {
         }
 
         @Test
-        void shouldBuildRegularProfileImageUrlFromWindowsPath() {
+        void shouldBuildRegularProfileImageUrlFromWindowsPathWhenUsingCustomImage() {
             String result = ProfileImageUrlBuilder.buildProfileImageUrl(windowsPath);
 
             assertThat(result)
@@ -111,7 +114,7 @@ class ProfileImageUrlBuilderTest {
         }
 
         @Test
-        void shouldBuildRegularProfileImageUrlFromFilename() {
+        void shouldBuildRegularProfileImageUrlFromFilenameWhenUsingCustomImage() {
             String result = ProfileImageUrlBuilder.buildProfileImageUrl(filename);
 
             assertThat(result)
