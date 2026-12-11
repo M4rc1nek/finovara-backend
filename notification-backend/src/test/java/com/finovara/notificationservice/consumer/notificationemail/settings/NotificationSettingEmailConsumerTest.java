@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -56,15 +57,8 @@ class NotificationSettingEmailConsumerTest {
     @Mock
     private UserAccountDeletedEvent userAccountDeletedEvent;
 
+    @InjectMocks
     private NotificationSettingEmailConsumer consumer;
-
-    @BeforeEach
-    void setUp() {
-        consumer = new NotificationSettingEmailConsumer(
-                notificationEmailSettingsManager,
-                notificationEmailSettingsService,
-                emailNotifier);
-    }
 
     @Nested
     class HandleUserCreated {
@@ -85,11 +79,11 @@ class NotificationSettingEmailConsumerTest {
         @BeforeEach
         void setUp() {
             when(sendEmailEvent.userId()).thenReturn(USER_ID);
-            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
         }
 
         @Test
         void shouldSendEmailWhenEmailChangedNotificationEnabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.EMAIL_CHANGED);
@@ -103,6 +97,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldNotSendEmailWhenEmailChangedNotificationDisabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.EMAIL_CHANGED);
             when(settings.isNotifyOnEmailChange()).thenReturn(false);
 
@@ -113,6 +108,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldSendEmailWhenPasswordChangedNotificationEnabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.PASSWORD_CHANGED);
@@ -126,6 +122,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldNotSendEmailWhenPasswordChangedNotificationDisabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.PASSWORD_CHANGED);
             when(settings.isNotifyOnPasswordChange()).thenReturn(false);
 
@@ -136,6 +133,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldSendEmailWhenUsernameChangedNotificationEnabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.USERNAME_CHANGED);
@@ -149,6 +147,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldNotSendEmailWhenUsernameChangedNotificationDisabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.USERNAME_CHANGED);
             when(settings.isNotifyOnUsernameChange()).thenReturn(false);
 
@@ -159,6 +158,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldSendEmailWhenAccountDeletedNotificationEnabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.ACCOUNT_DELETED);
@@ -172,6 +172,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldNotSendEmailWhenAccountDeletedNotificationDisabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.ACCOUNT_DELETED);
             when(settings.isNotifyOnAccountDeleted()).thenReturn(false);
 
@@ -182,6 +183,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldSendEmailWhenWalletLowBalanceNotificationEnabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.WALLET_LOW_BALANCE);
@@ -195,6 +197,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldNotSendEmailWhenWalletLowBalanceNotificationDisabled() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.WALLET_LOW_BALANCE);
             when(settings.isNotifyOnWalletLowBalance()).thenReturn(false);
 
@@ -205,6 +208,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldAlwaysSendEmailWhenLargeExpenseDetectedRegardlessOfSettings() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.SHARED_ACCOUNT_LARGE_EXPENSE_DETECTED);
@@ -217,6 +221,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldAlwaysSendEmailWhenPiggyBankGoalAchievedRegardlessOfSettings() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.SHARED_ACCOUNT_PIGGY_BANK_GOAL_ACHIEVED);
@@ -229,8 +234,6 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldNotSendEmailWhenSettingsNotFoundForUser() {
-            when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.EMAIL_CHANGED);
-
             consumer.sendEmail(sendEmailEvent);
 
             verify(emailNotifier, never()).send(any(), any(), any());
@@ -238,6 +241,7 @@ class NotificationSettingEmailConsumerTest {
 
         @Test
         void shouldMergeUsernameAndEmailIntoPlaceholdersWhenAbsent() {
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.EMAIL_CHANGED);
@@ -257,6 +261,8 @@ class NotificationSettingEmailConsumerTest {
         void shouldNotOverrideExistingPlaceholdersWithDefaults() {
             Map<String, String> existingPlaceholders = new HashMap<>();
             existingPlaceholders.put("username", "custom-username");
+            existingPlaceholders.put("email", "custom@example.com");
+            when(notificationEmailSettingsManager.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
             when(sendEmailEvent.email()).thenReturn(RECIPIENT_EMAIL);
             when(sendEmailEvent.username()).thenReturn(USERNAME);
             when(sendEmailEvent.eventType()).thenReturn(ActionEmailEventType.EMAIL_CHANGED);
@@ -269,6 +275,8 @@ class NotificationSettingEmailConsumerTest {
 
             verify(emailNotifier).send(any(), eq(RECIPIENT_EMAIL), captor.capture());
             assertEquals("custom-username", captor.getValue().get("username"));
+            assertEquals("custom@example.com", captor.getValue().get("email"));
+            assertEquals(Map.of("username", "custom-username", "email", "custom@example.com"), existingPlaceholders);
         }
     }
 
