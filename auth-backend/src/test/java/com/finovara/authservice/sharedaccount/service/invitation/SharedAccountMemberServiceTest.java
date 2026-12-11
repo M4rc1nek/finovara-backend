@@ -45,7 +45,7 @@ class SharedAccountMemberServiceTest {
     @Nested
     class CreateOwnerAndMember {
         @Test
-        void shouldCreateOwnerAndMemberAndMarkBothUsersAsSharedAccountMembers() {
+        void shouldCreateOwnerAndMemberAndMarkBothUsersAsSharedAccountMembersWhenAcceptingInvitation() {
             User owner = User.builder().id(1L).build();
             User member = User.builder().id(2L).build();
             when(userManagerService.getUsersByIds(List.of(1L, 2L))).thenReturn(List.of(owner, member));
