@@ -17,8 +17,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -49,7 +51,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -61,7 +63,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -75,9 +77,9 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).rule()).isEqualTo(RiskRule.REPEAT_CHANGE);
-            assertThat(result.get(0).points()).isEqualTo(15);
+            assertEquals(1, result.size());
+            assertEquals(RiskRule.REPEAT_CHANGE, result.get(0).rule());
+            assertEquals(15, result.get(0).points());
         }
 
         @Test
@@ -90,7 +92,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -102,7 +104,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -116,7 +118,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -130,8 +132,8 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).rule()).isEqualTo(RiskRule.REPEAT_CHANGE);
+            assertEquals(1, result.size());
+            assertEquals(RiskRule.REPEAT_CHANGE, result.get(0).rule());
         }
 
         @Test
@@ -145,7 +147,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).anyMatch(r -> r.rule() == RiskRule.REPEAT_CHANGE);
+            assertTrue(result.stream().anyMatch(rule -> rule.rule() == RiskRule.REPEAT_CHANGE));
         }
 
         @Test
@@ -159,7 +161,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).anyMatch(r -> r.rule() == RiskRule.REPEAT_CHANGE);
+            assertTrue(result.stream().anyMatch(rule -> rule.rule() == RiskRule.REPEAT_CHANGE));
         }
 
         @Test
@@ -175,9 +177,9 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).rule()).isEqualTo(RiskRule.IDENTITY_REPAINT);
-            assertThat(result.get(0).points()).isEqualTo(25);
+            assertEquals(1, result.size());
+            assertEquals(RiskRule.IDENTITY_REPAINT, result.get(0).rule());
+            assertEquals(25, result.get(0).points());
         }
 
         @Test
@@ -193,7 +195,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).anyMatch(r -> r.rule() == RiskRule.IDENTITY_REPAINT);
+            assertTrue(result.stream().anyMatch(rule -> rule.rule() == RiskRule.IDENTITY_REPAINT));
         }
 
         @Test
@@ -205,7 +207,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -218,7 +220,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -232,7 +234,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -247,7 +249,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -263,9 +265,9 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).rule()).isEqualTo(RiskRule.NEW_ACCOUNT_MANY_CHANGES);
-            assertThat(result.get(0).points()).isEqualTo(30);
+            assertEquals(1, result.size());
+            assertEquals(RiskRule.NEW_ACCOUNT_MANY_CHANGES, result.get(0).rule());
+            assertEquals(30, result.get(0).points());
         }
 
         @Test
@@ -281,7 +283,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).anyMatch(r -> r.rule() == RiskRule.NEW_ACCOUNT_MANY_CHANGES);
+            assertTrue(result.stream().anyMatch(rule -> rule.rule() == RiskRule.NEW_ACCOUNT_MANY_CHANGES));
         }
 
         @Test
@@ -293,7 +295,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -306,7 +308,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -321,7 +323,7 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -343,9 +345,10 @@ class AccountChangeRiskServiceTest {
 
             List<TriggeredRule> result = accountChangeRiskService.evaluate(context);
 
-            assertThat(result).hasSize(3);
-            assertThat(result).extracting(TriggeredRule::rule)
-                    .containsExactlyInAnyOrder(RiskRule.REPEAT_CHANGE, RiskRule.IDENTITY_REPAINT, RiskRule.NEW_ACCOUNT_MANY_CHANGES);
+            assertEquals(3, result.size());
+            assertEquals(
+                    Set.of(RiskRule.REPEAT_CHANGE, RiskRule.IDENTITY_REPAINT, RiskRule.NEW_ACCOUNT_MANY_CHANGES),
+                    result.stream().map(TriggeredRule::rule).collect(java.util.stream.Collectors.toSet()));
         }
     }
 }
