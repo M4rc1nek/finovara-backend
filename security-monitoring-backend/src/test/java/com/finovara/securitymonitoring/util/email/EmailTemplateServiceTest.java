@@ -1,22 +1,40 @@
 package com.finovara.securitymonitoring.util.email;
+
 import com.finovara.contracts.exception.serviceunavailable.ServiceUnavailableException;
-import jakarta.mail.Session;
 import jakarta.mail.Address;
 import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
-import org.springframework.mail.javamail.JavaMailSender;
+import jakarta.mail.internet.MimeMultipart;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mail.javamail.JavaMailSender;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Properties;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
+@ExtendWith(MockitoExtension.class)
 class EmailTemplateServiceTest {
 
     private static final String SENDER_ADDRESS = "no-reply@finovara.com";
@@ -24,23 +42,23 @@ class EmailTemplateServiceTest {
     private static final String SUBJECT = "Test subject";
     private static final String TEMPLATE_PATH = "email/security-authorization-code.html";
 
+    @Mock
     private JavaMailSender javaMailSender;
+
+    @InjectMocks
     private EmailTemplateService service;
+
     private MimeMessage mimeMessage;
+
+    @BeforeEach
+    void setUp() {
+        mimeMessage = new MimeMessage(Session.getInstance(new Properties()));
+        setField(service, "senderAddress", SENDER_ADDRESS);
+        when(javaMailSender.createMimeMessage()).thenReturn(mimeMessage);
+    }
 
     @Nested
     class SendEmail {
-
-        @BeforeEach
-        void setUp() {
-            javaMailSender = mock(JavaMailSender.class);
-            mimeMessage = new MimeMessage(Session.getInstance(new Properties()));
-            service = new EmailTemplateService(javaMailSender);
-
-            ReflectionTestUtils.setField(service, "senderAddress", SENDER_ADDRESS);
-
-            when(javaMailSender.createMimeMessage()).thenReturn(mimeMessage);
-        }
 
         @Test
         void shouldSendEmailWhenTemplateExists() {
@@ -57,6 +75,10 @@ class EmailTemplateServiceTest {
             service.sendEmail(RECIPIENT_EMAIL, SUBJECT, TEMPLATE_PATH, placeholders);
 
             verify(javaMailSender).send(mimeMessage);
+            MimeMultipart content = (MimeMultipart) assertDoesNotThrow(mimeMessage::getContent);
+            String html = assertDoesNotThrow(() -> findHtmlBody(content));
+            assertTrue(html.contains("123456"));
+            assertFalse(html.contains("{code}"));
         }
 
         @Test
@@ -164,5 +186,19 @@ class EmailTemplateServiceTest {
             verify(javaMailSender).createMimeMessage();
             verify(javaMailSender, never()).send(mimeMessage);
         }
+    }
+
+    private String findHtmlBody(MimeMultipart multipart) throws IOException, MessagingException {
+        for (int index = 0; index < multipart.getCount(); index++) {
+            MimeBodyPart bodyPart = (MimeBodyPart) multipart.getBodyPart(index);
+            Object content = bodyPart.getContent();
+            if (content instanceof String html) {
+                return html;
+            }
+            if (content instanceof MimeMultipart nestedMultipart) {
+                return findHtmlBody(nestedMultipart);
+            }
+        }
+        throw new MessagingException("HTML body not found");
     }
 }
