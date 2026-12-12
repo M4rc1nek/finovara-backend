@@ -12,6 +12,7 @@ import com.finovara.securitymonitoring.util.email.EmailTemplateService;
 import com.finovara.securitymonitoring.util.riskoperation.RiskOperationManager;
 import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -21,17 +22,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -69,133 +72,204 @@ class RiskChallengeServiceTest {
         setField(service, "secureCodeExpiresMinutes", 10);
     }
 
-    @Test
-    void shouldPersistEmailCodeBeforeSendingEmail() {
-        when(operation.getId()).thenReturn(OPERATION_ID);
-        when(operation.getUserId()).thenReturn(USER_ID);
+    @Nested
+    class GenerateAndSendEmailCode {
 
-        service.generateAndSendEmailCode(operation, EMAIL);
+        @Test
+        void shouldPersistEmailCodeBeforeSendingEmailWhenOperationIsRequested() {
+            when(operation.getId()).thenReturn(OPERATION_ID);
+            when(operation.getUserId()).thenReturn(USER_ID);
 
-        InOrder inOrder = inOrder(riskChallengeWriter, emailTemplateService);
-        inOrder.verify(riskChallengeWriter).saveEmailCode(eq(OPERATION_ID), anyString(), any(LocalDateTime.class));
-        inOrder.verify(emailTemplateService).sendEmail(eq(EMAIL), eq("Kod autoryzacyjny Finovara"),
-                eq("/email/security-authorization-code.html"), any(Map.class));
-        verifyNoInteractions(authBackendClient);
+            service.generateAndSendEmailCode(operation, EMAIL);
+
+            InOrder inOrder = inOrder(riskChallengeWriter, emailTemplateService);
+            inOrder.verify(riskChallengeWriter).saveEmailCode(eq(OPERATION_ID), anyString(), any(LocalDateTime.class));
+            inOrder.verify(emailTemplateService).sendEmail(eq(EMAIL), eq("Kod autoryzacyjny Finovara"),
+                    eq("/email/security-authorization-code.html"), anyMap());
+            verifyNoInteractions(authBackendClient);
+        }
+
+        @Test
+        void shouldGenerateSixDigitCodeWhenEmailCodeIsRequested() {
+            when(operation.getId()).thenReturn(OPERATION_ID);
+            when(operation.getUserId()).thenReturn(USER_ID);
+
+            LocalDateTime before = LocalDateTime.now().plusMinutes(10);
+            service.generateAndSendEmailCode(operation, EMAIL);
+            LocalDateTime after = LocalDateTime.now().plusMinutes(10);
+
+            ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+            ArgumentCaptor<LocalDateTime> expiry = ArgumentCaptor.forClass(LocalDateTime.class);
+            verify(riskChallengeWriter).saveEmailCode(eq(OPERATION_ID), code.capture(), expiry.capture());
+            assertTrue(code.getValue().matches("\\d{6}"));
+            assertFalse(expiry.getValue().isBefore(before) || expiry.getValue().isAfter(after));
+        }
     }
 
-    @Test
-    void shouldVerifyPasswordOutsideWriterAndThenPersistConfirmation() {
-        when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
-        when(operation.requiresPassword()).thenReturn(true);
-        when(operation.getUserId()).thenReturn(USER_ID);
-        ChallengeConfirmationResponse expected = new ChallengeConfirmationResponse(OPERATION_ID, true);
-        when(riskChallengeWriter.confirmPassword(OPERATION_ID)).thenReturn(expected);
+    @Nested
+    class ConfirmPassword {
 
-        ChallengeConfirmationResponse actual = service.confirmPassword(OPERATION_ID, PASSWORD);
+        @Test
+        void shouldVerifyPasswordBeforePersistingConfirmationWhenChallengeRequiresIt() {
+            when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
+            when(operation.requiresPassword()).thenReturn(true);
+            when(operation.getUserId()).thenReturn(USER_ID);
+            ChallengeConfirmationResponse expected = new ChallengeConfirmationResponse(OPERATION_ID, true);
+            when(riskChallengeWriter.confirmPassword(OPERATION_ID)).thenReturn(expected);
 
-        assertEquals(expected, actual);
-        InOrder inOrder = inOrder(authBackendClient, riskChallengeWriter);
-        inOrder.verify(authBackendClient).verifyPassword(USER_ID, new ConfirmPasswordDto(PASSWORD));
-        inOrder.verify(riskChallengeWriter).confirmPassword(OPERATION_ID);
+            ChallengeConfirmationResponse actual = service.confirmPassword(OPERATION_ID, PASSWORD);
+
+            assertEquals(expected, actual);
+            InOrder inOrder = inOrder(authBackendClient, riskChallengeWriter);
+            inOrder.verify(authBackendClient).verifyPassword(USER_ID, new ConfirmPasswordDto(PASSWORD));
+            inOrder.verify(riskChallengeWriter).confirmPassword(OPERATION_ID);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPasswordChallengeIsNotRequired() {
+            when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
+            when(operation.requiresPassword()).thenReturn(false);
+
+            assertThrows(RiskOperationStateException.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+
+            verifyNoInteractions(authBackendClient, riskChallengeWriter);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPasswordIsUnauthorized() {
+            when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
+            when(operation.requiresPassword()).thenReturn(true);
+            when(operation.getUserId()).thenReturn(USER_ID);
+            doThrow(unauthorizedException).when(authBackendClient).verifyPassword(eq(USER_ID), any(ConfirmPasswordDto.class));
+
+            assertThrows(InvalidChallengeException.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+
+            verify(riskChallengeWriter, never()).confirmPassword(OPERATION_ID);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPasswordIsForbidden() {
+            FeignException.Forbidden forbiddenException = mock(FeignException.Forbidden.class);
+            when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
+            when(operation.requiresPassword()).thenReturn(true);
+            when(operation.getUserId()).thenReturn(USER_ID);
+            doThrow(forbiddenException).when(authBackendClient).verifyPassword(eq(USER_ID), any(ConfirmPasswordDto.class));
+
+            assertThrows(InvalidChallengeException.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+
+            verify(riskChallengeWriter, never()).confirmPassword(OPERATION_ID);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenAuthBackendFailureIsNotAnAuthorizationError() {
+            FeignException.InternalServerError serverError = mock(FeignException.InternalServerError.class);
+            when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
+            when(operation.requiresPassword()).thenReturn(true);
+            when(operation.getUserId()).thenReturn(USER_ID);
+            doThrow(serverError).when(authBackendClient).verifyPassword(eq(USER_ID), any(ConfirmPasswordDto.class));
+
+            assertThrows(FeignException.InternalServerError.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+
+            verify(riskChallengeWriter, never()).confirmPassword(OPERATION_ID);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenOperationDoesNotExistBeforeCallingAuth() {
+            when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.empty());
+
+            assertThrows(RequestedEntityNotFoundException.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+
+            verifyNoInteractions(authBackendClient, riskChallengeWriter);
+        }
     }
 
-    @Test
-    void shouldRejectPasswordChallengeBeforeCallingAuthWhenNotRequired() {
-        when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
-        when(operation.requiresPassword()).thenReturn(false);
+    @Nested
+    class ConfirmEmailCode {
 
-        assertThrows(RiskOperationStateException.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+        @Test
+        void shouldConfirmEmailCodeWhenChallengeIsLocked() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresEmailCode()).thenReturn(true);
+            when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
+            when(operation.getEmailCode()).thenReturn("123456");
+            when(operation.getId()).thenReturn(OPERATION_ID);
+            when(operation.isFullyVerified()).thenReturn(true);
 
-        verifyNoInteractions(authBackendClient, riskChallengeWriter);
-    }
+            assertEquals(new ChallengeConfirmationResponse(OPERATION_ID, true), service.confirmEmailCode(OPERATION_ID, "123456"));
 
-    @Test
-    void shouldNotPersistConfirmationWhenPasswordIsUnauthorized() {
-        when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
-        when(operation.requiresPassword()).thenReturn(true);
-        when(operation.getUserId()).thenReturn(USER_ID);
-        doThrow(unauthorizedException).when(authBackendClient).verifyPassword(eq(USER_ID), any(ConfirmPasswordDto.class));
+            verify(operation).setEmailCodeConfirmed(true);
+            verify(riskOperationRepository).save(operation);
+            verify(riskChallengeWriter, never()).confirmPassword(OPERATION_ID);
+        }
 
-        assertThrows(InvalidChallengeException.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+        @Test
+        void shouldThrowExceptionWhenEmailCodeChallengeIsNoLongerRequired() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresEmailCode()).thenReturn(false);
 
-        verify(riskChallengeWriter, never()).confirmPassword(OPERATION_ID);
-    }
+            assertThrows(RiskOperationStateException.class, () -> service.confirmEmailCode(OPERATION_ID, "123456"));
 
-    @Test
-    void shouldPropagateAuthBackendFailureOtherThanInvalidCredentials() {
-        FeignException.InternalServerError serverError = org.mockito.Mockito.mock(FeignException.InternalServerError.class);
-        when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.of(operation));
-        when(operation.requiresPassword()).thenReturn(true);
-        when(operation.getUserId()).thenReturn(USER_ID);
-        doThrow(serverError).when(authBackendClient).verifyPassword(eq(USER_ID), any(ConfirmPasswordDto.class));
+            verify(riskOperationRepository, never()).save(any(RiskOperation.class));
+        }
 
-        assertThrows(FeignException.InternalServerError.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+        @Test
+        void shouldThrowExceptionWhenEmailCodeHasExpired() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresEmailCode()).thenReturn(true);
+            when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().minusSeconds(1));
 
-        verify(riskChallengeWriter, never()).confirmPassword(OPERATION_ID);
-    }
+            assertThrows(InvalidChallengeException.class, () -> service.confirmEmailCode(OPERATION_ID, "123456"));
 
-    @Test
-    void shouldFailWhenOperationDoesNotExistBeforeCallingAuth() {
-        when(riskOperationRepository.findById(OPERATION_ID)).thenReturn(Optional.empty());
+            verify(operation, never()).getEmailCode();
+            verify(riskOperationRepository, never()).save(any(RiskOperation.class));
+        }
 
-        assertThrows(RequestedEntityNotFoundException.class, () -> service.confirmPassword(OPERATION_ID, PASSWORD));
+        @Test
+        void shouldThrowExceptionWhenEmailCodeExpiryIsNull() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresEmailCode()).thenReturn(true);
+            when(operation.getEmailCodeExpiresAt()).thenReturn(null);
 
-        verifyNoInteractions(authBackendClient, riskChallengeWriter);
-    }
+            assertThrows(InvalidChallengeException.class, () -> service.confirmEmailCode(OPERATION_ID, "123456"));
 
-    @Test
-    void shouldConfirmEmailCodeOnLockedOperation() {
-        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
-        when(operation.requiresEmailCode()).thenReturn(true);
-        when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
-        when(operation.getEmailCode()).thenReturn("123456");
-        when(operation.getId()).thenReturn(OPERATION_ID);
-        when(operation.isFullyVerified()).thenReturn(true);
+            verify(operation, never()).getEmailCode();
+            verify(riskOperationRepository, never()).save(any(RiskOperation.class));
+        }
 
-        assertEquals(new ChallengeConfirmationResponse(OPERATION_ID, true), service.confirmEmailCode(OPERATION_ID, "123456"));
+        @Test
+        void shouldThrowExceptionWhenEmailCodeDoesNotMatch() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresEmailCode()).thenReturn(true);
+            when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
+            when(operation.getEmailCode()).thenReturn("654321");
 
-        verify(operation).setEmailCodeConfirmed(true);
-        verify(riskOperationRepository).save(operation);
-        verify(riskChallengeWriter, never()).confirmPassword(OPERATION_ID);
-    }
+            assertThrows(InvalidChallengeException.class, () -> service.confirmEmailCode(OPERATION_ID, "123456"));
 
-    @Test
-    void shouldRejectExpiredEmailCodeWithoutSaving() {
-        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
-        when(operation.requiresEmailCode()).thenReturn(true);
-        when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().minusSeconds(1));
+            verify(riskOperationRepository, never()).save(any(RiskOperation.class));
+        }
 
-        assertThrows(InvalidChallengeException.class, () -> service.confirmEmailCode(OPERATION_ID, "123456"));
+        @Test
+        void shouldThrowExceptionWhenStoredEmailCodeIsNull() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresEmailCode()).thenReturn(true);
+            when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
+            when(operation.getEmailCode()).thenReturn(null);
 
-        verify(operation, never()).getEmailCode();
-        verify(riskOperationRepository, never()).save(any(RiskOperation.class));
-    }
+            assertThrows(InvalidChallengeException.class, () -> service.confirmEmailCode(OPERATION_ID, "123456"));
 
-    @Test
-    void shouldRejectWrongEmailCodeWithoutSaving() {
-        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
-        when(operation.requiresEmailCode()).thenReturn(true);
-        when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
-        when(operation.getEmailCode()).thenReturn("654321");
+            verify(riskOperationRepository, never()).save(any(RiskOperation.class));
+        }
 
-        assertThrows(InvalidChallengeException.class, () -> service.confirmEmailCode(OPERATION_ID, "123456"));
+        @Test
+        void shouldThrowExceptionWhenSubmittedEmailCodeIsNull() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresEmailCode()).thenReturn(true);
+            when(operation.getEmailCodeExpiresAt()).thenReturn(LocalDateTime.now().plusMinutes(5));
+            when(operation.getEmailCode()).thenReturn("123456");
 
-        verify(riskOperationRepository, never()).save(any(RiskOperation.class));
-    }
+            assertThrows(InvalidChallengeException.class, () -> service.confirmEmailCode(OPERATION_ID, null));
 
-    @Test
-    void shouldGenerateSixDigitCodeAndSetConfiguredExpiry() {
-        when(operation.getId()).thenReturn(OPERATION_ID);
-        when(operation.getUserId()).thenReturn(USER_ID);
-
-        LocalDateTime before = LocalDateTime.now().plusMinutes(10);
-        service.generateAndSendEmailCode(operation, EMAIL);
-        LocalDateTime after = LocalDateTime.now().plusMinutes(10);
-
-        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<LocalDateTime> expiry = ArgumentCaptor.forClass(LocalDateTime.class);
-        verify(riskChallengeWriter).saveEmailCode(eq(OPERATION_ID), code.capture(), expiry.capture());
-        assertTrue(code.getValue().matches("\\d{6}"));
-        assertTrue(!expiry.getValue().isBefore(before) && !expiry.getValue().isAfter(after));
+            verify(riskOperationRepository, never()).save(any(RiskOperation.class));
+        }
     }
 }
