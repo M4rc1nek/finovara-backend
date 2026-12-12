@@ -17,7 +17,6 @@ import com.finovara.contracts.util.PeriodType;
 import com.finovara.reportservice.feignclient.FinanceBackendReportClient;
 import com.finovara.reportservice.healthscore.dto.HealthScoreDto;
 import com.finovara.reportservice.healthscore.model.HealthScoreStatus;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,12 +59,6 @@ class HealthScoreServiceTest {
     @Nested
     class GetHealthScore {
 
-        @BeforeEach
-        void setUp() {
-            when(financeBackendReportClient.getFinancialReport(USER_ID, REPORT_PERIOD)).thenReturn(report);
-            when(report.totals()).thenReturn(totals);
-        }
-
         @ParameterizedTest
         @CsvSource({
                 "1000,500,5000,100,95,EXCELLENT",
@@ -86,6 +79,7 @@ class HealthScoreServiceTest {
                 BigDecimal topExpense,
                 BigDecimal expectedScore,
                 HealthScoreStatus expectedStatus) {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(revenues);
             when(totals.expenses()).thenReturn(expenses);
             when(financeBackendReportClient.walletBalance(USER_ID)).thenReturn(walletBalance);
@@ -99,6 +93,7 @@ class HealthScoreServiceTest {
 
         @Test
         void shouldReturnExcellentWhenExpensesAreZeroAndRevenuesArePositive() {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(new BigDecimal("1000"));
             when(totals.expenses()).thenReturn(BigDecimal.ZERO);
             when(financeBackendReportClient.walletBalance(USER_ID)).thenReturn(new BigDecimal("100"));
@@ -117,6 +112,7 @@ class HealthScoreServiceTest {
 
         @Test
         void shouldTreatNullWalletBalanceAsZeroWhenWalletBalanceIsNull() {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(new BigDecimal("2000"));
             when(totals.expenses()).thenReturn(new BigDecimal("1000"));
 
@@ -127,6 +123,7 @@ class HealthScoreServiceTest {
 
         @Test
         void shouldReturnZeroEmergencyFundScoreWhenWalletBalanceIsNegative() {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(new BigDecimal("2000"));
             when(totals.expenses()).thenReturn(new BigDecimal("1000"));
             when(financeBackendReportClient.walletBalance(USER_ID)).thenReturn(new BigDecimal("-500"));
@@ -138,6 +135,7 @@ class HealthScoreServiceTest {
 
         @Test
         void shouldReturnFullDiversityScoreWhenHighestExpensesAreEmpty() {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(new BigDecimal("2000"));
             when(totals.expenses()).thenReturn(new BigDecimal("1000"));
             when(financeBackendReportClient.walletBalance(USER_ID)).thenReturn(new BigDecimal("3000"));
@@ -150,6 +148,7 @@ class HealthScoreServiceTest {
 
         @Test
         void shouldReturnFullDiversityScoreWhenHighestExpensesAreNull() {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(new BigDecimal("2000"));
             when(totals.expenses()).thenReturn(new BigDecimal("1000"));
             when(financeBackendReportClient.walletBalance(USER_ID)).thenReturn(new BigDecimal("3000"));
@@ -162,6 +161,7 @@ class HealthScoreServiceTest {
 
         @Test
         void shouldIgnoreExpensesWithNullAmountWhenCalculatingDiversityScore() {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(new BigDecimal("2000"));
             when(totals.expenses()).thenReturn(new BigDecimal("1000"));
             when(financeBackendReportClient.walletBalance(USER_ID)).thenReturn(new BigDecimal("3000"));
@@ -175,6 +175,7 @@ class HealthScoreServiceTest {
 
         @Test
         void shouldSumOnlyFiveHighestExpensesWhenMoreExpensesAreReturned() {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(new BigDecimal("6000"));
             when(totals.expenses()).thenReturn(new BigDecimal("3000"));
             when(financeBackendReportClient.walletBalance(USER_ID)).thenReturn(new BigDecimal("9000"));
@@ -188,6 +189,7 @@ class HealthScoreServiceTest {
 
         @Test
         void shouldSortExpensesDescendingBeforeLimitingWhenExpensesAreUnordered() {
+            stubReportWithTotals();
             when(totals.revenues()).thenReturn(new BigDecimal("10000"));
             when(totals.expenses()).thenReturn(new BigDecimal("5000"));
             when(financeBackendReportClient.walletBalance(USER_ID)).thenReturn(new BigDecimal("15000"));
@@ -210,11 +212,6 @@ class HealthScoreServiceTest {
             verify(financeBackendReportClient, times(1)).walletBalance(USER_ID);
             verifyNoMoreInteractions(financeBackendReportClient);
         }
-    }
-
-    @Nested
-    class GetHealthScoreWithMissingReportData {
-
         @Test
         void shouldReturnNeedsAttentionWhenReportIsNull() {
             when(financeBackendReportClient.getFinancialReport(USER_ID, REPORT_PERIOD)).thenReturn(null);
@@ -227,15 +224,12 @@ class HealthScoreServiceTest {
         @Test
         void shouldReturnNeedsAttentionWhenTotalsAreNull() {
             when(financeBackendReportClient.getFinancialReport(USER_ID, REPORT_PERIOD)).thenReturn(report);
+            when(report.totals()).thenReturn(null);
 
             HealthScoreDto result = service.getHealthScore(USER_ID);
 
             assertEquals(new HealthScoreDto(BigDecimal.valueOf(60), HealthScoreStatus.NEEDS_ATTENTION), result);
         }
-    }
-
-    @Nested
-    class GetHealthScoreWithClientFailures {
 
         @Test
         void shouldThrowExceptionWhenReportClientFails() {
@@ -253,5 +247,10 @@ class HealthScoreServiceTest {
 
             assertThrows(IllegalStateException.class, () -> service.getHealthScore(USER_ID));
         }
+    }
+
+    private void stubReportWithTotals() {
+        when(financeBackendReportClient.getFinancialReport(USER_ID, REPORT_PERIOD)).thenReturn(report);
+        when(report.totals()).thenReturn(totals);
     }
 }

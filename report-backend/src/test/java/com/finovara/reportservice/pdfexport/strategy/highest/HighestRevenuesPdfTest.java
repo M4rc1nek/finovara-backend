@@ -3,6 +3,7 @@ package com.finovara.reportservice.pdfexport.strategy.highest;
 import com.finovara.contracts.mainaccount.report.financial.dto.FinancialReportDto;
 import com.finovara.contracts.mainaccount.report.financial.dto.HighestRevenueDto;
 import com.finovara.contracts.util.PeriodType;
+import com.finovara.contracts.util.model.RevenueCategory;
 import com.finovara.reportservice.pdfexport.PdfReportContext;
 import com.finovara.reportservice.pdfexport.document.PdfReportDocument;
 import com.finovara.reportservice.pdfexport.model.PdfReportType;
@@ -167,6 +168,14 @@ class HighestRevenuesPdfTest {
         @Nested
         class WithRevenues {
 
+            @BeforeEach
+            void setUp() {
+                when(report.highestRevenues()).thenReturn(List.of(salaryRevenue, bonusRevenue));
+                when(salaryRevenue.category()).thenReturn(RevenueCategory.SALARY);
+                when(salaryRevenue.amount()).thenReturn(SALARY_AMOUNT);
+                when(bonusRevenue.category()).thenReturn(RevenueCategory.BONUS);
+                when(bonusRevenue.amount()).thenReturn(BONUS_AMOUNT);
+            }
 
             @Test
             void shouldAddSectionWhenReportIsGenerated() throws IOException {
@@ -180,6 +189,29 @@ class HighestRevenuesPdfTest {
                 handler.generate(document, context);
 
                 verify(document).addInfo("Okres:", "Miesięczny");
+            }
+
+            @Test
+            void shouldAddBarChartWithCategoriesAndAmountsWhenRevenuesExist() throws IOException {
+                handler.generate(document, context);
+
+                verify(document).addBarChart("Największe przychody według kategorii",
+                        List.of("Pensja", "Premia"), List.of(SALARY_AMOUNT, BONUS_AMOUNT), true);
+            }
+
+            @Test
+            void shouldAddTableWithFormattedRevenuesWhenRevenuesExist() throws IOException {
+                when(document.formatMoney(SALARY_AMOUNT)).thenReturn("5000,00 zł");
+                when(document.formatMoney(BONUS_AMOUNT)).thenReturn("750,25 zł");
+
+                handler.generate(document, context);
+
+                verify(document).addTable(headersCaptor.capture(), rowsCaptor.capture());
+                List<String[]> rows = rowsCaptor.getValue();
+                assertArrayEquals(HEADERS, headersCaptor.getValue());
+                assertEquals(2, rows.size());
+                assertArrayEquals(new String[]{"Pensja", "5000,00 zł"}, rows.get(0));
+                assertArrayEquals(new String[]{"Premia", "750,25 zł"}, rows.get(1));
             }
 
             @Test

@@ -1,6 +1,7 @@
 package com.finovara.reportservice.pdfexport;
 
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
+import com.finovara.contracts.mainaccount.report.financial.dto.FinancialReportDto;
 import com.finovara.contracts.util.PeriodType;
 import com.finovara.reportservice.feignclient.FinanceBackendReportClient;
 import com.finovara.reportservice.pdfexport.document.PdfReportDocument;
@@ -22,6 +23,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -98,6 +100,21 @@ class PdfExecutionServiceTest {
 
             verify(handler).generate(eq(document), contextCaptor.capture());
             assertEquals(PeriodType.WEEKLY, contextCaptor.getValue().periodType());
+        }
+
+        @Test
+        void shouldPassReportClientAndUserIdThroughContextWhenExecuting() throws IOException {
+            FinancialReportDto report = new FinancialReportDto(null, null, null, null, null, null, null, null, null);
+            when(handler.getTitle(PeriodType.MONTHLY)).thenReturn(TITLE);
+            when(documentFactory.create(TITLE)).thenReturn(document);
+            when(document.toByteArray()).thenReturn(PDF_BYTES);
+            when(reportClient.getFinancialReport(USER_ID, PeriodType.MONTHLY)).thenReturn(report);
+
+            service.execute(PdfReportType.SUM_FINANCES, PeriodType.MONTHLY, USER_ID);
+
+            verify(handler).generate(eq(document), contextCaptor.capture());
+            assertSame(report, contextCaptor.getValue().report());
+            verify(reportClient).getFinancialReport(USER_ID, PeriodType.MONTHLY);
         }
 
         @Test
@@ -202,6 +219,19 @@ class PdfExecutionServiceTest {
             when(handler.getTitle(PeriodType.MONTHLY)).thenReturn(TITLE);
             when(documentFactory.create(TITLE)).thenReturn(document);
             when(document.toByteArray()).thenThrow(new IOException("serialization failed"));
+
+            assertThrows(IllegalStateException.class,
+                    () -> service.execute(PdfReportType.SUM_FINANCES, PeriodType.MONTHLY, USER_ID));
+
+            verify(document).close();
+        }
+
+        @Test
+        void shouldThrowExceptionWhenDocumentCloseFails() throws IOException {
+            when(handler.getTitle(PeriodType.MONTHLY)).thenReturn(TITLE);
+            when(documentFactory.create(TITLE)).thenReturn(document);
+            when(document.toByteArray()).thenReturn(PDF_BYTES);
+            doThrow(new IOException("close failed")).when(document).close();
 
             assertThrows(IllegalStateException.class,
                     () -> service.execute(PdfReportType.SUM_FINANCES, PeriodType.MONTHLY, USER_ID));

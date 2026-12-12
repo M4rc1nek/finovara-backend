@@ -146,6 +146,13 @@ class PdfReportValuesTest {
         }
 
         @Test
+        void shouldReturnZeroWhenPeriodSummaryAndPeriodAreNull() {
+            when(report.periodSummary()).thenReturn(null);
+
+            assertEquals(BigDecimal.ZERO, PdfReportValues.revenueFor(report, null));
+        }
+
+        @Test
         void shouldReturnZeroWhenSelectedReportIsNull() {
             when(report.periodSummary()).thenReturn(summary);
             when(summary.monthlyRevenue()).thenReturn(null);
@@ -211,6 +218,13 @@ class PdfReportValuesTest {
             when(report.periodSummary()).thenReturn(null);
 
             assertEquals(BigDecimal.ZERO, PdfReportValues.expenseFor(report, PeriodType.MONTHLY));
+        }
+
+        @Test
+        void shouldReturnZeroWhenPeriodSummaryAndPeriodAreNull() {
+            when(report.periodSummary()).thenReturn(null);
+
+            assertEquals(BigDecimal.ZERO, PdfReportValues.expenseFor(report, null));
         }
 
         @Test
@@ -282,6 +296,17 @@ class PdfReportValuesTest {
         @Test
         void shouldReturnTotalWhenPeriodIsDaily() {
             assertEquals(new BigDecimal("1000.00"), PdfReportValues.averagePerDay(TOTAL, PeriodType.DAILY));
+        }
+
+        @Test
+        void shouldRoundHalfUpWhenAverageHasThirdDecimalDigitFive() {
+            LocalDate today = LocalDate.now();
+            long days = ChronoUnit.DAYS.between(PeriodType.MONTHLY.getStartDate(today), today) + 1;
+            BigDecimal total = BigDecimal.valueOf(days).multiply(new BigDecimal("1.005"));
+
+            BigDecimal result = PdfReportValues.averagePerDay(total, PeriodType.MONTHLY);
+
+            assertEquals(new BigDecimal("1.01"), result);
         }
 
         @Test

@@ -3,6 +3,7 @@ package com.finovara.reportservice.pdfexport.strategy.highest;
 import com.finovara.contracts.mainaccount.report.financial.dto.FinancialReportDto;
 import com.finovara.contracts.mainaccount.report.financial.dto.HighestExpenseDto;
 import com.finovara.contracts.util.PeriodType;
+import com.finovara.contracts.util.model.ExpenseCategory;
 import com.finovara.reportservice.pdfexport.PdfReportContext;
 import com.finovara.reportservice.pdfexport.document.PdfReportDocument;
 import com.finovara.reportservice.pdfexport.model.PdfReportType;
@@ -166,6 +167,15 @@ class HighestExpensesPdfTest {
         @Nested
         class WithExpenses {
 
+            @BeforeEach
+            void setUp() {
+                when(report.highestExpenses()).thenReturn(List.of(foodExpense, transportExpense));
+                when(foodExpense.category()).thenReturn(ExpenseCategory.FOOD);
+                when(foodExpense.amount()).thenReturn(FOOD_AMOUNT);
+                when(transportExpense.category()).thenReturn(ExpenseCategory.TRANSPORT);
+                when(transportExpense.amount()).thenReturn(TRANSPORT_AMOUNT);
+            }
+
             @Test
             void shouldAddSectionWhenReportIsGenerated() throws IOException {
                 handler.generate(document, context);
@@ -178,6 +188,29 @@ class HighestExpensesPdfTest {
                 handler.generate(document, context);
 
                 verify(document).addInfo("Okres:", "Miesięczny");
+            }
+
+            @Test
+            void shouldAddBarChartWithCategoriesAndAmountsWhenExpensesExist() throws IOException {
+                handler.generate(document, context);
+
+                verify(document).addBarChart("Największe wydatki według kategorii",
+                        List.of("Żywność", "Transport"), List.of(FOOD_AMOUNT, TRANSPORT_AMOUNT), true);
+            }
+
+            @Test
+            void shouldAddTableWithFormattedExpensesWhenExpensesExist() throws IOException {
+                when(document.formatMoney(FOOD_AMOUNT)).thenReturn("450,00 zł");
+                when(document.formatMoney(TRANSPORT_AMOUNT)).thenReturn("120,50 zł");
+
+                handler.generate(document, context);
+
+                verify(document).addTable(headersCaptor.capture(), rowsCaptor.capture());
+                List<String[]> rows = rowsCaptor.getValue();
+                assertArrayEquals(HEADERS, headersCaptor.getValue());
+                assertEquals(2, rows.size());
+                assertArrayEquals(new String[]{"Żywność", "450,00 zł"}, rows.get(0));
+                assertArrayEquals(new String[]{"Transport", "120,50 zł"}, rows.get(1));
             }
 
 

@@ -356,6 +356,15 @@ class ImportantInformationPdfTest {
         }
 
         @Test
+        void shouldThrowExceptionWhenRevenueCategoryIsUnknown() {
+            when(report.revenueCategoryPercentages()).thenReturn(List.of(salaryRevenue));
+            when(salaryRevenue.category()).thenReturn("UNKNOWN");
+            when(salaryRevenue.percentage()).thenReturn(SALARY_PERCENTAGE);
+
+            assertThrows(IllegalArgumentException.class, () -> handler.generate(document, context));
+        }
+
+        @Test
         void shouldThrowExceptionWhenDocumentFailsOnSection() throws IOException {
             doThrow(IOException.class).when(document).addSection(anyString());
 
