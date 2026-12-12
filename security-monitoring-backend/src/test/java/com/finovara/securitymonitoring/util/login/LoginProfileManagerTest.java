@@ -31,7 +31,7 @@ class LoginProfileManagerTest {
     private LoginProfileManager manager;
 
     @Nested
-    class GetByUserId {
+    class FindByUserId {
 
         @Test
         void shouldReturnProfileWhenUserIdExists() {
@@ -44,7 +44,7 @@ class LoginProfileManagerTest {
         }
 
         @Test
-        void shouldReturnEmptyWhenProfileDoesNotExist() {
+        void shouldReturnEmptyWhenUserIdHasNoProfile() {
             when(loginProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
             Optional<LoginProfile> result = manager.findByUserId(USER_ID);
