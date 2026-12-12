@@ -165,577 +165,581 @@ class RiskEngineServiceTest {
     }
 
     @Nested
-    class EvaluateWhenOperationAlreadyExists {
+    class Evaluate {
 
-        @Test
-        void shouldReturnExistingOperationResponseWhenSourceEventIdAlreadyProcessed() {
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-            RiskOperation existingOperation = RiskOperation.builder()
-                    .id(99L)
-                    .sourceEventId(SOURCE_EVENT_ID)
-                    .triggerType(RiskTriggerType.EXPENSE)
-                    .score(45)
-                    .action(RiskAction.SOFT_CHALLENGE)
-                    .passwordConfirmed(true)
-                    .emailCodeConfirmed(false)
-                    .userId(USER_ID)
-                    .build();
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.of(existingOperation));
+        @Nested
+        class WhenOperationAlreadyExists {
 
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
+            @Test
+            void shouldReturnExistingOperationResponseWhenSourceEventIdAlreadyProcessed() {
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+                RiskOperation existingOperation = RiskOperation.builder()
+                        .id(99L)
+                        .sourceEventId(SOURCE_EVENT_ID)
+                        .triggerType(RiskTriggerType.EXPENSE)
+                        .score(45)
+                        .action(RiskAction.SOFT_CHALLENGE)
+                        .passwordConfirmed(true)
+                        .emailCodeConfirmed(false)
+                        .userId(USER_ID)
+                        .build();
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.of(existingOperation));
 
-            assertEquals(99L, response.riskOperationId());
-            assertEquals(45, response.score());
-            assertEquals(RiskAction.SOFT_CHALLENGE, response.action());
-            assertTrue(response.passwordRequired());
-            assertFalse(response.emailCodeRequired());
-            assertTrue(response.isFullyVerified());
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(99L, response.riskOperationId());
+                assertEquals(45, response.score());
+                assertEquals(RiskAction.SOFT_CHALLENGE, response.action());
+                assertTrue(response.passwordRequired());
+                assertFalse(response.emailCodeRequired());
+                assertTrue(response.isFullyVerified());
+            }
+
+            @Test
+            void shouldNotPersistNewOperationWhenSourceEventIdAlreadyProcessed() {
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+                RiskOperation existingOperation = RiskOperation.builder()
+                        .id(1L)
+                        .sourceEventId(SOURCE_EVENT_ID)
+                        .triggerType(RiskTriggerType.EXPENSE)
+                        .score(10)
+                        .action(RiskAction.LOG_ONLY)
+                        .userId(USER_ID)
+                        .build();
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.of(existingOperation));
+
+                riskEngineService.evaluate(request);
+
+                verify(riskOperationRepository, never()).save(any(RiskOperation.class));
+            }
+
+            @Test
+            void shouldNotEvaluateRiskRulesWhenSourceEventIdAlreadyProcessed() {
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+                RiskOperation existingOperation = RiskOperation.builder()
+                        .id(1L)
+                        .sourceEventId(SOURCE_EVENT_ID)
+                        .triggerType(RiskTriggerType.EXPENSE)
+                        .score(10)
+                        .action(RiskAction.LOG_ONLY)
+                        .userId(USER_ID)
+                        .build();
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.of(existingOperation));
+
+                riskEngineService.evaluate(request);
+
+                verifyNoInteractions(transactionRiskService, loginRiskService, accountChangeRiskService, riskChallengeService);
+            }
+
+            @Test
+            void shouldNotSaveOutboxEventWhenSourceEventIdAlreadyProcessed() {
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+                RiskOperation existingOperation = RiskOperation.builder()
+                        .id(1L)
+                        .sourceEventId(SOURCE_EVENT_ID)
+                        .triggerType(RiskTriggerType.EXPENSE)
+                        .score(10)
+                        .action(RiskAction.LOG_ONLY)
+                        .userId(USER_ID)
+                        .build();
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.of(existingOperation));
+
+                riskEngineService.evaluate(request);
+
+                verifyNoInteractions(outboxService);
+            }
         }
 
-        @Test
-        void shouldNotPersistNewOperationWhenSourceEventIdAlreadyProcessed() {
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-            RiskOperation existingOperation = RiskOperation.builder()
-                    .id(1L)
-                    .sourceEventId(SOURCE_EVENT_ID)
-                    .triggerType(RiskTriggerType.EXPENSE)
-                    .score(10)
-                    .action(RiskAction.LOG_ONLY)
-                    .userId(USER_ID)
-                    .build();
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.of(existingOperation));
+        @Nested
+        class WhenConcurrentDuplicateIsInserted {
 
-            riskEngineService.evaluate(request);
+            @Test
+            void shouldReturnExistingOperationWhenUniqueConstraintRejectsConcurrentDuplicate() {
+                RiskOperation existingOperation = RiskOperation.builder()
+                        .id(100L)
+                        .sourceEventId(SOURCE_EVENT_ID)
+                        .triggerType(RiskTriggerType.EXPENSE)
+                        .score(45)
+                        .action(RiskAction.SOFT_CHALLENGE)
+                        .userId(USER_ID)
+                        .build();
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID))
+                        .thenReturn(Optional.empty(), Optional.of(existingOperation));
+                stubEmptyProfiles();
+                stubNoRiskRulesTriggered();
+                stubNonLoginThresholds();
+                when(riskOperationRepository.save(any(RiskOperation.class)))
+                        .thenThrow(new DataIntegrityViolationException("duplicate source event"));
 
-            verify(riskOperationRepository, never()).save(any(RiskOperation.class));
+                RiskEvaluationResponse response = riskEngineService.evaluate(requestWithTriggerType(RiskTriggerType.EXPENSE));
+
+                assertEquals(100L, response.riskOperationId());
+                assertEquals(45, response.score());
+                assertEquals(RiskAction.SOFT_CHALLENGE, response.action());
+            }
         }
 
-        @Test
-        void shouldNotEvaluateRiskRulesWhenSourceEventIdAlreadyProcessed() {
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-            RiskOperation existingOperation = RiskOperation.builder()
-                    .id(1L)
-                    .sourceEventId(SOURCE_EVENT_ID)
-                    .triggerType(RiskTriggerType.EXPENSE)
-                    .score(10)
-                    .action(RiskAction.LOG_ONLY)
-                    .userId(USER_ID)
-                    .build();
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.of(existingOperation));
+        @Nested
+        class ActionResolution {
 
-            riskEngineService.evaluate(request);
+            @BeforeEach
+            void setUp() {
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
+                stubEmptyProfiles();
+            }
 
-            verifyNoInteractions(transactionRiskService, loginRiskService, accountChangeRiskService, riskChallengeService);
+            @Test
+            void shouldResolveLogOnlyWhenLoginScoreIsBelowThreshold() {
+                when(thresholds.getLoginLogOnlyMaxPoints()).thenReturn(LOGIN_LOG_ONLY_MAX_POINTS);
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.UNKNOWN_DEVICE, LOGIN_LOG_ONLY_MAX_POINTS)));
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.LOGIN);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(RiskAction.LOG_ONLY, response.action());
+            }
+
+            @Test
+            void shouldResolveAuthorizationRequiredWhenLoginScoreExceedsThreshold() {
+                when(thresholds.getLoginLogOnlyMaxPoints()).thenReturn(LOGIN_LOG_ONLY_MAX_POINTS);
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.IMPOSSIBLE_TRAVEL, LOGIN_LOG_ONLY_MAX_POINTS + 1)));
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.LOGIN);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(RiskAction.AUTHORIZATION_REQUIRED, response.action());
+            }
+
+            @Test
+            void shouldResolveFullVerificationRequiredWhenNonLoginScoreReachesFullVerificationThreshold() {
+                when(thresholds.getFullVerificationPoints()).thenReturn(FULL_VERIFICATION_POINTS);
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, FULL_VERIFICATION_POINTS)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(RiskAction.FULL_VERIFICATION_REQUIRED, response.action());
+            }
+
+            @Test
+            void shouldResolveAuthorizationRequiredWhenNonLoginScoreReachesAuthorizationThreshold() {
+                when(thresholds.getFullVerificationPoints()).thenReturn(FULL_VERIFICATION_POINTS);
+                when(thresholds.getAuthorizationPoints()).thenReturn(AUTHORIZATION_POINTS);
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, AUTHORIZATION_POINTS)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(RiskAction.AUTHORIZATION_REQUIRED, response.action());
+            }
+
+            @Test
+            void shouldResolveSoftChallengeWhenNonLoginScoreReachesSoftChallengeThreshold() {
+                stubNonLoginThresholds();
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_RECORD, SOFT_CHALLENGE_POINTS)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(RiskAction.SOFT_CHALLENGE, response.action());
+            }
+
+            @Test
+            void shouldResolveLogOnlyWhenNonLoginScoreIsBelowAllThresholds() {
+                stubNonLoginThresholds();
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_NEW_CATEGORY, SOFT_CHALLENGE_POINTS - 1)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(RiskAction.LOG_ONLY, response.action());
+            }
+
+            @Test
+            void shouldResolveNonLoginActionWhenTriggerTypeIsNull() {
+                stubNonLoginThresholds();
+                stubNoRiskRulesTriggered();
+                RiskEvaluationRequest request = requestWithTriggerType(null);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(RiskAction.LOG_ONLY, response.action());
+            }
         }
 
-        @Test
-        void shouldNotSaveOutboxEventWhenSourceEventIdAlreadyProcessed() {
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-            RiskOperation existingOperation = RiskOperation.builder()
-                    .id(1L)
-                    .sourceEventId(SOURCE_EVENT_ID)
-                    .triggerType(RiskTriggerType.EXPENSE)
-                    .score(10)
-                    .action(RiskAction.LOG_ONLY)
-                    .userId(USER_ID)
-                    .build();
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.of(existingOperation));
+        @Nested
+        class ScoreClamping {
 
-            riskEngineService.evaluate(request);
+            @BeforeEach
+            void setUp() {
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
+                stubEmptyProfiles();
+                stubNonLoginThresholds();
+            }
 
-            verifyNoInteractions(outboxService);
-        }
-    }
+            @Test
+            void shouldClampScoreToZeroWhenSumOfPointsIsNegative() {
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.REVENUE_LOW, -50)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
 
-    @Nested
-    class EvaluateWhenConcurrentDuplicateIsInserted {
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
 
-        @Test
-        void shouldReturnExistingOperationWhenUniqueConstraintRejectsConcurrentDuplicate() {
-            RiskOperation existingOperation = RiskOperation.builder()
-                    .id(100L)
-                    .sourceEventId(SOURCE_EVENT_ID)
-                    .triggerType(RiskTriggerType.EXPENSE)
-                    .score(45)
-                    .action(RiskAction.SOFT_CHALLENGE)
-                    .userId(USER_ID)
-                    .build();
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID))
-                    .thenReturn(Optional.empty(), Optional.of(existingOperation));
-            stubEmptyProfiles();
-            stubNoRiskRulesTriggered();
-            stubNonLoginThresholds();
-            when(riskOperationRepository.save(any(RiskOperation.class)))
-                    .thenThrow(new DataIntegrityViolationException("duplicate source event"));
+                assertEquals(0, response.score());
+            }
 
-            RiskEvaluationResponse response = riskEngineService.evaluate(requestWithTriggerType(RiskTriggerType.EXPENSE));
+            @Test
+            void shouldReturnZeroScoreWhenNoRulesAreTriggered() {
+                stubNoRiskRulesTriggered();
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
 
-            assertEquals(100L, response.riskOperationId());
-            assertEquals(45, response.score());
-            assertEquals(RiskAction.SOFT_CHALLENGE, response.action());
-        }
-    }
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
 
-    @Nested
-    class EvaluateActionResolution {
+                assertEquals(0, response.score());
+                assertEquals(RiskAction.LOG_ONLY, response.action());
+            }
 
-        @BeforeEach
-        void setUp() {
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
-            stubEmptyProfiles();
+            @Test
+            void shouldSumPointsAcrossAllRiskServicesWhenMultipleRulesAreTriggered() {
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 10)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.UNKNOWN_DEVICE, 15)));
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.REPEAT_CHANGE, 5)));
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(30, response.score());
+            }
         }
 
-        @Test
-        void shouldResolveLogOnlyWhenLoginScoreIsBelowThreshold() {
-            when(thresholds.getLoginLogOnlyMaxPoints()).thenReturn(LOGIN_LOG_ONLY_MAX_POINTS);
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.UNKNOWN_DEVICE, LOGIN_LOG_ONLY_MAX_POINTS)));
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.LOGIN);
+        @Nested
+        class EmailChallenge {
 
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
+            @BeforeEach
+            void setUp() {
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
+                stubEmptyProfiles();
+            }
 
-            assertEquals(RiskAction.LOG_ONLY, response.action());
+            @Test
+            void shouldNotSendEmailCodeWhenActionIsLogOnly() {
+                when(thresholds.getLoginLogOnlyMaxPoints()).thenReturn(LOGIN_LOG_ONLY_MAX_POINTS);
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.MANY_KNOWN_DEVICES, LOGIN_LOG_ONLY_MAX_POINTS)));
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.LOGIN);
+
+                riskEngineService.evaluate(request);
+
+                verify(riskChallengeService, never()).generateAndSendEmailCode(any(RiskOperation.class), anyString());
+            }
+
+            @Test
+            void shouldSendEmailCodeWhenActionIsAuthorizationRequired() {
+                when(thresholds.getLoginLogOnlyMaxPoints()).thenReturn(LOGIN_LOG_ONLY_MAX_POINTS);
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.IMPOSSIBLE_TRAVEL, LOGIN_LOG_ONLY_MAX_POINTS + 1)));
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.LOGIN);
+
+                riskEngineService.evaluate(request);
+
+                verify(riskChallengeService, times(1)).generateAndSendEmailCode(any(RiskOperation.class), eq(EMAIL));
+            }
+
+            @Test
+            void shouldSendEmailCodeWhenActionIsFullVerificationRequired() {
+                when(thresholds.getFullVerificationPoints()).thenReturn(FULL_VERIFICATION_POINTS);
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, FULL_VERIFICATION_POINTS)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(riskChallengeService, times(1)).generateAndSendEmailCode(any(RiskOperation.class), eq(EMAIL));
+            }
+
+            @Test
+            void shouldNotSendEmailCodeWhenActionIsSoftChallenge() {
+                stubNonLoginThresholds();
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_RECORD, SOFT_CHALLENGE_POINTS)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(riskChallengeService, never()).generateAndSendEmailCode(any(RiskOperation.class), anyString());
+            }
         }
 
-        @Test
-        void shouldResolveAuthorizationRequiredWhenLoginScoreExceedsThreshold() {
-            when(thresholds.getLoginLogOnlyMaxPoints()).thenReturn(LOGIN_LOG_ONLY_MAX_POINTS);
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.IMPOSSIBLE_TRAVEL, LOGIN_LOG_ONLY_MAX_POINTS + 1)));
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.LOGIN);
+        @Nested
+        class ContextBuilding {
 
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
+            @BeforeEach
+            void setUp() {
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
+                stubNonLoginThresholds();
+                stubNoRiskRulesTriggered();
+            }
 
-            assertEquals(RiskAction.AUTHORIZATION_REQUIRED, response.action());
+            @Test
+            void shouldPassProfilesFromRepositoriesIntoContextWhenProfilesArePresent() {
+                when(transactionProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(transactionProfile));
+                when(loginProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(loginProfile));
+                when(accountChangeProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(accountChangeProfile));
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(transactionRiskService).evaluate(contextCaptor.capture());
+                RiskContext context = contextCaptor.getValue();
+                assertEquals(USER_ID, context.userId());
+                assertEquals(RiskTriggerType.EXPENSE, context.triggerType());
+                assertEquals(AMOUNT, context.amount());
+                assertEquals(CATEGORY, context.category());
+                assertEquals(IP_ADDRESS, context.ipAddress());
+                assertEquals(LOCATION, context.location());
+                assertEquals(BROWSER, context.browser());
+                assertEquals(transactionProfile, context.transactionProfile());
+                assertEquals(loginProfile, context.loginProfile());
+                assertEquals(accountChangeProfile, context.accountChangeProfile());
+            }
+
+            @Test
+            void shouldPassNullProfilesIntoContextWhenProfilesAreAbsent() {
+                stubEmptyProfiles();
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(loginRiskService).evaluate(contextCaptor.capture());
+                RiskContext context = contextCaptor.getValue();
+                assertNull(context.transactionProfile());
+                assertNull(context.loginProfile());
+                assertNull(context.accountChangeProfile());
+            }
+
+            @Test
+            void shouldUseSameContextInstanceAcrossAllRiskServicesWhenEvaluatingRequest() {
+                stubEmptyProfiles();
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(transactionRiskService).evaluate(contextCaptor.capture());
+                RiskContext capturedContext = contextCaptor.getValue();
+                verify(loginRiskService).evaluate(eq(capturedContext));
+                verify(accountChangeRiskService).evaluate(eq(capturedContext));
+            }
         }
 
-        @Test
-        void shouldResolveFullVerificationRequiredWhenNonLoginScoreReachesFullVerificationThreshold() {
-            when(thresholds.getFullVerificationPoints()).thenReturn(FULL_VERIFICATION_POINTS);
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, FULL_VERIFICATION_POINTS)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+        @Nested
+        class Persistence {
 
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
+            @BeforeEach
+            void setUp() {
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
+                stubEmptyProfiles();
+                stubNonLoginThresholds();
+            }
 
-            assertEquals(RiskAction.FULL_VERIFICATION_REQUIRED, response.action());
+            @Test
+            void shouldPersistOperationWithFieldsFromRequestAndComputedScoreWhenNewSourceEventId() {
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 25)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(riskOperationRepository).save(operationCaptor.capture());
+                RiskOperation savedOperation = operationCaptor.getValue();
+                assertEquals(SOURCE_EVENT_ID, savedOperation.getSourceEventId());
+                assertEquals(RiskTriggerType.EXPENSE, savedOperation.getTriggerType());
+                assertEquals(USER_ID, savedOperation.getUserId());
+                assertEquals(25, savedOperation.getScore());
+                assertEquals(RiskAction.LOG_ONLY, savedOperation.getAction());
+                assertNotNull(savedOperation.getOperationDate());
+                assertNotNull(savedOperation.getCreatedAt());
+            }
+
+            @Test
+            void shouldBuildRuleCollectionsMatchingTriggeredRulesWhenRulesAreTriggered() {
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 10)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.UNKNOWN_DEVICE, 15)));
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(riskOperationRepository).save(operationCaptor.capture());
+                RiskOperation savedOperation = operationCaptor.getValue();
+                List<RiskRuleCollection> collections = savedOperation.getRiskRuleCollections();
+                assertEquals(2, collections.size());
+                assertEquals(RiskRule.EXPENSE_HIGH, collections.get(0).getRiskRule());
+                assertEquals(10, collections.get(0).getScorePerRule());
+                assertEquals(savedOperation, collections.get(0).getRiskOperation());
+                assertEquals(RiskRule.UNKNOWN_DEVICE, collections.get(1).getRiskRule());
+                assertEquals(15, collections.get(1).getScorePerRule());
+                assertEquals(savedOperation, collections.get(1).getRiskOperation());
+            }
+
+            @Test
+            void shouldBuildEmptyRuleCollectionsWhenNoRulesAreTriggered() {
+                stubNoRiskRulesTriggered();
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(riskOperationRepository).save(operationCaptor.capture());
+                assertTrue(operationCaptor.getValue().getRiskRuleCollections().isEmpty());
+            }
+
+            @Test
+            void shouldReturnResponseBuiltFromPersistedOperationWhenNewSourceEventId() {
+                stubNoRiskRulesTriggered();
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                RiskEvaluationResponse response = riskEngineService.evaluate(request);
+
+                assertEquals(0, response.score());
+                assertEquals(RiskAction.LOG_ONLY, response.action());
+                assertFalse(response.passwordRequired());
+                assertFalse(response.emailCodeRequired());
+                assertTrue(response.isFullyVerified());
+            }
         }
 
-        @Test
-        void shouldResolveAuthorizationRequiredWhenNonLoginScoreReachesAuthorizationThreshold() {
-            when(thresholds.getFullVerificationPoints()).thenReturn(FULL_VERIFICATION_POINTS);
-            when(thresholds.getAuthorizationPoints()).thenReturn(AUTHORIZATION_POINTS);
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, AUTHORIZATION_POINTS)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+        @Nested
+        class Outbox {
 
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
+            @BeforeEach
+            void setUp() {
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
+                stubEmptyProfiles();
+                stubNonLoginThresholds();
+            }
 
-            assertEquals(RiskAction.AUTHORIZATION_REQUIRED, response.action());
+            @Test
+            void shouldSaveOutboxEventWithOperationDataWhenNewSourceEventId() {
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 25)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(outboxService, times(1)).save(
+                        eq(OUTBOX_AGGREGATE_TYPE),
+                        eq(USER_ID.toString()),
+                        eq(OUTBOX_EVENT_TYPE),
+                        eventCaptor.capture()
+                );
+                RiskOperationCreatedEvent event = eventCaptor.getValue();
+                assertEquals(USER_ID, event.userId());
+                assertEquals(SOURCE_EVENT_ID, event.sourceEventId());
+                assertEquals(RiskTriggerType.EXPENSE, event.triggerType());
+                assertEquals(25, event.score());
+                assertEquals(RiskAction.LOG_ONLY, event.action());
+            }
+
+            @Test
+            void shouldIncludeTriggeredRulesInOutboxEventWhenRulesAreTriggered() {
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 10)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.UNKNOWN_DEVICE, 15)));
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(outboxService).save(anyString(), anyString(), anyString(), eventCaptor.capture());
+                assertEquals(List.of(RiskRule.EXPENSE_HIGH, RiskRule.UNKNOWN_DEVICE), eventCaptor.getValue().riskRules());
+            }
+
+            @Test
+            void shouldSaveOutboxEventWithEmptyRulesWhenNoRulesAreTriggered() {
+                stubNoRiskRulesTriggered();
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                riskEngineService.evaluate(request);
+
+                verify(outboxService).save(anyString(), anyString(), anyString(), eventCaptor.capture());
+                assertEquals(0, eventCaptor.getValue().score());
+                assertTrue(eventCaptor.getValue().riskRules().isEmpty());
+            }
+
+            @Test
+            void shouldThrowExceptionWhenOutboxServiceThrowsException() {
+                stubNoRiskRulesTriggered();
+                doThrow(new RuntimeException("outbox failure")).when(outboxService).save(anyString(), anyString(), anyString(), any());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                assertThrows(RuntimeException.class, () -> riskEngineService.evaluate(request));
+            }
         }
 
-        @Test
-        void shouldResolveSoftChallengeWhenNonLoginScoreReachesSoftChallengeThreshold() {
-            stubNonLoginThresholds();
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_RECORD, SOFT_CHALLENGE_POINTS)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+        @Nested
+        class ExceptionPropagation {
 
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
+            @BeforeEach
+            void setUp() {
+                when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
+                stubEmptyProfiles();
+            }
 
-            assertEquals(RiskAction.SOFT_CHALLENGE, response.action());
+            @Test
+            void shouldThrowExceptionWhenTransactionRiskServiceThrowsException() {
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenThrow(new IllegalStateException("transaction risk failure"));
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                assertThrows(IllegalStateException.class, () -> riskEngineService.evaluate(request));
+            }
+
+            @Test
+            void shouldThrowExceptionWhenRiskOperationRepositorySaveThrowsException() {
+                stubNonLoginThresholds();
+                stubNoRiskRulesTriggered();
+                doThrow(new RuntimeException("persistence failure")).when(riskOperationRepository).save(any(RiskOperation.class));
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                assertThrows(RuntimeException.class, () -> riskEngineService.evaluate(request));
+            }
+
+            @Test
+            void shouldThrowExceptionWhenRiskChallengeServiceThrowsException() {
+                when(thresholds.getFullVerificationPoints()).thenReturn(FULL_VERIFICATION_POINTS);
+                when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, FULL_VERIFICATION_POINTS)));
+                when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
+                doThrow(new RuntimeException("email challenge failure")).when(riskChallengeService).generateAndSendEmailCode(any(RiskOperation.class), anyString());
+                RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
+
+                assertThrows(RuntimeException.class, () -> riskEngineService.evaluate(request));
+            }
         }
 
-        @Test
-        void shouldResolveLogOnlyWhenNonLoginScoreIsBelowAllThresholds() {
-            stubNonLoginThresholds();
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_NEW_CATEGORY, SOFT_CHALLENGE_POINTS - 1)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
-
-            assertEquals(RiskAction.LOG_ONLY, response.action());
-        }
-
-        @Test
-        void shouldResolveNonLoginActionWhenTriggerTypeIsNull() {
-            stubNonLoginThresholds();
-            stubNoRiskRulesTriggered();
-            RiskEvaluationRequest request = requestWithTriggerType(null);
-
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
-
-            assertEquals(RiskAction.LOG_ONLY, response.action());
-        }
-    }
-
-    @Nested
-    class EvaluateScoreClamping {
-
-        @BeforeEach
-        void setUp() {
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
-            stubEmptyProfiles();
-            stubNonLoginThresholds();
-        }
-
-        @Test
-        void shouldClampScoreToZeroWhenSumOfPointsIsNegative() {
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.REVENUE_LOW, -50)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
-
-            assertEquals(0, response.score());
-        }
-
-        @Test
-        void shouldReturnZeroScoreWhenNoRulesAreTriggered() {
-            stubNoRiskRulesTriggered();
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
-
-            assertEquals(0, response.score());
-            assertEquals(RiskAction.LOG_ONLY, response.action());
-        }
-
-        @Test
-        void shouldSumPointsAcrossAllRiskServicesWhenMultipleRulesAreTriggered() {
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 10)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.UNKNOWN_DEVICE, 15)));
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.REPEAT_CHANGE, 5)));
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
-
-            assertEquals(30, response.score());
-        }
-    }
-
-    @Nested
-    class EvaluateEmailChallenge {
-
-        @BeforeEach
-        void setUp() {
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
-            stubEmptyProfiles();
-        }
-
-        @Test
-        void shouldNotSendEmailCodeWhenActionIsLogOnly() {
-            when(thresholds.getLoginLogOnlyMaxPoints()).thenReturn(LOGIN_LOG_ONLY_MAX_POINTS);
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.MANY_KNOWN_DEVICES, LOGIN_LOG_ONLY_MAX_POINTS)));
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.LOGIN);
-
-            riskEngineService.evaluate(request);
-
-            verify(riskChallengeService, never()).generateAndSendEmailCode(any(RiskOperation.class), anyString());
-        }
-
-        @Test
-        void shouldSendEmailCodeWhenActionIsAuthorizationRequired() {
-            when(thresholds.getLoginLogOnlyMaxPoints()).thenReturn(LOGIN_LOG_ONLY_MAX_POINTS);
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.IMPOSSIBLE_TRAVEL, LOGIN_LOG_ONLY_MAX_POINTS + 1)));
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.LOGIN);
-
-            riskEngineService.evaluate(request);
-
-            verify(riskChallengeService, times(1)).generateAndSendEmailCode(any(RiskOperation.class), eq(EMAIL));
-        }
-
-        @Test
-        void shouldSendEmailCodeWhenActionIsFullVerificationRequired() {
-            when(thresholds.getFullVerificationPoints()).thenReturn(FULL_VERIFICATION_POINTS);
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, FULL_VERIFICATION_POINTS)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(riskChallengeService, times(1)).generateAndSendEmailCode(any(RiskOperation.class), eq(EMAIL));
-        }
-
-        @Test
-        void shouldNotSendEmailCodeWhenActionIsSoftChallenge() {
-            stubNonLoginThresholds();
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_RECORD, SOFT_CHALLENGE_POINTS)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(riskChallengeService, never()).generateAndSendEmailCode(any(RiskOperation.class), anyString());
-        }
-    }
-
-    @Nested
-    class EvaluateContextBuilding {
-
-        @BeforeEach
-        void setUp() {
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
-            stubNonLoginThresholds();
-            stubNoRiskRulesTriggered();
-        }
-
-        @Test
-        void shouldPassProfilesFromRepositoriesIntoContextWhenProfilesArePresent() {
-            when(transactionProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(transactionProfile));
-            when(loginProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(loginProfile));
-            when(accountChangeProfileManager.findByUserId(USER_ID)).thenReturn(Optional.of(accountChangeProfile));
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(transactionRiskService).evaluate(contextCaptor.capture());
-            RiskContext context = contextCaptor.getValue();
-            assertEquals(USER_ID, context.userId());
-            assertEquals(RiskTriggerType.EXPENSE, context.triggerType());
-            assertEquals(AMOUNT, context.amount());
-            assertEquals(CATEGORY, context.category());
-            assertEquals(IP_ADDRESS, context.ipAddress());
-            assertEquals(LOCATION, context.location());
-            assertEquals(BROWSER, context.browser());
-            assertEquals(transactionProfile, context.transactionProfile());
-            assertEquals(loginProfile, context.loginProfile());
-            assertEquals(accountChangeProfile, context.accountChangeProfile());
-        }
-
-        @Test
-        void shouldPassNullProfilesIntoContextWhenProfilesAreAbsent() {
-            stubEmptyProfiles();
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(loginRiskService).evaluate(contextCaptor.capture());
-            RiskContext context = contextCaptor.getValue();
-            assertNull(context.transactionProfile());
-            assertNull(context.loginProfile());
-            assertNull(context.accountChangeProfile());
-        }
-
-        @Test
-        void shouldUseSameContextInstanceAcrossAllRiskServices() {
-            stubEmptyProfiles();
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(transactionRiskService).evaluate(contextCaptor.capture());
-            RiskContext capturedContext = contextCaptor.getValue();
-            verify(loginRiskService).evaluate(eq(capturedContext));
-            verify(accountChangeRiskService).evaluate(eq(capturedContext));
-        }
-    }
-
-    @Nested
-    class EvaluatePersistence {
-
-        @BeforeEach
-        void setUp() {
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
-            stubEmptyProfiles();
-            stubNonLoginThresholds();
-        }
-
-        @Test
-        void shouldPersistOperationWithFieldsFromRequestAndComputedScoreWhenNewSourceEventId() {
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 25)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(riskOperationRepository).save(operationCaptor.capture());
-            RiskOperation savedOperation = operationCaptor.getValue();
-            assertEquals(SOURCE_EVENT_ID, savedOperation.getSourceEventId());
-            assertEquals(RiskTriggerType.EXPENSE, savedOperation.getTriggerType());
-            assertEquals(USER_ID, savedOperation.getUserId());
-            assertEquals(25, savedOperation.getScore());
-            assertEquals(RiskAction.LOG_ONLY, savedOperation.getAction());
-            assertNotNull(savedOperation.getOperationDate());
-            assertNotNull(savedOperation.getCreatedAt());
-        }
-
-        @Test
-        void shouldBuildRuleCollectionsMatchingTriggeredRulesWhenRulesAreTriggered() {
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 10)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.UNKNOWN_DEVICE, 15)));
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(riskOperationRepository).save(operationCaptor.capture());
-            RiskOperation savedOperation = operationCaptor.getValue();
-            List<RiskRuleCollection> collections = savedOperation.getRiskRuleCollections();
-            assertEquals(2, collections.size());
-            assertEquals(RiskRule.EXPENSE_HIGH, collections.get(0).getRiskRule());
-            assertEquals(10, collections.get(0).getScorePerRule());
-            assertEquals(savedOperation, collections.get(0).getRiskOperation());
-            assertEquals(RiskRule.UNKNOWN_DEVICE, collections.get(1).getRiskRule());
-            assertEquals(15, collections.get(1).getScorePerRule());
-            assertEquals(savedOperation, collections.get(1).getRiskOperation());
-        }
-
-        @Test
-        void shouldBuildEmptyRuleCollectionsWhenNoRulesAreTriggered() {
-            stubNoRiskRulesTriggered();
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(riskOperationRepository).save(operationCaptor.capture());
-            assertTrue(operationCaptor.getValue().getRiskRuleCollections().isEmpty());
-        }
-
-        @Test
-        void shouldReturnResponseBuiltFromPersistedOperationWhenNewSourceEventId() {
-            stubNoRiskRulesTriggered();
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            RiskEvaluationResponse response = riskEngineService.evaluate(request);
-
-            assertEquals(0, response.score());
-            assertEquals(RiskAction.LOG_ONLY, response.action());
-            assertFalse(response.passwordRequired());
-            assertFalse(response.emailCodeRequired());
-            assertTrue(response.isFullyVerified());
-        }
-    }
-
-    @Nested
-    class EvaluateOutbox {
-
-        @BeforeEach
-        void setUp() {
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
-            stubEmptyProfiles();
-            stubNonLoginThresholds();
-        }
-
-        @Test
-        void shouldSaveOutboxEventWithOperationDataWhenNewSourceEventId() {
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 25)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(outboxService, times(1)).save(
-                    eq(OUTBOX_AGGREGATE_TYPE),
-                    eq(USER_ID.toString()),
-                    eq(OUTBOX_EVENT_TYPE),
-                    eventCaptor.capture()
-            );
-            RiskOperationCreatedEvent event = eventCaptor.getValue();
-            assertEquals(USER_ID, event.userId());
-            assertEquals(SOURCE_EVENT_ID, event.sourceEventId());
-            assertEquals(RiskTriggerType.EXPENSE, event.triggerType());
-            assertEquals(25, event.score());
-            assertEquals(RiskAction.LOG_ONLY, event.action());
-        }
-
-        @Test
-        void shouldIncludeTriggeredRulesInOutboxEventWhenRulesAreTriggered() {
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, 10)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.UNKNOWN_DEVICE, 15)));
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(outboxService).save(anyString(), anyString(), anyString(), eventCaptor.capture());
-            assertEquals(List.of(RiskRule.EXPENSE_HIGH, RiskRule.UNKNOWN_DEVICE), eventCaptor.getValue().riskRules());
-        }
-
-        @Test
-        void shouldSaveOutboxEventWithEmptyRulesWhenNoRulesAreTriggered() {
-            stubNoRiskRulesTriggered();
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            riskEngineService.evaluate(request);
-
-            verify(outboxService).save(anyString(), anyString(), anyString(), eventCaptor.capture());
-            assertEquals(0, eventCaptor.getValue().score());
-            assertTrue(eventCaptor.getValue().riskRules().isEmpty());
-        }
-
-        @Test
-        void shouldThrowExceptionWhenOutboxServiceThrowsException() {
-            stubNoRiskRulesTriggered();
-            doThrow(new RuntimeException("outbox failure")).when(outboxService).save(anyString(), anyString(), anyString(), any());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            assertThrows(RuntimeException.class, () -> riskEngineService.evaluate(request));
-        }
-    }
-
-    @Nested
-    class EvaluateExceptionPropagation {
-
-        @BeforeEach
-        void setUp() {
-            when(riskOperationRepository.findBySourceEventId(SOURCE_EVENT_ID)).thenReturn(Optional.empty());
-            stubEmptyProfiles();
-        }
-
-        @Test
-        void shouldThrowExceptionWhenTransactionRiskServiceThrowsException() {
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenThrow(new IllegalStateException("transaction risk failure"));
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            assertThrows(IllegalStateException.class, () -> riskEngineService.evaluate(request));
-        }
-
-        @Test
-        void shouldThrowExceptionWhenRiskOperationRepositorySaveThrowsException() {
-            stubNonLoginThresholds();
-            stubNoRiskRulesTriggered();
-            doThrow(new RuntimeException("persistence failure")).when(riskOperationRepository).save(any(RiskOperation.class));
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            assertThrows(RuntimeException.class, () -> riskEngineService.evaluate(request));
-        }
-
-        @Test
-        void shouldThrowExceptionWhenRiskChallengeServiceThrowsException() {
-            when(thresholds.getFullVerificationPoints()).thenReturn(FULL_VERIFICATION_POINTS);
-            when(transactionRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of(new TriggeredRule(RiskRule.EXPENSE_HIGH, FULL_VERIFICATION_POINTS)));
-            when(loginRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            when(accountChangeRiskService.evaluate(any(RiskContext.class))).thenReturn(List.of());
-            doThrow(new RuntimeException("email challenge failure")).when(riskChallengeService).generateAndSendEmailCode(any(RiskOperation.class), anyString());
-            RiskEvaluationRequest request = requestWithTriggerType(RiskTriggerType.EXPENSE);
-
-            assertThrows(RuntimeException.class, () -> riskEngineService.evaluate(request));
-        }
-    }
-
-    @Nested
-    class EvaluateInputValidation {
-
-        @Test
-        void shouldThrowNullPointerExceptionWhenRequestIsNull() {
-            assertThrows(NullPointerException.class, () -> riskEngineService.evaluate(null));
+        @Nested
+        class InputValidation {
+
+            @Test
+            void shouldThrowExceptionWhenRequestIsNull() {
+                assertThrows(NullPointerException.class, () -> riskEngineService.evaluate(null));
+            }
         }
     }
 }
