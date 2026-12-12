@@ -31,7 +31,7 @@ class AccountChangeProfileManagerTest {
     private AccountChangeProfileManager manager;
 
     @Nested
-    class GetByUserId {
+    class FindByUserId {
 
         @Test
         void shouldReturnProfileWhenUserIdExists() {
@@ -44,7 +44,7 @@ class AccountChangeProfileManagerTest {
         }
 
         @Test
-        void shouldReturnEmptyWhenProfileDoesNotExist() {
+        void shouldReturnEmptyWhenUserIdHasNoProfile() {
             when(accountChangeProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
             Optional<AccountChangeProfile> result = manager.findByUserId(USER_ID);
