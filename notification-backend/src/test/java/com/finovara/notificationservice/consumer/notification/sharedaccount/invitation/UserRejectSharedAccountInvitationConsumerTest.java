@@ -2,7 +2,6 @@ package com.finovara.notificationservice.consumer.notification.sharedaccount.inv
 
 import com.finovara.contracts.sharedaccount.event.invitation.UserRejectSharedAccountInvitationEvent;
 import com.finovara.contracts.mainaccount.notification.NotificationType;
-import com.finovara.notificationservice.consumer.notification.sharedaccount.invitation.UserRejectSharedAccountInvitationConsumer;
 import com.finovara.notificationservice.notification.NotificationPersistenceService;
 import com.finovara.notificationservice.notification.dto.sharedaccount.invitation.UserRejectSharedAccountInvitationDto;
 import org.junit.jupiter.api.Nested;
