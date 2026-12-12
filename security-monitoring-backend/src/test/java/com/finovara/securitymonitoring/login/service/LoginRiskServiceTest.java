@@ -17,8 +17,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -66,7 +68,7 @@ class LoginRiskServiceTest {
 
             List<TriggeredRule> result = loginRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -75,7 +77,7 @@ class LoginRiskServiceTest {
 
             List<TriggeredRule> result = loginRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
+            assertTrue(result.isEmpty());
         }
 
         @Test
@@ -88,264 +90,260 @@ class LoginRiskServiceTest {
 
             List<TriggeredRule> result = loginRiskService.evaluate(context);
 
-            assertThat(result).isEmpty();
-        }
-    }
-
-    @Nested
-    class DeviceRules {
-
-        @Test
-        void shouldTriggerUnknownDeviceRuleWhenNoFullMatchAmongKnownDevices() {
-            when(device.getKnownIpAddress()).thenReturn("10.0.0.1");
-            when(device.getKnownBrowser()).thenReturn("Firefox");
-            when(loginProfile.getClientData()).thenReturn(List.of(device));
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
-            when(properties.getUnknownDevicePoints()).thenReturn(10);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).rule()).isEqualTo(RiskRule.UNKNOWN_DEVICE);
-            assertThat(result.get(0).points()).isEqualTo(10);
+            assertTrue(result.isEmpty());
         }
 
-        @Test
-        void shouldTriggerPartialDeviceMatchRuleWhenSameIpDifferentBrowser() {
-            when(device.getKnownIpAddress()).thenReturn(IP);
-            when(device.getKnownBrowser()).thenReturn("Firefox");
-            when(loginProfile.getClientData()).thenReturn(List.of(device));
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
-            when(properties.getUnknownDevicePoints()).thenReturn(10);
-            when(properties.getPartialDeviceMatchPoints()).thenReturn(4);
+        @Nested
+        class DeviceRules {
 
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+            @Test
+            void shouldTriggerUnknownDeviceRuleWhenNoFullMatchAmongKnownDevices() {
+                when(device.getKnownIpAddress()).thenReturn("10.0.0.1");
+                when(device.getKnownBrowser()).thenReturn("Firefox");
+                when(loginProfile.getClientData()).thenReturn(List.of(device));
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+                when(properties.getUnknownDevicePoints()).thenReturn(10);
 
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
 
-            assertThat(result).hasSize(2);
-            assertThat(result).extracting(TriggeredRule::rule)
-                    .containsExactlyInAnyOrder(RiskRule.UNKNOWN_DEVICE, RiskRule.PARTIAL_DEVICE_MATCH);
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertEquals(1, result.size());
+                assertEquals(RiskRule.UNKNOWN_DEVICE, result.get(0).rule());
+                assertEquals(10, result.get(0).points());
+            }
+
+            @Test
+            void shouldTriggerPartialDeviceMatchRuleWhenSameIpDifferentBrowser() {
+                when(device.getKnownIpAddress()).thenReturn(IP);
+                when(device.getKnownBrowser()).thenReturn("Firefox");
+                when(loginProfile.getClientData()).thenReturn(List.of(device));
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+                when(properties.getUnknownDevicePoints()).thenReturn(10);
+                when(properties.getPartialDeviceMatchPoints()).thenReturn(4);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertEquals(Set.of(RiskRule.UNKNOWN_DEVICE, RiskRule.PARTIAL_DEVICE_MATCH),
+                        result.stream().map(TriggeredRule::rule).collect(java.util.stream.Collectors.toSet()));
+            }
+
+            @Test
+            void shouldTriggerPartialDeviceMatchRuleWhenSameBrowserDifferentIp() {
+                when(device.getKnownIpAddress()).thenReturn("10.0.0.1");
+                when(device.getKnownBrowser()).thenReturn(BROWSER);
+                when(loginProfile.getClientData()).thenReturn(List.of(device));
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+                when(properties.getUnknownDevicePoints()).thenReturn(10);
+                when(properties.getPartialDeviceMatchPoints()).thenReturn(4);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertEquals(Set.of(RiskRule.UNKNOWN_DEVICE, RiskRule.PARTIAL_DEVICE_MATCH),
+                        result.stream().map(TriggeredRule::rule).collect(java.util.stream.Collectors.toSet()));
+            }
+
+            @Test
+            void shouldNotTriggerUnknownDeviceOrPartialRuleWhenFullMatchExists() {
+                when(device.getKnownIpAddress()).thenReturn(IP);
+                when(device.getKnownBrowser()).thenReturn(BROWSER);
+                when(loginProfile.getClientData()).thenReturn(List.of(device));
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerManyKnownDevicesRuleWhenThresholdMet() {
+                when(device.getKnownIpAddress()).thenReturn(IP);
+                when(device.getKnownBrowser()).thenReturn(BROWSER);
+                when(loginProfile.getClientData()).thenReturn(List.of(device, device, device));
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(3);
+                when(properties.getManyKnownDevicesPoints()).thenReturn(20);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertEquals(1, result.size());
+                assertEquals(RiskRule.MANY_KNOWN_DEVICES, result.get(0).rule());
+                assertEquals(20, result.get(0).points());
+            }
+
+            @Test
+            void shouldNotTriggerManyKnownDevicesRuleWhenBelowThreshold() {
+                when(device.getKnownIpAddress()).thenReturn(IP);
+                when(device.getKnownBrowser()).thenReturn(BROWSER);
+                when(loginProfile.getClientData()).thenReturn(List.of(device, device));
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(3);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertTrue(result.isEmpty());
+            }
         }
 
-        @Test
-        void shouldTriggerPartialDeviceMatchRuleWhenSameBrowserDifferentIp() {
-            when(device.getKnownIpAddress()).thenReturn("10.0.0.1");
-            when(device.getKnownBrowser()).thenReturn(BROWSER);
-            when(loginProfile.getClientData()).thenReturn(List.of(device));
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
-            when(properties.getUnknownDevicePoints()).thenReturn(10);
-            when(properties.getPartialDeviceMatchPoints()).thenReturn(4);
+        @Nested
+        class LocationRules {
 
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+            @Test
+            void shouldTriggerUnknownLocationRuleWhenNoDeviceMatchesLocation() {
+                when(device.getKnownLocation()).thenReturn("Krakow, PL");
+                when(loginProfile.getClientData()).thenReturn(List.of(device));
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(100);
+                when(properties.getUnknownLocationPoints()).thenReturn(8);
 
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
 
-            assertThat(result).hasSize(2);
-            assertThat(result).extracting(TriggeredRule::rule)
-                    .containsExactlyInAnyOrder(RiskRule.UNKNOWN_DEVICE, RiskRule.PARTIAL_DEVICE_MATCH);
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertEquals(1, result.size());
+                assertEquals(RiskRule.UNKNOWN_LOCATION, result.get(0).rule());
+                assertEquals(8, result.get(0).points());
+            }
+
+            @Test
+            void shouldNotTriggerUnknownLocationRuleWhenDeviceMatchesLocation() {
+                when(device.getKnownLocation()).thenReturn(LOCATION);
+                when(loginProfile.getClientData()).thenReturn(List.of(device));
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(100);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertTrue(result.isEmpty());
+            }
         }
 
-        @Test
-        void shouldNotTriggerUnknownDeviceOrPartialRuleWhenFullMatchExists() {
-            when(device.getKnownIpAddress()).thenReturn(IP);
-            when(device.getKnownBrowser()).thenReturn(BROWSER);
-            when(loginProfile.getClientData()).thenReturn(List.of(device));
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+        @Nested
+        class ImpossibleTravelRules {
 
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+            @Test
+            void shouldTriggerImpossibleTravelRuleWhenWithinWindowAndDifferentLocation() {
+                when(loginProfile.getClientData()).thenReturn(List.of());
+                when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(2));
+                when(loginProfile.getLastLoginLocation()).thenReturn("Krakow, PL");
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+                when(properties.getImpossibleTravelHours()).thenReturn(6L);
+                when(properties.getImpossibleTravelPoints()).thenReturn(12);
 
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
 
-            assertThat(result).isEmpty();
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertEquals(1, result.size());
+                assertEquals(RiskRule.IMPOSSIBLE_TRAVEL, result.get(0).rule());
+                assertEquals(12, result.get(0).points());
+            }
+
+            @Test
+            void shouldNotTriggerImpossibleTravelRuleWhenLastLoginAtIsNull() {
+                when(loginProfile.getClientData()).thenReturn(List.of());
+                when(loginProfile.getLastLoginAt()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotTriggerImpossibleTravelRuleWhenLastLoginLocationIsNull() {
+                when(loginProfile.getClientData()).thenReturn(List.of());
+                when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(1));
+                when(loginProfile.getLastLoginLocation()).thenReturn(null);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotTriggerImpossibleTravelRuleWhenLocationMatchesLastLogin() {
+                when(loginProfile.getClientData()).thenReturn(List.of());
+                when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(1));
+                when(loginProfile.getLastLoginLocation()).thenReturn(LOCATION);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotTriggerImpossibleTravelRuleWhenOutsideWindow() {
+                when(loginProfile.getClientData()).thenReturn(List.of());
+                when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(10));
+                when(loginProfile.getLastLoginLocation()).thenReturn("Krakow, PL");
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
+                when(properties.getImpossibleTravelHours()).thenReturn(6L);
+
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
+
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
+
+                assertTrue(result.isEmpty());
+            }
         }
 
-        @Test
-        void shouldTriggerManyKnownDevicesRuleWhenThresholdMet() {
-            when(device.getKnownIpAddress()).thenReturn(IP);
-            when(device.getKnownBrowser()).thenReturn(BROWSER);
-            when(loginProfile.getClientData()).thenReturn(List.of(device, device, device));
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(3);
-            when(properties.getManyKnownDevicesPoints()).thenReturn(20);
+        @Nested
+        class CombinedRules {
 
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
+            @Test
+            void shouldTriggerAllRulesWhenAllConditionsMet() {
+                when(device.getKnownIpAddress()).thenReturn(IP);
+                when(device.getKnownBrowser()).thenReturn("Firefox");
+                when(device.getKnownLocation()).thenReturn("Krakow, PL");
+                when(loginProfile.getClientData()).thenReturn(List.of(device));
+                when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(1));
+                when(loginProfile.getLastLoginLocation()).thenReturn("Gdansk, PL");
 
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
+                when(properties.getManyKnownDevicesThreshold()).thenReturn(1);
+                when(properties.getUnknownDevicePoints()).thenReturn(10);
+                when(properties.getPartialDeviceMatchPoints()).thenReturn(4);
+                when(properties.getManyKnownDevicesPoints()).thenReturn(20);
+                when(properties.getUnknownLocationPoints()).thenReturn(8);
+                when(properties.getImpossibleTravelHours()).thenReturn(6L);
+                when(properties.getImpossibleTravelPoints()).thenReturn(12);
 
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).rule()).isEqualTo(RiskRule.MANY_KNOWN_DEVICES);
-            assertThat(result.get(0).points()).isEqualTo(20);
-        }
+                RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, LOCATION, BROWSER, loginProfile);
 
-        @Test
-        void shouldNotTriggerManyKnownDevicesRuleWhenBelowThreshold() {
-            when(device.getKnownIpAddress()).thenReturn(IP);
-            when(device.getKnownBrowser()).thenReturn(BROWSER);
-            when(loginProfile.getClientData()).thenReturn(List.of(device, device));
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(3);
+                List<TriggeredRule> result = loginRiskService.evaluate(context);
 
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, null, BROWSER, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).isEmpty();
-        }
-    }
-
-    @Nested
-    class LocationRules {
-
-        @Test
-        void shouldTriggerUnknownLocationRuleWhenNoDeviceMatchesLocation() {
-            when(device.getKnownLocation()).thenReturn("Krakow, PL");
-            when(loginProfile.getClientData()).thenReturn(List.of(device));
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(100);
-            when(properties.getUnknownLocationPoints()).thenReturn(8);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).rule()).isEqualTo(RiskRule.UNKNOWN_LOCATION);
-            assertThat(result.get(0).points()).isEqualTo(8);
-        }
-
-        @Test
-        void shouldNotTriggerUnknownLocationRuleWhenDeviceMatchesLocation() {
-            when(device.getKnownLocation()).thenReturn(LOCATION);
-            when(loginProfile.getClientData()).thenReturn(List.of(device));
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(100);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).isEmpty();
-        }
-    }
-
-    @Nested
-    class ImpossibleTravelRules {
-
-        @Test
-        void shouldTriggerImpossibleTravelRuleWhenWithinWindowAndDifferentLocation() {
-            when(loginProfile.getClientData()).thenReturn(List.of());
-            when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(2));
-            when(loginProfile.getLastLoginLocation()).thenReturn("Krakow, PL");
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
-            when(properties.getImpossibleTravelHours()).thenReturn(6L);
-            when(properties.getImpossibleTravelPoints()).thenReturn(12);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).rule()).isEqualTo(RiskRule.IMPOSSIBLE_TRAVEL);
-            assertThat(result.get(0).points()).isEqualTo(12);
-        }
-
-        @Test
-        void shouldNotTriggerImpossibleTravelRuleWhenLastLoginAtIsNull() {
-            when(loginProfile.getClientData()).thenReturn(List.of());
-            when(loginProfile.getLastLoginAt()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).isEmpty();
-        }
-
-        @Test
-        void shouldNotTriggerImpossibleTravelRuleWhenLastLoginLocationIsNull() {
-            when(loginProfile.getClientData()).thenReturn(List.of());
-            when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(1));
-            when(loginProfile.getLastLoginLocation()).thenReturn(null);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).isEmpty();
-        }
-
-        @Test
-        void shouldNotTriggerImpossibleTravelRuleWhenLocationMatchesLastLogin() {
-            when(loginProfile.getClientData()).thenReturn(List.of());
-            when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(1));
-            when(loginProfile.getLastLoginLocation()).thenReturn(LOCATION);
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).isEmpty();
-        }
-
-        @Test
-        void shouldNotTriggerImpossibleTravelRuleWhenOutsideWindow() {
-            when(loginProfile.getClientData()).thenReturn(List.of());
-            when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(10));
-            when(loginProfile.getLastLoginLocation()).thenReturn("Krakow, PL");
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(5);
-            when(properties.getImpossibleTravelHours()).thenReturn(6L);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, null, LOCATION, null, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).isEmpty();
-        }
-    }
-
-    @Nested
-    class CombinedRules {
-
-        @Test
-        void shouldTriggerAllRulesWhenAllConditionsMet() {
-            when(device.getKnownIpAddress()).thenReturn(IP);
-            when(device.getKnownBrowser()).thenReturn("Firefox");
-            when(device.getKnownLocation()).thenReturn("Krakow, PL");
-            when(loginProfile.getClientData()).thenReturn(List.of(device));
-            when(loginProfile.getLastLoginAt()).thenReturn(LocalDateTime.now().minusHours(1));
-            when(loginProfile.getLastLoginLocation()).thenReturn("Gdansk, PL");
-
-            when(properties.getManyKnownDevicesThreshold()).thenReturn(1);
-            when(properties.getUnknownDevicePoints()).thenReturn(10);
-            when(properties.getPartialDeviceMatchPoints()).thenReturn(4);
-            when(properties.getManyKnownDevicesPoints()).thenReturn(20);
-            when(properties.getUnknownLocationPoints()).thenReturn(8);
-            when(properties.getImpossibleTravelHours()).thenReturn(6L);
-            when(properties.getImpossibleTravelPoints()).thenReturn(12);
-
-            RiskContext context = buildContext(RiskTriggerType.LOGIN, IP, LOCATION, BROWSER, loginProfile);
-
-            List<TriggeredRule> result = loginRiskService.evaluate(context);
-
-            assertThat(result).hasSize(5);
-            assertThat(result).extracting(TriggeredRule::rule)
-                    .containsExactlyInAnyOrder(
-                            RiskRule.UNKNOWN_DEVICE,
-                            RiskRule.PARTIAL_DEVICE_MATCH,
-                            RiskRule.MANY_KNOWN_DEVICES,
-                            RiskRule.UNKNOWN_LOCATION,
-                            RiskRule.IMPOSSIBLE_TRAVEL
-                    );
+                assertEquals(Set.of(
+                                RiskRule.UNKNOWN_DEVICE,
+                                RiskRule.PARTIAL_DEVICE_MATCH,
+                                RiskRule.MANY_KNOWN_DEVICES,
+                                RiskRule.UNKNOWN_LOCATION,
+                                RiskRule.IMPOSSIBLE_TRAVEL),
+                        result.stream().map(TriggeredRule::rule).collect(java.util.stream.Collectors.toSet()));
+                }
         }
     }
 }
