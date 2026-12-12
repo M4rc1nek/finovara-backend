@@ -18,11 +18,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.List;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +54,12 @@ class SmartReportServiceTest {
     @Mock
     private FinancialReportDto report;
 
+    @Mock
+    private List<SmartReportHandler> emptyHandlerList;
+
+    @InjectMocks
+    private SmartReportService serviceWithoutHandlers;
+
     private SmartReportService service;
 
     @BeforeEach
@@ -61,7 +67,10 @@ class SmartReportServiceTest {
         when(monthSpendingHandler.getType()).thenReturn(SmartReportType.MONTH_SPENDING);
         when(savingsRateHandler.getType()).thenReturn(SmartReportType.SAVINGS_RATE);
         service = new SmartReportService(
-                List.of(monthSpendingHandler, savingsRateHandler), questionService, templateService, reportClient);
+                List.of(monthSpendingHandler, savingsRateHandler),
+                questionService,
+                templateService,
+                reportClient);
     }
 
     @Nested
@@ -78,6 +87,10 @@ class SmartReportServiceTest {
             String result = service.generateResponse(USER_ID, QUESTION);
 
             assertEquals(ANSWER, result);
+            verify(questionService).getTypeFromQuestion(QUESTION);
+            verify(reportClient).getFinancialReport(USER_ID, PeriodType.MONTHLY);
+            verify(monthSpendingHandler).calculate(report);
+            verify(templateService).render(SmartReportType.MONTH_SPENDING, VALUE);
         }
 
         @Test
@@ -95,7 +108,7 @@ class SmartReportServiceTest {
         }
 
         @Test
-        void shouldNotCallOtherHandlersWhenHandlerForTypeExists() {
+        void shouldNotCallOtherHandlersWhenMatchingHandlerExists() {
             when(questionService.getTypeFromQuestion(QUESTION)).thenReturn(SmartReportType.MONTH_SPENDING);
             when(monthSpendingHandler.getPeriodType()).thenReturn(PeriodType.MONTHLY);
             when(reportClient.getFinancialReport(USER_ID, PeriodType.MONTHLY)).thenReturn(report);
@@ -119,6 +132,21 @@ class SmartReportServiceTest {
             String result = service.generateResponse(null, QUESTION);
 
             assertEquals(ANSWER, result);
+            verify(reportClient).getFinancialReport(null, PeriodType.MONTHLY);
+        }
+
+        @Test
+        void shouldPassNullReportToHandlerWhenClientReturnsNull() {
+            when(questionService.getTypeFromQuestion(QUESTION)).thenReturn(SmartReportType.MONTH_SPENDING);
+            when(monthSpendingHandler.getPeriodType()).thenReturn(PeriodType.MONTHLY);
+            when(reportClient.getFinancialReport(USER_ID, PeriodType.MONTHLY)).thenReturn(null);
+            when(monthSpendingHandler.calculate(null)).thenReturn(VALUE);
+            when(templateService.render(SmartReportType.MONTH_SPENDING, VALUE)).thenReturn(ANSWER);
+
+            String result = service.generateResponse(USER_ID, QUESTION);
+
+            assertEquals(ANSWER, result);
+            verify(monthSpendingHandler).calculate(null);
         }
 
         @Test
@@ -138,6 +166,7 @@ class SmartReportServiceTest {
             String result = service.generateResponse(USER_ID, null);
 
             assertEquals(UNKNOWN_QUESTION_MESSAGE, result);
+            verify(questionService).getTypeFromQuestion(null);
             verifyNoInteractions(reportClient, templateService);
         }
 
@@ -152,10 +181,21 @@ class SmartReportServiceTest {
         }
 
         @Test
+        void shouldReturnUnsupportedTypeMessageWhenHandlerListIsEmpty() {
+            when(questionService.getTypeFromQuestion(QUESTION)).thenReturn(SmartReportType.MONTH_SPENDING);
+
+            String result = serviceWithoutHandlers.generateResponse(USER_ID, QUESTION);
+
+            assertEquals(UNSUPPORTED_TYPE_MESSAGE, result);
+            verifyNoInteractions(reportClient, templateService);
+        }
+
+        @Test
         void shouldThrowExceptionWhenReportClientFails() {
             when(questionService.getTypeFromQuestion(QUESTION)).thenReturn(SmartReportType.MONTH_SPENDING);
             when(monthSpendingHandler.getPeriodType()).thenReturn(PeriodType.MONTHLY);
-            when(reportClient.getFinancialReport(USER_ID, PeriodType.MONTHLY)).thenThrow(new IllegalStateException("client error"));
+            when(reportClient.getFinancialReport(USER_ID, PeriodType.MONTHLY))
+                    .thenThrow(new IllegalStateException("client error"));
 
             assertThrows(IllegalStateException.class, () -> service.generateResponse(USER_ID, QUESTION));
 
@@ -180,41 +220,44 @@ class SmartReportServiceTest {
             when(monthSpendingHandler.getPeriodType()).thenReturn(PeriodType.MONTHLY);
             when(reportClient.getFinancialReport(USER_ID, PeriodType.MONTHLY)).thenReturn(report);
             when(monthSpendingHandler.calculate(report)).thenReturn(VALUE);
-            when(templateService.render(SmartReportType.MONTH_SPENDING, VALUE)).thenThrow(new IllegalStateException("render error"));
+            when(templateService.render(SmartReportType.MONTH_SPENDING, VALUE))
+                    .thenThrow(new IllegalStateException("render error"));
 
             assertThrows(IllegalStateException.class, () -> service.generateResponse(USER_ID, QUESTION));
+        }
+
+        @Test
+        void shouldThrowExceptionWhenQuestionLookupFails() {
+            when(questionService.getTypeFromQuestion(QUESTION)).thenThrow(new IllegalStateException("lookup error"));
+
+            assertThrows(IllegalStateException.class, () -> service.generateResponse(USER_ID, QUESTION));
+
+            verifyNoInteractions(reportClient, templateService);
         }
     }
 
     @Nested
-    class HandlerRegistration {
+    class Constructor {
 
         @Test
-        void shouldUseLastRegisteredHandlerWhenTwoHandlersHaveSameType() {
+        void shouldUseLastRegisteredHandlerWhenHandlersShareType() {
             when(savingsRateHandler.getType()).thenReturn(SmartReportType.MONTH_SPENDING);
-            SmartReportService serviceWithDuplicates = new SmartReportService(
-                    List.of(monthSpendingHandler, savingsRateHandler), questionService, templateService, reportClient);
+            SmartReportService serviceWithDuplicateTypes = new SmartReportService(
+                    List.of(monthSpendingHandler, savingsRateHandler),
+                    questionService,
+                    templateService,
+                    reportClient);
             when(questionService.getTypeFromQuestion(QUESTION)).thenReturn(SmartReportType.MONTH_SPENDING);
             when(savingsRateHandler.getPeriodType()).thenReturn(PeriodType.DAILY);
             when(reportClient.getFinancialReport(USER_ID, PeriodType.DAILY)).thenReturn(report);
             when(savingsRateHandler.calculate(report)).thenReturn(VALUE);
             when(templateService.render(SmartReportType.MONTH_SPENDING, VALUE)).thenReturn(ANSWER);
 
-            String result = serviceWithDuplicates.generateResponse(USER_ID, QUESTION);
+            String result = serviceWithDuplicateTypes.generateResponse(USER_ID, QUESTION);
 
             assertEquals(ANSWER, result);
             verify(monthSpendingHandler, never()).calculate(any());
-        }
-
-        @Test
-        void shouldReturnUnsupportedTypeMessageWhenHandlerListIsEmpty() {
-            SmartReportService serviceWithoutHandlers = new SmartReportService(
-                    Collections.emptyList(), questionService, templateService, reportClient);
-            when(questionService.getTypeFromQuestion(QUESTION)).thenReturn(SmartReportType.MONTH_SPENDING);
-
-            String result = serviceWithoutHandlers.generateResponse(USER_ID, QUESTION);
-
-            assertEquals(UNSUPPORTED_TYPE_MESSAGE, result);
+            verify(savingsRateHandler).calculate(report);
         }
 
         @Test
