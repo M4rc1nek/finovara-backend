@@ -43,23 +43,27 @@ class SmartReportQuestionServiceTest {
     @InjectMocks
     private SmartReportQuestionService service;
 
+    private Map<String, List<String>> files;
+
+    @BeforeEach
+    void setUp() {
+        files = new HashMap<>();
+    }
+
+    private void configureResourceLoader() {
+        when(resourceLoader.readLines(any(String.class)))
+                .thenAnswer(invocation -> files.getOrDefault(invocation.getArgument(0), Collections.emptyList()));
+    }
+
     @Nested
     class Init {
 
-        private Map<String, List<String>> files;
-
-        @BeforeEach
-        void setUp() {
-            files = new HashMap<>();
-            when(resourceLoader.readLines(any(String.class)))
-                    .thenAnswer(invocation -> files.getOrDefault(invocation.getArgument(0), Collections.emptyList()));
-        }
-
         @Test
-        void shouldReturnTypeWhenQuestionMatchesRegisteredLine() {
+        void shouldRegisterQuestionWhenQuestionFileContainsValidLine() {
             files.put(MONTH_SPENDING_FILE, List.of(MONTH_SPENDING_LINE));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             SmartReportType result = service.getTypeFromQuestion("Ile wydałem w tym miesiącu?");
 
             assertEquals(SmartReportType.MONTH_SPENDING, result);
@@ -72,16 +76,31 @@ class SmartReportQuestionServiceTest {
                 "Jaki jest mój wskaźnik wydatków?,EXPENSE_RATE",
                 "Jaki jest mój wskaźnik oszczędności?,SAVINGS_RATE"
         })
-        void shouldReturnTypeFromEachQuestionFileWhenQuestionIsRegistered(String question, SmartReportType expectedType) {
-            files.put(MONTH_SPENDING_FILE, List.of("MONTH_SPENDING|Ile wydałem w tym miesiącu?"));
-            files.put(AVERAGE_DAY_SPENDING_FILE, List.of("AVERAGE_DAY_SPENDING|Ile średnio wydaję dziennie?"));
-            files.put(EXPENSE_RATE_FILE, List.of("EXPENSE_RATE|Jaki jest mój wskaźnik wydatków?"));
-            files.put(SAVINGS_RATE_FILE, List.of("SAVINGS_RATE|Jaki jest mój wskaźnik oszczędności?"));
-            service.init();
+        void shouldRegisterQuestionFromEveryQuestionFileWhenLineIsValid(
+                String question, SmartReportType expectedType) {
+            files.put(MONTH_SPENDING_FILE, List.of(MONTH_SPENDING_LINE));
+            files.put(AVERAGE_DAY_SPENDING_FILE, List.of(
+                    "AVERAGE_DAY_SPENDING|Ile średnio wydaję dziennie?"));
+            files.put(EXPENSE_RATE_FILE, List.of(
+                    "EXPENSE_RATE|Jaki jest mój wskaźnik wydatków?"));
+            files.put(SAVINGS_RATE_FILE, List.of(
+                    "SAVINGS_RATE|Jaki jest mój wskaźnik oszczędności?"));
 
+            configureResourceLoader();
+            service.init();
             SmartReportType result = service.getTypeFromQuestion(question);
 
             assertEquals(expectedType, result);
+        }
+
+        @Test
+        void shouldReturnNullWhenAllQuestionFilesAreEmpty() {
+            configureResourceLoader();
+            service.init();
+
+            SmartReportType result = service.getTypeFromQuestion("Pytanie");
+
+            assertNull(result);
         }
 
         @ParameterizedTest
@@ -92,51 +111,34 @@ class SmartReportQuestionServiceTest {
                 "ile wydałem w tym miesiącu ?",
                 "Ile wydałem w tym miesiącu??"
         })
-        void shouldReturnTypeWhenQuestionDiffersByCaseDiacriticsWhitespaceOrQuestionMarks(String question) {
+        void shouldNormalizeQuestionWhenCaseDiacriticsWhitespaceOrQuestionMarksDiffer(String question) {
             files.put(MONTH_SPENDING_FILE, List.of(MONTH_SPENDING_LINE));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             SmartReportType result = service.getTypeFromQuestion(question);
 
             assertEquals(SmartReportType.MONTH_SPENDING, result);
         }
 
-        @Test
-        void shouldReturnNullWhenQuestionIsUnknown() {
-            files.put(MONTH_SPENDING_FILE, List.of(MONTH_SPENDING_LINE));
-            service.init();
-
-            SmartReportType result = service.getTypeFromQuestion("Zupełnie inne pytanie");
-
-            assertNull(result);
-        }
-
-        @Test
-        void shouldReturnNullWhenQuestionIsNull() {
-            files.put(MONTH_SPENDING_FILE, List.of(MONTH_SPENDING_LINE));
-            service.init();
-
-            SmartReportType result = service.getTypeFromQuestion(null);
-
-            assertNull(result);
-        }
-
         @ParameterizedTest
         @ValueSource(strings = {"MONTH_SPENDING", "MONTH_SPENDING|Pytanie|dodatkowe", ""})
-        void shouldIgnoreLineWhenLineDoesNotHaveExactlyTwoParts(String line) {
+        void shouldIgnoreQuestionFileLineWhenItDoesNotContainExactlyTwoParts(String line) {
             files.put(MONTH_SPENDING_FILE, List.of(line));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             SmartReportType result = service.getTypeFromQuestion("Pytanie");
 
             assertNull(result);
         }
 
         @Test
-        void shouldTrimTypeNameWhenTypeNameHasWhitespace() {
+        void shouldTrimTypeNameWhenTypeNameContainsWhitespace() {
             files.put(MONTH_SPENDING_FILE, List.of(" MONTH_SPENDING |Pytanie testowe"));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             SmartReportType result = service.getTypeFromQuestion("Pytanie testowe");
 
             assertEquals(SmartReportType.MONTH_SPENDING, result);
@@ -145,8 +147,9 @@ class SmartReportQuestionServiceTest {
         @Test
         void shouldOverwritePreviousTypeWhenQuestionIsDuplicated() {
             files.put(MONTH_SPENDING_FILE, List.of("MONTH_SPENDING|Pytanie", "SAVINGS_RATE|pytanie?"));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             SmartReportType result = service.getTypeFromQuestion("Pytanie");
 
             assertEquals(SmartReportType.SAVINGS_RATE, result);
@@ -154,6 +157,7 @@ class SmartReportQuestionServiceTest {
 
         @Test
         void shouldReadEveryQuestionFileExactlyOnceWhenInitIsCalled() {
+            configureResourceLoader();
             service.init();
 
             verify(resourceLoader, times(1)).readLines(MONTH_SPENDING_FILE);
@@ -164,27 +168,50 @@ class SmartReportQuestionServiceTest {
         }
 
         @Test
-        void shouldThrowExceptionWhenTypeNameIsUnknown() {
+        void shouldThrowExceptionWhenQuestionTypeIsUnknown() {
             files.put(MONTH_SPENDING_FILE, List.of("UNKNOWN_TYPE|Pytanie"));
 
+            configureResourceLoader();
             assertThrows(IllegalArgumentException.class, () -> service.init());
         }
-    }
-
-    @Nested
-    class InitWithLoaderFailure {
 
         @Test
         void shouldThrowExceptionWhenResourceLoaderFails() {
             when(resourceLoader.readLines(MONTH_SPENDING_FILE))
-                    .thenThrow(new ServiceUnavailableException("Failed to load resource", new IllegalStateException("missing")));
+                    .thenThrow(new ServiceUnavailableException(
+                            "Failed to load resource", new IllegalStateException("missing")));
 
             assertThrows(ServiceUnavailableException.class, () -> service.init());
+
+            verify(resourceLoader).readLines(MONTH_SPENDING_FILE);
+            verifyNoMoreInteractions(resourceLoader);
         }
     }
 
     @Nested
-    class GetTypeFromQuestionWithoutInit {
+    class GetTypeFromQuestion {
+
+        @Test
+        void shouldReturnNullWhenQuestionIsUnknown() {
+            files.put(MONTH_SPENDING_FILE, List.of(MONTH_SPENDING_LINE));
+
+            configureResourceLoader();
+            service.init();
+            SmartReportType result = service.getTypeFromQuestion("Zupełnie inne pytanie");
+
+            assertNull(result);
+        }
+
+        @Test
+        void shouldReturnNullWhenQuestionIsNull() {
+            files.put(MONTH_SPENDING_FILE, List.of(MONTH_SPENDING_LINE));
+
+            configureResourceLoader();
+            service.init();
+            SmartReportType result = service.getTypeFromQuestion(null);
+
+            assertNull(result);
+        }
 
         @Test
         void shouldReturnNullWhenInitWasNotCalled() {
