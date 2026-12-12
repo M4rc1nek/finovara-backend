@@ -3,7 +3,6 @@ package com.finovara.reportservice.sharedaccount.report.finances.response.servic
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -42,27 +41,20 @@ class SharedAccountFinancialReportServiceTest {
 
         @ParameterizedTest
         @EnumSource(PeriodType.class)
-        void shouldReturnReportFromClientWhenPeriodTypeIsValid(PeriodType periodType) {
-            when(financeBackendSharedReportClient.getFinancialReport(OWNER_ID, MEMBER_ID, periodType)).thenReturn(report);
+        void shouldReturnReportWhenPeriodTypeIsSupported(PeriodType periodType) {
+            when(financeBackendSharedReportClient.getFinancialReport(OWNER_ID, MEMBER_ID, periodType))
+                    .thenReturn(report);
 
             FinancialReportDto result = service.buildReport(OWNER_ID, MEMBER_ID, periodType);
 
             assertEquals(report, result);
-        }
-
-        @Test
-        void shouldCallClientExactlyOnceWhenPeriodTypeIsValid() {
-            when(financeBackendSharedReportClient.getFinancialReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY)).thenReturn(report);
-
-            service.buildReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY);
-
-            verify(financeBackendSharedReportClient, times(1)).getFinancialReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY);
-            verifyNoMoreInteractions(financeBackendSharedReportClient);
+            verify(financeBackendSharedReportClient).getFinancialReport(OWNER_ID, MEMBER_ID, periodType);
         }
 
         @Test
         void shouldReturnNullWhenClientReturnsNull() {
-            when(financeBackendSharedReportClient.getFinancialReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY)).thenReturn(null);
+            when(financeBackendSharedReportClient.getFinancialReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY))
+                    .thenReturn(null);
 
             FinancialReportDto result = service.buildReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY);
 
@@ -71,11 +63,32 @@ class SharedAccountFinancialReportServiceTest {
 
         @Test
         void shouldPassNullIdsToClientWhenIdsAreNull() {
-            when(financeBackendSharedReportClient.getFinancialReport(null, null, PeriodType.MONTHLY)).thenReturn(report);
+            when(financeBackendSharedReportClient.getFinancialReport(null, null, PeriodType.MONTHLY))
+                    .thenReturn(report);
 
             FinancialReportDto result = service.buildReport(null, null, PeriodType.MONTHLY);
 
             assertEquals(report, result);
+            verify(financeBackendSharedReportClient).getFinancialReport(null, null, PeriodType.MONTHLY);
+        }
+
+        @Test
+        void shouldCallClientExactlyOnceWhenReportIsBuilt() {
+            when(financeBackendSharedReportClient.getFinancialReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY))
+                    .thenReturn(report);
+
+            service.buildReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY);
+
+            verify(financeBackendSharedReportClient)
+                    .getFinancialReport(OWNER_ID, MEMBER_ID, PeriodType.DAILY);
+            verifyNoMoreInteractions(financeBackendSharedReportClient);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenPeriodTypeIsNull() {
+            assertThrows(InvalidInputException.class, () -> service.buildReport(OWNER_ID, MEMBER_ID, null));
+
+            verifyNoInteractions(financeBackendSharedReportClient);
         }
 
         @Test
@@ -83,23 +96,11 @@ class SharedAccountFinancialReportServiceTest {
             when(financeBackendSharedReportClient.getFinancialReport(OWNER_ID, MEMBER_ID, PeriodType.WEEKLY))
                     .thenThrow(new IllegalStateException("client error"));
 
-            assertThrows(IllegalStateException.class, () -> service.buildReport(OWNER_ID, MEMBER_ID, PeriodType.WEEKLY));
-        }
-    }
+            assertThrows(IllegalStateException.class,
+                    () -> service.buildReport(OWNER_ID, MEMBER_ID, PeriodType.WEEKLY));
 
-    @Nested
-    class BuildReportWithInvalidInput {
-
-        @Test
-        void shouldThrowExceptionWhenPeriodTypeIsNull() {
-            assertThrows(InvalidInputException.class, () -> service.buildReport(OWNER_ID, MEMBER_ID, null));
-        }
-
-        @Test
-        void shouldThrowExceptionWhenPeriodTypeIsNullAndNotCallClient() {
-            assertThrows(InvalidInputException.class, () -> service.buildReport(OWNER_ID, MEMBER_ID, null));
-
-            verifyNoInteractions(financeBackendSharedReportClient);
+            verify(financeBackendSharedReportClient)
+                    .getFinancialReport(OWNER_ID, MEMBER_ID, PeriodType.WEEKLY);
         }
     }
 }
