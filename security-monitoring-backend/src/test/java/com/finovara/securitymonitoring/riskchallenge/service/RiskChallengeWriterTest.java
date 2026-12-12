@@ -6,8 +6,10 @@ import com.finovara.securitymonitoring.riskchallenge.dto.ChallengeConfirmationRe
 import com.finovara.securitymonitoring.riskengine.model.RiskOperation;
 import com.finovara.securitymonitoring.riskengine.repository.RiskOperationRepository;
 import com.finovara.securitymonitoring.util.riskoperation.RiskOperationManager;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -33,51 +35,58 @@ class RiskChallengeWriterTest {
     @Mock
     private RiskOperation operation;
 
-    @Test
-    void shouldPersistEmailCodeAndExpiryOnLockedOperation() {
-        LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(10);
-        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+    @InjectMocks
+    private RiskChallengeWriter writer;
 
-        writer().saveEmailCode(OPERATION_ID, CODE, expiresAt);
+    @Nested
+    class SaveEmailCode {
 
-        verify(operation).setEmailCode(CODE);
-        verify(operation).setEmailCodeExpiresAt(expiresAt);
-        verify(riskOperationRepository).save(operation);
+        @Test
+        void shouldPersistEmailCodeAndExpiryWhenOperationIsLocked() {
+            LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(10);
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+
+            writer.saveEmailCode(OPERATION_ID, CODE, expiresAt);
+
+            verify(operation).setEmailCode(CODE);
+            verify(operation).setEmailCodeExpiresAt(expiresAt);
+            verify(riskOperationRepository).save(operation);
+        }
     }
 
-    @Test
-    void shouldConfirmPasswordAndReturnCurrentVerificationState() {
-        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
-        when(operation.requiresPassword()).thenReturn(true);
-        when(operation.getId()).thenReturn(OPERATION_ID);
-        when(operation.isFullyVerified()).thenReturn(true);
+    @Nested
+    class ConfirmPassword {
 
-        ChallengeConfirmationResponse response = writer().confirmPassword(OPERATION_ID);
+        @Test
+        void shouldConfirmPasswordAndReturnCurrentVerificationStateWhenChallengeRequiresIt() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresPassword()).thenReturn(true);
+            when(operation.getId()).thenReturn(OPERATION_ID);
+            when(operation.isFullyVerified()).thenReturn(true);
 
-        assertEquals(new ChallengeConfirmationResponse(OPERATION_ID, true), response);
-        verify(operation).setPasswordConfirmed(true);
-        verify(riskOperationRepository).save(operation);
-    }
+            ChallengeConfirmationResponse response = writer.confirmPassword(OPERATION_ID);
 
-    @Test
-    void shouldRejectPasswordConfirmationIfChallengeIsNoLongerRequired() {
-        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
-        when(operation.requiresPassword()).thenReturn(false);
+            assertEquals(new ChallengeConfirmationResponse(OPERATION_ID, true), response);
+            verify(operation).setPasswordConfirmed(true);
+            verify(riskOperationRepository).save(operation);
+        }
 
-        assertThrows(RiskOperationStateException.class, () -> writer().confirmPassword(OPERATION_ID));
+        @Test
+        void shouldThrowExceptionWhenPasswordChallengeIsNoLongerRequired() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID)).thenReturn(operation);
+            when(operation.requiresPassword()).thenReturn(false);
 
-        verify(riskOperationRepository, never()).save(operation);
-    }
+            assertThrows(RiskOperationStateException.class, () -> writer.confirmPassword(OPERATION_ID));
 
-    @Test
-    void shouldFailWhenOperationDoesNotExist() {
-        when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID))
-                .thenThrow(new RequestedEntityNotFoundException("Risk operation not found id=" + OPERATION_ID));
+            verify(riskOperationRepository, never()).save(operation);
+        }
 
-        assertThrows(RequestedEntityNotFoundException.class, () -> writer().confirmPassword(OPERATION_ID));
-    }
+        @Test
+        void shouldThrowExceptionWhenOperationDoesNotExist() {
+            when(riskOperationManager.getByIdForUpdateOrThrow(OPERATION_ID))
+                    .thenThrow(new RequestedEntityNotFoundException("Risk operation not found id=" + OPERATION_ID));
 
-    private RiskChallengeWriter writer() {
-        return new RiskChallengeWriter(riskOperationRepository, riskOperationManager);
+            assertThrows(RequestedEntityNotFoundException.class, () -> writer.confirmPassword(OPERATION_ID));
+        }
     }
 }

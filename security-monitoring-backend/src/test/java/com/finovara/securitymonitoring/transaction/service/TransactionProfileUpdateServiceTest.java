@@ -80,7 +80,7 @@ class TransactionProfileUpdateServiceTest {
         }
 
         @Test
-        void shouldAddFirstExpenseAndPersistUpdatedProfile() {
+        void shouldAddFirstExpenseAndPersistUpdatedProfileWhenHandlingExpenseEvent() {
             ExpenseActivityEvent event = new ExpenseActivityEvent(USER_ID, ExpenseActivityType.ADDED_EXPENSE,
                     new BigDecimal("100.00"), ExpenseCategory.FOOD, null, null, OCCURRED_AT);
             when(transactionProfileRepository.findByUserIdForUpdate(USER_ID)).thenReturn(Optional.of(profile));
@@ -98,7 +98,7 @@ class TransactionProfileUpdateServiceTest {
         }
 
         @Test
-        void shouldCalculateAverageUsingExistingDataAndRoundHalfUp() {
+        void shouldCalculateAverageUsingExistingDataAndRoundHalfUpWhenHandlingExpenseEvent() {
             profile.setAverageExpenseAmount(new BigDecimal("100.00"));
             profile.setExpenseCount(2L);
             profile.setLargestExpenseAmount(new BigDecimal("150.00"));
@@ -172,7 +172,7 @@ class TransactionProfileUpdateServiceTest {
         }
 
         @Test
-        void shouldAddFirstRevenueAndPersistUpdatedProfile() {
+        void shouldAddFirstRevenueAndPersistUpdatedProfileWhenHandlingRevenueEvent() {
             RevenueActivityEvent event = new RevenueActivityEvent(USER_ID, RevenueActivityType.ADDED_REVENUE,
                     new BigDecimal("500.00"), RevenueCategory.SALARY, null, null, OCCURRED_AT);
             when(transactionProfileRepository.findByUserIdForUpdate(USER_ID)).thenReturn(Optional.of(profile));
@@ -228,7 +228,7 @@ class TransactionProfileUpdateServiceTest {
         }
 
         @Test
-        void shouldIgnoreNullEvent() {
+        void shouldIgnoreNullEventWhenHandlingExpenseEvent() {
             assertDoesNotThrow(() -> service.handlePiggyBankEvent(null));
             verifyNoInteractions(transactionProfileRepository);
         }

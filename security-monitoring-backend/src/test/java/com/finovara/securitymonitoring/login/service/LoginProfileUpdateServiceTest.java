@@ -21,10 +21,20 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.EnumSource.Mode.EXCLUDE;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class LoginProfileUpdateServiceTest {
@@ -98,7 +108,7 @@ class LoginProfileUpdateServiceTest {
             }
 
             @Test
-            void shouldThrowExceptionWithUserIdInMessageWhenProfileNotFound() {
+            void shouldThrowExceptionWhenProfileNotFoundAndIncludeUserIdInMessage() {
                 RequestedEntityNotFoundException exception = assertThrows(
                         RequestedEntityNotFoundException.class, () -> service.handleLoginEvent(event));
 
@@ -364,7 +374,7 @@ class LoginProfileUpdateServiceTest {
             }
 
             @Test
-            void shouldNotSaveProfileWhenNullPointerExceptionThrown() {
+            void shouldThrowExceptionWhenIpIsNullAndClientDataIsNotEmptyWithoutSavingProfile() {
                 profile.getClientData().add(createClient(IP_ADDRESS, BROWSER));
                 when(event.ipAddress()).thenReturn(null);
                 when(event.browser()).thenReturn(BROWSER);
