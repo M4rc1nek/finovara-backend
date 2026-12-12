@@ -96,389 +96,389 @@ class TransactionRiskServiceTest {
 
             assertTrue(result.isEmpty());
         }
-    }
 
-    @Nested
-    class ExpenseRules {
+        @Nested
+        class ExpenseRules {
 
-        @Test
-        void shouldReturnEmptyListWhenNoConditionIsMet() {
-            TransactionProfile profile = defaultProfile()
-                    .largestExpenseAmount(BigDecimal.valueOf(2000))
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.valueOf(100), null, profile);
+            @Test
+            void shouldReturnEmptyListWhenNoConditionIsMet() {
+                TransactionProfile profile = defaultProfile()
+                        .largestExpenseAmount(BigDecimal.valueOf(2000))
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.valueOf(100), null, profile);
 
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
 
-            assertTrue(result.isEmpty());
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerExpenseHighRuleWhenAmountExceedsThreshold() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, EXPENSE_HIGH_AMOUNT.add(BigDecimal.ONE), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.EXPENSE_HIGH, EXPENSE_HIGH_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldNotTriggerExpenseHighRuleWhenAmountEqualsThreshold() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, EXPENSE_HIGH_AMOUNT, null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerExpenseRecordRuleWhenAmountExceedsLargestExpense() {
+                TransactionProfile profile = defaultProfile()
+                        .largestExpenseAmount(BigDecimal.valueOf(50))
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.valueOf(100), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.EXPENSE_RECORD, EXPENSE_RECORD_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldNotTriggerExpenseRecordRuleWhenLargestExpenseAmountIsNull() {
+                TransactionProfile profile = defaultProfile()
+                        .largestExpenseAmount(null)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.valueOf(100), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerFirstTransactionHighRuleWhenExpenseCountIsZeroAndAmountExceedsThreshold() {
+                TransactionProfile profile = defaultProfile()
+                        .expenseCount(0L)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, FIRST_TRANSACTION_AMOUNT.add(BigDecimal.ONE), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.FIRST_TRANSACTION_HIGH, FIRST_TRANSACTION_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldNotTriggerFirstTransactionHighRuleWhenExpenseCountIsNotZero() {
+                TransactionProfile profile = defaultProfile()
+                        .expenseCount(3L)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, FIRST_TRANSACTION_AMOUNT.add(BigDecimal.ONE), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotEvaluateAmountRulesWhenAmountIsNull() {
+                TransactionProfile profile = defaultProfile()
+                        .expenseCount(0L)
+                        .largestExpenseAmount(BigDecimal.ONE)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, null, null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerExpenseNewCategoryRuleWhenCategoryDiffersFromLastExpenseCategory() {
+                TransactionProfile profile = defaultProfile()
+                        .lastExpenseCategory(ExpenseCategory.FOOD)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.TEN, ExpenseCategory.TRANSPORT.name(), profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.EXPENSE_NEW_CATEGORY, EXPENSE_CATEGORY_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldNotTriggerExpenseNewCategoryRuleWhenCategoryMatchesLastExpenseCategory() {
+                TransactionProfile profile = defaultProfile()
+                        .lastExpenseCategory(ExpenseCategory.FOOD)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.TEN, ExpenseCategory.FOOD.name(), profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotTriggerExpenseNewCategoryRuleWhenCategoryIsNull() {
+                TransactionProfile profile = defaultProfile()
+                        .lastExpenseCategory(ExpenseCategory.FOOD)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.TEN, null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotTriggerExpenseNewCategoryRuleWhenLastExpenseCategoryIsNull() {
+                TransactionProfile profile = defaultProfile()
+                        .lastExpenseCategory(null)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.TEN, ExpenseCategory.FOOD.name(), profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldEvaluateCategoryRuleIndependentlyWhenAmountIsNull() {
+                TransactionProfile profile = defaultProfile()
+                        .lastExpenseCategory(ExpenseCategory.FOOD)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.EXPENSE, null, ExpenseCategory.TRANSPORT.name(), profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.EXPENSE_NEW_CATEGORY, EXPENSE_CATEGORY_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldTriggerAllExpenseRulesWhenAllConditionsMet() {
+                TransactionProfile profile = defaultProfile()
+                        .expenseCount(0L)
+                        .largestExpenseAmount(BigDecimal.valueOf(100))
+                        .lastExpenseCategory(ExpenseCategory.FOOD)
+                        .build();
+                RiskContext riskContext = context(
+                        RiskTriggerType.EXPENSE,
+                        EXPENSE_HIGH_AMOUNT.add(BigDecimal.valueOf(500)),
+                        ExpenseCategory.TRANSPORT.name(),
+                        profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(4, result.size());
+                assertTrue(result.contains(new TriggeredRule(RiskRule.EXPENSE_HIGH, EXPENSE_HIGH_POINTS)));
+                assertTrue(result.contains(new TriggeredRule(RiskRule.EXPENSE_RECORD, EXPENSE_RECORD_POINTS)));
+                assertTrue(result.contains(new TriggeredRule(RiskRule.FIRST_TRANSACTION_HIGH, FIRST_TRANSACTION_POINTS)));
+                assertTrue(result.contains(new TriggeredRule(RiskRule.EXPENSE_NEW_CATEGORY, EXPENSE_CATEGORY_POINTS)));
+            }
         }
 
-        @Test
-        void shouldTriggerExpenseHighRuleWhenAmountExceedsThreshold() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, EXPENSE_HIGH_AMOUNT.add(BigDecimal.ONE), null, profile);
+        @Nested
+        class RevenueRules {
 
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+            @Test
+            void shouldReturnEmptyListWhenAmountIsNull() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.REVENUE, null, null, profile);
 
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.EXPENSE_HIGH, EXPENSE_HIGH_POINTS), result.get(0));
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerRevenueHighRuleWhenAmountExceedsThreshold() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.REVENUE, REVENUE_HIGH_AMOUNT.add(BigDecimal.ONE), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.REVENUE_HIGH, REVENUE_HIGH_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldTriggerRevenueLowRuleWhenAmountIsPositiveAndBelowThreshold() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.REVENUE, BigDecimal.valueOf(10), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.REVENUE_LOW, REVENUE_LOW_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldNotTriggerRevenueLowRuleWhenAmountIsZero() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.REVENUE, BigDecimal.ZERO, null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotTriggerRevenueLowRuleWhenAmountIsNegative() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.REVENUE, BigDecimal.valueOf(-10), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerFirstTransactionHighRuleWhenRevenueCountIsZeroAndAmountExceedsThreshold() {
+                TransactionProfile profile = defaultProfile()
+                        .revenueCount(0L)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.REVENUE, FIRST_TRANSACTION_AMOUNT.add(BigDecimal.ONE), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.FIRST_TRANSACTION_HIGH, FIRST_TRANSACTION_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldNotTriggerFirstTransactionHighRuleWhenRevenueCountIsNotZero() {
+                TransactionProfile profile = defaultProfile()
+                        .revenueCount(5L)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.REVENUE, FIRST_TRANSACTION_AMOUNT.add(BigDecimal.ONE), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerAllRevenueRulesWhenAllConditionsMet() {
+                TransactionProfile profile = defaultProfile()
+                        .revenueCount(0L)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.REVENUE, REVENUE_HIGH_AMOUNT.add(BigDecimal.valueOf(600)), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(2, result.size());
+                assertTrue(result.contains(new TriggeredRule(RiskRule.REVENUE_HIGH, REVENUE_HIGH_POINTS)));
+                assertTrue(result.contains(new TriggeredRule(RiskRule.FIRST_TRANSACTION_HIGH, FIRST_TRANSACTION_POINTS)));
+            }
         }
 
-        @Test
-        void shouldNotTriggerExpenseHighRuleWhenAmountEqualsThreshold() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, EXPENSE_HIGH_AMOUNT, null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldTriggerExpenseRecordRuleWhenAmountExceedsLargestExpense() {
-            TransactionProfile profile = defaultProfile()
-                    .largestExpenseAmount(BigDecimal.valueOf(50))
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.valueOf(100), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.EXPENSE_RECORD, EXPENSE_RECORD_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldNotTriggerExpenseRecordRuleWhenLargestExpenseAmountIsNull() {
-            TransactionProfile profile = defaultProfile()
-                    .largestExpenseAmount(null)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.valueOf(100), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldTriggerFirstTransactionHighRuleWhenExpenseCountIsZeroAndAmountExceedsThreshold() {
-            TransactionProfile profile = defaultProfile()
-                    .expenseCount(0L)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, FIRST_TRANSACTION_AMOUNT.add(BigDecimal.ONE), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.FIRST_TRANSACTION_HIGH, FIRST_TRANSACTION_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldNotTriggerFirstTransactionHighRuleWhenExpenseCountIsNotZero() {
-            TransactionProfile profile = defaultProfile()
-                    .expenseCount(3L)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, FIRST_TRANSACTION_AMOUNT.add(BigDecimal.ONE), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldNotEvaluateAmountRulesWhenAmountIsNull() {
-            TransactionProfile profile = defaultProfile()
-                    .expenseCount(0L)
-                    .largestExpenseAmount(BigDecimal.ONE)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, null, null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldTriggerExpenseNewCategoryRuleWhenCategoryDiffersFromLastExpenseCategory() {
-            TransactionProfile profile = defaultProfile()
-                    .lastExpenseCategory(ExpenseCategory.FOOD)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.TEN, ExpenseCategory.TRANSPORT.name(), profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.EXPENSE_NEW_CATEGORY, EXPENSE_CATEGORY_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldNotTriggerExpenseNewCategoryRuleWhenCategoryMatchesLastExpenseCategory() {
-            TransactionProfile profile = defaultProfile()
-                    .lastExpenseCategory(ExpenseCategory.FOOD)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.TEN, ExpenseCategory.FOOD.name(), profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldNotTriggerExpenseNewCategoryRuleWhenCategoryIsNull() {
-            TransactionProfile profile = defaultProfile()
-                    .lastExpenseCategory(ExpenseCategory.FOOD)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.TEN, null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldNotTriggerExpenseNewCategoryRuleWhenLastExpenseCategoryIsNull() {
-            TransactionProfile profile = defaultProfile()
-                    .lastExpenseCategory(null)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, BigDecimal.TEN, ExpenseCategory.FOOD.name(), profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldEvaluateCategoryRuleIndependentlyWhenAmountIsNull() {
-            TransactionProfile profile = defaultProfile()
-                    .lastExpenseCategory(ExpenseCategory.FOOD)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.EXPENSE, null, ExpenseCategory.TRANSPORT.name(), profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.EXPENSE_NEW_CATEGORY, EXPENSE_CATEGORY_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldTriggerAllExpenseRulesWhenAllConditionsMet() {
-            TransactionProfile profile = defaultProfile()
-                    .expenseCount(0L)
-                    .largestExpenseAmount(BigDecimal.valueOf(100))
-                    .lastExpenseCategory(ExpenseCategory.FOOD)
-                    .build();
-            RiskContext riskContext = context(
-                    RiskTriggerType.EXPENSE,
-                    EXPENSE_HIGH_AMOUNT.add(BigDecimal.valueOf(500)),
-                    ExpenseCategory.TRANSPORT.name(),
-                    profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(4, result.size());
-            assertTrue(result.contains(new TriggeredRule(RiskRule.EXPENSE_HIGH, EXPENSE_HIGH_POINTS)));
-            assertTrue(result.contains(new TriggeredRule(RiskRule.EXPENSE_RECORD, EXPENSE_RECORD_POINTS)));
-            assertTrue(result.contains(new TriggeredRule(RiskRule.FIRST_TRANSACTION_HIGH, FIRST_TRANSACTION_POINTS)));
-            assertTrue(result.contains(new TriggeredRule(RiskRule.EXPENSE_NEW_CATEGORY, EXPENSE_CATEGORY_POINTS)));
-        }
-    }
-
-    @Nested
-    class RevenueRules {
-
-        @Test
-        void shouldReturnEmptyListWhenAmountIsNull() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.REVENUE, null, null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldTriggerRevenueHighRuleWhenAmountExceedsThreshold() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.REVENUE, REVENUE_HIGH_AMOUNT.add(BigDecimal.ONE), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.REVENUE_HIGH, REVENUE_HIGH_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldTriggerRevenueLowRuleWhenAmountIsPositiveAndBelowThreshold() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.REVENUE, BigDecimal.valueOf(10), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.REVENUE_LOW, REVENUE_LOW_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldNotTriggerRevenueLowRuleWhenAmountIsZero() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.REVENUE, BigDecimal.ZERO, null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldNotTriggerRevenueLowRuleWhenAmountIsNegative() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.REVENUE, BigDecimal.valueOf(-10), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldTriggerFirstTransactionHighRuleWhenRevenueCountIsZeroAndAmountExceedsThreshold() {
-            TransactionProfile profile = defaultProfile()
-                    .revenueCount(0L)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.REVENUE, FIRST_TRANSACTION_AMOUNT.add(BigDecimal.ONE), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.FIRST_TRANSACTION_HIGH, FIRST_TRANSACTION_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldNotTriggerFirstTransactionHighRuleWhenRevenueCountIsNotZero() {
-            TransactionProfile profile = defaultProfile()
-                    .revenueCount(5L)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.REVENUE, FIRST_TRANSACTION_AMOUNT.add(BigDecimal.ONE), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldTriggerAllRevenueRulesWhenAllConditionsMet() {
-            TransactionProfile profile = defaultProfile()
-                    .revenueCount(0L)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.REVENUE, REVENUE_HIGH_AMOUNT.add(BigDecimal.valueOf(600)), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(2, result.size());
-            assertTrue(result.contains(new TriggeredRule(RiskRule.REVENUE_HIGH, REVENUE_HIGH_POINTS)));
-            assertTrue(result.contains(new TriggeredRule(RiskRule.FIRST_TRANSACTION_HIGH, FIRST_TRANSACTION_POINTS)));
-        }
-    }
-
-    @Nested
-    class PiggyBankRules {
-
-        @Test
-        void shouldReturnEmptyListWhenAmountIsNull() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, null, null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldTriggerPiggyBankHighRuleWhenAmountExceedsThreshold() {
-            TransactionProfile profile = defaultProfile().build();
-            RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, PIGGY_BANK_HIGH_AMOUNT.add(BigDecimal.ONE), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.PIGGY_BANK_HIGH, PIGGY_BANK_HIGH_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldTriggerPiggyBankDifferentRuleWhenDiffExceedsThreshold() {
-            TransactionProfile profile = defaultProfile()
-                    .lastPiggyBankDepositAmount(BigDecimal.valueOf(100))
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(400), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.PIGGY_BANK_DIFFERENT, PIGGY_BANK_DIFF_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldNotTriggerPiggyBankDifferentRuleWhenLastDepositIsNull() {
-            TransactionProfile profile = defaultProfile()
-                    .lastPiggyBankDepositAmount(null)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(400), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldNotTriggerPiggyBankDifferentRuleWhenLastDepositIsZero() {
-            TransactionProfile profile = defaultProfile()
-                    .lastPiggyBankDepositAmount(BigDecimal.ZERO)
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(400), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldNotTriggerPiggyBankDifferentRuleWhenDiffIsWithinThreshold() {
-            TransactionProfile profile = defaultProfile()
-                    .lastPiggyBankDepositAmount(BigDecimal.valueOf(100))
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(150), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertTrue(result.isEmpty());
-        }
-
-        @Test
-        void shouldTriggerPiggyBankDifferentRuleWhenAmountIsLowerThanLastDepositByMoreThanThreshold() {
-            TransactionProfile profile = defaultProfile()
-                    .lastPiggyBankDepositAmount(BigDecimal.valueOf(500))
-                    .build();
-            RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(100), null, profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(1, result.size());
-            assertEquals(new TriggeredRule(RiskRule.PIGGY_BANK_DIFFERENT, PIGGY_BANK_DIFF_POINTS), result.get(0));
-        }
-
-        @Test
-        void shouldTriggerBothPiggyBankRulesWhenAllConditionsMet() {
-            TransactionProfile profile = defaultProfile()
-                    .lastPiggyBankDepositAmount(BigDecimal.valueOf(100))
-                    .build();
-            RiskContext riskContext = context(
-                    RiskTriggerType.PIGGY_BANK,
-                    PIGGY_BANK_HIGH_AMOUNT.add(BigDecimal.valueOf(500)),
-                    null,
-                    profile);
-
-            List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
-
-            assertEquals(2, result.size());
-            assertTrue(result.contains(new TriggeredRule(RiskRule.PIGGY_BANK_HIGH, PIGGY_BANK_HIGH_POINTS)));
-            assertTrue(result.contains(new TriggeredRule(RiskRule.PIGGY_BANK_DIFFERENT, PIGGY_BANK_DIFF_POINTS)));
+        @Nested
+        class PiggyBankRules {
+
+            @Test
+            void shouldReturnEmptyListWhenAmountIsNull() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, null, null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerPiggyBankHighRuleWhenAmountExceedsThreshold() {
+                TransactionProfile profile = defaultProfile().build();
+                RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, PIGGY_BANK_HIGH_AMOUNT.add(BigDecimal.ONE), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.PIGGY_BANK_HIGH, PIGGY_BANK_HIGH_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldTriggerPiggyBankDifferentRuleWhenDiffExceedsThreshold() {
+                TransactionProfile profile = defaultProfile()
+                        .lastPiggyBankDepositAmount(BigDecimal.valueOf(100))
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(400), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.PIGGY_BANK_DIFFERENT, PIGGY_BANK_DIFF_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldNotTriggerPiggyBankDifferentRuleWhenLastDepositIsNull() {
+                TransactionProfile profile = defaultProfile()
+                        .lastPiggyBankDepositAmount(null)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(400), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotTriggerPiggyBankDifferentRuleWhenLastDepositIsZero() {
+                TransactionProfile profile = defaultProfile()
+                        .lastPiggyBankDepositAmount(BigDecimal.ZERO)
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(400), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldNotTriggerPiggyBankDifferentRuleWhenDiffIsWithinThreshold() {
+                TransactionProfile profile = defaultProfile()
+                        .lastPiggyBankDepositAmount(BigDecimal.valueOf(100))
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(150), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertTrue(result.isEmpty());
+            }
+
+            @Test
+            void shouldTriggerPiggyBankDifferentRuleWhenAmountIsLowerThanLastDepositByMoreThanThreshold() {
+                TransactionProfile profile = defaultProfile()
+                        .lastPiggyBankDepositAmount(BigDecimal.valueOf(500))
+                        .build();
+                RiskContext riskContext = context(RiskTriggerType.PIGGY_BANK, BigDecimal.valueOf(100), null, profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(1, result.size());
+                assertEquals(new TriggeredRule(RiskRule.PIGGY_BANK_DIFFERENT, PIGGY_BANK_DIFF_POINTS), result.get(0));
+            }
+
+            @Test
+            void shouldTriggerBothPiggyBankRulesWhenAllConditionsMet() {
+                TransactionProfile profile = defaultProfile()
+                        .lastPiggyBankDepositAmount(BigDecimal.valueOf(100))
+                        .build();
+                RiskContext riskContext = context(
+                        RiskTriggerType.PIGGY_BANK,
+                        PIGGY_BANK_HIGH_AMOUNT.add(BigDecimal.valueOf(500)),
+                        null,
+                        profile);
+
+                List<TriggeredRule> result = transactionRiskService.evaluate(riskContext);
+
+                assertEquals(2, result.size());
+                assertTrue(result.contains(new TriggeredRule(RiskRule.PIGGY_BANK_HIGH, PIGGY_BANK_HIGH_POINTS)));
+                assertTrue(result.contains(new TriggeredRule(RiskRule.PIGGY_BANK_DIFFERENT, PIGGY_BANK_DIFF_POINTS)));
+                }
         }
     }
 }
