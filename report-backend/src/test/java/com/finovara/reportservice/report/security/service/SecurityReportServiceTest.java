@@ -1,10 +1,17 @@
 package com.finovara.reportservice.report.security.service;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
 import com.finovara.contracts.exception.badrequest.InvalidInputException;
-import com.finovara.contracts.util.PeriodType;
 import com.finovara.contracts.mainaccount.report.security.dto.SecurityReportDto;
+import com.finovara.contracts.util.PeriodType;
 import com.finovara.reportservice.feignclient.ActivityLogBackendClient;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,13 +20,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class SecurityReportServiceTest {
@@ -30,82 +30,69 @@ class SecurityReportServiceTest {
     private ActivityLogBackendClient activityLogBackendClient;
 
     @Mock
-    private SecurityReportDto securityReportDto;
+    private SecurityReportDto report;
 
     @InjectMocks
-    private SecurityReportService securityReportService;
-
-    private PeriodType periodType;
-
-    @BeforeEach
-    void setUp() {
-        periodType = PeriodType.values()[0];
-    }
+    private SecurityReportService service;
 
     @Nested
     class BuildReport {
 
-        @Test
-        void shouldReturnReportFromClientWhenPeriodTypeIsValid() {
-            when(activityLogBackendClient.getSecurityReport(USER_ID, periodType)).thenReturn(securityReportDto);
-
-            SecurityReportDto result = securityReportService.buildReport(USER_ID, periodType);
-
-            assertSame(securityReportDto, result);
-        }
-
         @ParameterizedTest
         @EnumSource(PeriodType.class)
-        void shouldDelegateToClientWhenPeriodTypeIsAnySupportedValue(PeriodType type) {
-            when(activityLogBackendClient.getSecurityReport(USER_ID, type)).thenReturn(securityReportDto);
+        void shouldReturnReportWhenPeriodTypeIsSupported(PeriodType periodType) {
+            when(activityLogBackendClient.getSecurityReport(USER_ID, periodType)).thenReturn(report);
 
-            SecurityReportDto result = securityReportService.buildReport(USER_ID, type);
+            SecurityReportDto result = service.buildReport(USER_ID, periodType);
 
-            assertSame(securityReportDto, result);
-            verify(activityLogBackendClient).getSecurityReport(USER_ID, type);
-        }
-
-        @Test
-        void shouldCallClientExactlyOnceWhenReportIsBuilt() {
-            when(activityLogBackendClient.getSecurityReport(USER_ID, periodType)).thenReturn(securityReportDto);
-
-            securityReportService.buildReport(USER_ID, periodType);
-
+            assertSame(report, result);
             verify(activityLogBackendClient).getSecurityReport(USER_ID, periodType);
-            verifyNoMoreInteractions(activityLogBackendClient);
         }
 
         @Test
         void shouldReturnNullWhenClientReturnsNull() {
-            when(activityLogBackendClient.getSecurityReport(USER_ID, periodType)).thenReturn(null);
+            when(activityLogBackendClient.getSecurityReport(USER_ID, PeriodType.DAILY)).thenReturn(null);
 
-            SecurityReportDto result = securityReportService.buildReport(USER_ID, periodType);
+            SecurityReportDto result = service.buildReport(USER_ID, PeriodType.DAILY);
 
-            assertSame(null, result);
+            assertNull(result);
+        }
+
+        @Test
+        void shouldPassNullUserIdToClientWhenUserIdIsNull() {
+            when(activityLogBackendClient.getSecurityReport(null, PeriodType.MONTHLY)).thenReturn(report);
+
+            SecurityReportDto result = service.buildReport(null, PeriodType.MONTHLY);
+
+            assertSame(report, result);
+            verify(activityLogBackendClient).getSecurityReport(null, PeriodType.MONTHLY);
+        }
+
+        @Test
+        void shouldCallClientExactlyOnceWhenReportIsBuilt() {
+            when(activityLogBackendClient.getSecurityReport(USER_ID, PeriodType.DAILY)).thenReturn(report);
+
+            service.buildReport(USER_ID, PeriodType.DAILY);
+
+            verify(activityLogBackendClient).getSecurityReport(USER_ID, PeriodType.DAILY);
+            verifyNoMoreInteractions(activityLogBackendClient);
         }
 
         @Test
         void shouldThrowExceptionWhenPeriodTypeIsNull() {
-            assertThrows(InvalidInputException.class, () -> securityReportService.buildReport(USER_ID, null));
-        }
-
-        @Test
-        void shouldNotCallClientWhenPeriodTypeIsNull() {
-            assertThrows(InvalidInputException.class, () -> securityReportService.buildReport(USER_ID, null));
+            assertThrows(InvalidInputException.class, () -> service.buildReport(USER_ID, null));
 
             verifyNoInteractions(activityLogBackendClient);
         }
 
         @Test
-        void shouldThrowExceptionWhenUserIdAndPeriodTypeAreNull() {
-            assertThrows(InvalidInputException.class, () -> securityReportService.buildReport(null, null));
-        }
+        void shouldThrowExceptionWhenClientFails() {
+            when(activityLogBackendClient.getSecurityReport(USER_ID, PeriodType.WEEKLY))
+                    .thenThrow(new IllegalStateException("client error"));
 
-        @Test
-        void shouldPropagateExceptionWhenClientFails() {
-            when(activityLogBackendClient.getSecurityReport(USER_ID, periodType)).thenThrow(new IllegalStateException());
+            assertThrows(IllegalStateException.class, () -> service.buildReport(USER_ID, PeriodType.WEEKLY));
 
-            assertThrows(IllegalStateException.class, () -> securityReportService.buildReport(USER_ID, periodType));
+            verify(activityLogBackendClient).getSecurityReport(USER_ID, PeriodType.WEEKLY);
         }
     }
 }
