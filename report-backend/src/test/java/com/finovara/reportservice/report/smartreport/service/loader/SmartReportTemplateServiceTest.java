@@ -43,23 +43,55 @@ class SmartReportTemplateServiceTest {
     @InjectMocks
     private SmartReportTemplateService service;
 
+    private Map<String, List<String>> files;
+
+    @BeforeEach
+    void setUp() {
+        files = new HashMap<>();
+    }
+
+    private void configureResourceLoader() {
+        when(resourceLoader.readLines(any(String.class)))
+                .thenAnswer(invocation -> files.getOrDefault(invocation.getArgument(0), Collections.emptyList()));
+    }
+
+    @Nested
+    class Init {
+
+        @Test
+        void shouldReadEveryTemplateFileExactlyOnceWhenInitIsCalled() {
+            configureResourceLoader();
+            service.init();
+
+            verify(resourceLoader, times(1)).readLines(MONTH_SPENDING_FILE);
+            verify(resourceLoader, times(1)).readLines(AVERAGE_DAY_SPENDING_FILE);
+            verify(resourceLoader, times(1)).readLines(EXPENSE_RATE_FILE);
+            verify(resourceLoader, times(1)).readLines(SAVINGS_RATE_FILE);
+            verifyNoMoreInteractions(resourceLoader);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenResourceLoaderFails() {
+            when(resourceLoader.readLines(MONTH_SPENDING_FILE))
+                    .thenThrow(new ServiceUnavailableException(
+                            "Failed to load resource", new IllegalStateException("missing")));
+
+            assertThrows(ServiceUnavailableException.class, () -> service.init());
+
+            verify(resourceLoader).readLines(MONTH_SPENDING_FILE);
+            verifyNoMoreInteractions(resourceLoader);
+        }
+    }
+
     @Nested
     class Render {
-
-        private Map<String, List<String>> files;
-
-        @BeforeEach
-        void setUp() {
-            files = new HashMap<>();
-            when(resourceLoader.readLines(any(String.class)))
-                    .thenAnswer(invocation -> files.getOrDefault(invocation.getArgument(0), Collections.emptyList()));
-        }
 
         @Test
         void shouldReplacePlaceholderWithFormattedAmountWhenTemplateContainsPlaceholder() {
             files.put(MONTH_SPENDING_FILE, List.of("Wydałeś {amount} zł"));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             String result = service.render(SmartReportType.MONTH_SPENDING, new BigDecimal("123.456"));
 
             assertEquals("Wydałeś 123.46 zł", result);
@@ -76,10 +108,11 @@ class SmartReportTemplateServiceTest {
                 "1000000.1,1000000.10",
                 "1E+3,1000.00"
         })
-        void shouldFormatAmountWithTwoDecimalPlacesWhenValueIsGiven(BigDecimal value, String expected) {
+        void shouldFormatAmountToTwoDecimalPlacesWhenValueIsGiven(BigDecimal value, String expected) {
             files.put(MONTH_SPENDING_FILE, List.of("{amount}"));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             String result = service.render(SmartReportType.MONTH_SPENDING, value);
 
             assertEquals(expected, result);
@@ -88,8 +121,9 @@ class SmartReportTemplateServiceTest {
         @Test
         void shouldReplaceEveryPlaceholderWhenTemplateContainsMultiplePlaceholders() {
             files.put(MONTH_SPENDING_FILE, List.of("{amount} i jeszcze {amount}"));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             String result = service.render(SmartReportType.MONTH_SPENDING, BigDecimal.TEN);
 
             assertEquals("10.00 i jeszcze 10.00", result);
@@ -98,39 +132,48 @@ class SmartReportTemplateServiceTest {
         @Test
         void shouldReturnTemplateUnchangedWhenTemplateHasNoPlaceholder() {
             files.put(MONTH_SPENDING_FILE, List.of("Brak danych"));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             String result = service.render(SmartReportType.MONTH_SPENDING, BigDecimal.TEN);
 
             assertEquals("Brak danych", result);
         }
 
         @Test
-        void shouldReturnOneOfTemplatesWhenManyTemplatesExist() {
+        void shouldReturnOneOfTemplatesWhenMultipleTemplatesExist() {
             files.put(MONTH_SPENDING_FILE, List.of("A {amount}", "B {amount}", "C {amount}"));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             String result = service.render(SmartReportType.MONTH_SPENDING, BigDecimal.ONE);
 
             assertTrue(List.of("A 1.00", "B 1.00", "C 1.00").contains(result));
         }
 
         @Test
-        void shouldUseTemplatesFromMatchingFileWhenTypeIsGiven() {
+        void shouldUseTemplateForMatchingTypeWhenTemplatesAreLoaded() {
             files.put(MONTH_SPENDING_FILE, List.of("M {amount}"));
             files.put(AVERAGE_DAY_SPENDING_FILE, List.of("D {amount}"));
             files.put(EXPENSE_RATE_FILE, List.of("E {amount}"));
             files.put(SAVINGS_RATE_FILE, List.of("S {amount}"));
-            service.init();
 
-            assertEquals("M 1.00", service.render(SmartReportType.MONTH_SPENDING, BigDecimal.ONE));
-            assertEquals("D 1.00", service.render(SmartReportType.AVERAGE_DAY_SPENDING, BigDecimal.ONE));
-            assertEquals("E 1.00", service.render(SmartReportType.EXPENSE_RATE, BigDecimal.ONE));
-            assertEquals("S 1.00", service.render(SmartReportType.SAVINGS_RATE, BigDecimal.ONE));
+            configureResourceLoader();
+            service.init();
+            String monthResult = service.render(SmartReportType.MONTH_SPENDING, BigDecimal.ONE);
+            String averageResult = service.render(SmartReportType.AVERAGE_DAY_SPENDING, BigDecimal.ONE);
+            String expenseResult = service.render(SmartReportType.EXPENSE_RATE, BigDecimal.ONE);
+            String savingsResult = service.render(SmartReportType.SAVINGS_RATE, BigDecimal.ONE);
+
+            assertEquals("M 1.00", monthResult);
+            assertEquals("D 1.00", averageResult);
+            assertEquals("E 1.00", expenseResult);
+            assertEquals("S 1.00", savingsResult);
         }
 
         @Test
         void shouldReturnFallbackMessageWhenTemplateFileIsEmpty() {
+            configureResourceLoader();
             service.init();
 
             String result = service.render(SmartReportType.MONTH_SPENDING, BigDecimal.ONE);
@@ -141,35 +184,13 @@ class SmartReportTemplateServiceTest {
         @Test
         void shouldReturnFallbackMessageWhenTypeIsNull() {
             files.put(MONTH_SPENDING_FILE, List.of("M {amount}"));
-            service.init();
 
+            configureResourceLoader();
+            service.init();
             String result = service.render(null, BigDecimal.ONE);
 
             assertEquals(FALLBACK_MESSAGE, result);
         }
-
-        @Test
-        void shouldThrowExceptionWhenValueIsNull() {
-            files.put(MONTH_SPENDING_FILE, List.of("M {amount}"));
-            service.init();
-
-            assertThrows(NullPointerException.class, () -> service.render(SmartReportType.MONTH_SPENDING, null));
-        }
-
-        @Test
-        void shouldReadEveryTemplateFileExactlyOnceWhenInitIsCalled() {
-            service.init();
-
-            verify(resourceLoader, times(1)).readLines(MONTH_SPENDING_FILE);
-            verify(resourceLoader, times(1)).readLines(AVERAGE_DAY_SPENDING_FILE);
-            verify(resourceLoader, times(1)).readLines(EXPENSE_RATE_FILE);
-            verify(resourceLoader, times(1)).readLines(SAVINGS_RATE_FILE);
-            verifyNoMoreInteractions(resourceLoader);
-        }
-    }
-
-    @Nested
-    class RenderWithoutInit {
 
         @Test
         void shouldReturnFallbackMessageWhenInitWasNotCalled() {
@@ -178,17 +199,16 @@ class SmartReportTemplateServiceTest {
             assertEquals(FALLBACK_MESSAGE, result);
             verifyNoInteractions(resourceLoader);
         }
-    }
-
-    @Nested
-    class InitWithLoaderFailure {
 
         @Test
-        void shouldThrowExceptionWhenResourceLoaderFails() {
-            when(resourceLoader.readLines(MONTH_SPENDING_FILE))
-                    .thenThrow(new ServiceUnavailableException("Failed to load resource", new IllegalStateException("missing")));
+        void shouldThrowExceptionWhenValueIsNull() {
+            files.put(MONTH_SPENDING_FILE, List.of("M {amount}"));
 
-            assertThrows(ServiceUnavailableException.class, () -> service.init());
+            configureResourceLoader();
+            service.init();
+
+            assertThrows(NullPointerException.class,
+                    () -> service.render(SmartReportType.MONTH_SPENDING, null));
         }
     }
 }
