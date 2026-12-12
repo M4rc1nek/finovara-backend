@@ -34,30 +34,24 @@ class SmartReportResourceLoaderTest {
                 "smartreport/answer/ExpenseRate",
                 "smartreport/answer/SavingsRate"
         })
-        void shouldReturnNonEmptyListWhenResourceExists(String path) {
+        void shouldReturnNonEmptyLinesWhenResourceExists(String path) {
             List<String> result = loader.readLines(path);
 
             assertFalse(result.isEmpty());
+            assertTrue(result.stream().noneMatch(String::isBlank));
         }
 
-        @ParameterizedTest
-        @ValueSource(strings = {
-                "smartreport/question/MonthSpendingQuestion",
-                "smartreport/answer/MonthSpending"
-        })
-        void shouldReturnOnlyNonBlankLinesWhenResourceExists(String path) {
-            List<String> result = loader.readLines(path);
+        @Test
+        void shouldReturnNonBlankLinesWhenQuestionResourceIsRead() {
+            List<String> result = loader.readLines("smartreport/question/MonthSpendingQuestion");
 
             assertTrue(result.stream().noneMatch(String::isBlank));
         }
-    }
-
-    @Nested
-    class ReadLinesWithInvalidInput {
 
         @Test
         void shouldThrowExceptionWhenResourceDoesNotExist() {
-            assertThrows(IllegalStateException.class, () -> loader.readLines("smartreport/missing/NonExistingFile"));
+            assertThrows(IllegalStateException.class,
+                    () -> loader.readLines("smartreport/missing/NonExistingFile"));
         }
 
         @Test
