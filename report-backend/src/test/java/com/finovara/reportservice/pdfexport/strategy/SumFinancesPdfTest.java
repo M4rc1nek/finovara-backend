@@ -126,6 +126,15 @@ class SumFinancesPdfTest {
         }
 
         @Test
+        void shouldAddDailyPeriodLabelWhenPeriodIsDaily() throws IOException {
+            when(context.periodType()).thenReturn(PeriodType.DAILY);
+
+            handler.generate(document, context);
+
+            verify(document).addInfo("Okres:", "Dzienny");
+        }
+
+        @Test
         void shouldAddZeroBalanceWhenTotalsAreNull() throws IOException {
             handler.generate(document, context);
 
