@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: finovara-activity-app
+  namespace: finovara
+spec:
+  selector:
+    app: finovara-activity-app
+  ports:
+    - name: https
+      port: 8082
+    - name: metrics
+      port: 9103
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finovara-activity-app
+  namespace: finovara
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: finovara-activity-app
+  template:
+    metadata:
+      labels:
+        app: finovara-activity-app
+    spec:
+      containers:
+        - name: activity-app
+          image: finovara-activity-app:1.0
+          imagePullPolicy: Never
+          ports:
+            - name: https
+              containerPort: 8082
+            - name: metrics
+              containerPort: 9103
+          envFrom:
+            - secretRef:
+                name: activity-env
+          env:
+            - name: REDIS_HOST
+              value: finovara-activity-log-redis
+            - name: REDIS_PORT
+              value: "6383"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: finovara-kafka:9092
+            - name: AUTH_BACKEND_URL
+              value: https://finovara-auth-app:8443
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=60
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9103
+            periodSeconds: 5
+            failureThreshold: 60
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9103
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              memory: 384Mi
+            limits:
+              memory: 640Mi
+          volumeMounts:
+            - name: cert
+              mountPath: /app/localhost.p12
+              subPath: localhost.p12
+              readOnly: true
+      volumes:
+        - name: cert
+          secret:
+            secretName: localhost-p12

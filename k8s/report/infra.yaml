@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: finovara-report-redis
+  namespace: finovara
+spec:
+  selector:
+    app: finovara-report-redis
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finovara-report-redis
+  namespace: finovara
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: finovara-report-redis
+  template:
+    metadata:
+      labels:
+        app: finovara-report-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "--requirepass", "$(REDIS_PASSWORD)", "--port", "6379"]
+          ports:
+            - containerPort: 6379
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: report-env
+                  key: REDIS_PASSWORD
+          readinessProbe:
+            tcpSocket:
+              port: 6379
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: 64Mi
+            limits:
+              memory: 128Mi

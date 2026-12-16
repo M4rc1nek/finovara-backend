@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: finovara-gateway
+  namespace: finovara
+spec:
+  selector:
+    app: finovara-gateway
+  ports:
+    - name: https
+      port: 8888
+    - name: metrics
+      port: 9100
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finovara-gateway
+  namespace: finovara
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: finovara-gateway
+  template:
+    metadata:
+      labels:
+        app: finovara-gateway
+    spec:
+      initContainers:
+        - name: wait-for-redis
+          image: redis:7-alpine
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-env
+                  key: REDIS_PASSWORD
+          command:
+            - sh
+            - -c
+            - until redis-cli -h finovara-gateway-redis -p 6381 ping | grep -q PONG; do echo waiting for redis; sleep 3; done
+      containers:
+        - name: gateway
+          image: finovara-gateway:1.0
+          imagePullPolicy: Never
+          ports:
+            - name: https
+              containerPort: 8888
+            - name: metrics
+              containerPort: 9100
+          envFrom:
+            - secretRef:
+                name: gateway-env
+          env:
+            - name: REDIS_HOST
+              value: finovara-gateway-redis
+            - name: REDIS_PORT
+              value: "6381"
+            - name: FINANCE_BACKEND_URL
+              value: https://finovara-finance-app:8087
+            - name: AUTH_BACKEND_URL
+              value: https://finovara-auth-app:8443
+            - name: ACTIVITY_LOG_BACKEND_URL
+              value: https://finovara-activity-app:8082
+            - name: NOTIFICATION_BACKEND_URL
+              value: https://finovara-notification-app:8086
+            - name: REPORT_BACKEND_URL
+              value: https://finovara-report-app:8083
+            - name: SECURITY_MONITORING_BACKEND_URL
+              value: https://finovara-security-monitoring-app:8085
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=60
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9100
+            periodSeconds: 5
+            failureThreshold: 60
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9100
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              memory: 384Mi
+            limits:
+              memory: 640Mi
+          volumeMounts:
+            - name: cert
+              mountPath: /app/localhost.p12
+              subPath: localhost.p12
+              readOnly: true
+      volumes:
+        - name: cert
+          secret:
+            secretName: localhost-p12
