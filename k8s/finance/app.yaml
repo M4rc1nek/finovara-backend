@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: finovara-finance-app
+  namespace: finovara
+spec:
+  selector:
+    app: finovara-finance-app
+  ports:
+    - name: https
+      port: 8087
+    - name: metrics
+      port: 9102
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finovara-finance-app
+  namespace: finovara
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: finovara-finance-app
+  template:
+    metadata:
+      labels:
+        app: finovara-finance-app
+    spec:
+      containers:
+        - name: finance-app
+          image: finovara-finance-app:1.0
+          imagePullPolicy: Never
+          ports:
+            - name: https
+              containerPort: 8087
+            - name: metrics
+              containerPort: 9102
+          envFrom:
+            - secretRef:
+                name: finance-env
+          env:
+            - name: REDIS_HOST
+              value: finovara-finance-redis
+            - name: REDIS_PORT
+              value: "6380"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: finovara-kafka:9092
+            - name: AUTH_BACKEND_URL
+              value: https://finovara-auth-app:8443
+            - name: SECURITY_MONITORING_BACKEND_URL
+              value: https://finovara-security-monitoring-app:8085
+            - name: SECURITY_MONITORING_URL
+              value: https://finovara-security-monitoring-app:8085
+            - name: DEV_IP_OVERRIDE_ENABLED
+              value: "true"
+            - name: DEV_IP_RANDOM_ENABLED
+              value: "true"
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=60
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9102
+            periodSeconds: 5
+            failureThreshold: 60
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9102
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              memory: 384Mi
+            limits:
+              memory: 640Mi
+          volumeMounts:
+            - name: cert
+              mountPath: /app/localhost.p12
+              subPath: localhost.p12
+              readOnly: true
+      volumes:
+        - name: cert
+          secret:
+            secretName: localhost-p12
