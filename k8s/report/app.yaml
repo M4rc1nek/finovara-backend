@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: finovara-report-app
+  namespace: finovara
+spec:
+  selector:
+    app: finovara-report-app
+  ports:
+    - name: https
+      port: 8083
+    - name: metrics
+      port: 9105
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finovara-report-app
+  namespace: finovara
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: finovara-report-app
+  template:
+    metadata:
+      labels:
+        app: finovara-report-app
+    spec:
+      initContainers:
+        - name: wait-for-redis
+          image: redis:7-alpine
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: report-env
+                  key: REDIS_PASSWORD
+          command:
+            - sh
+            - -c
+            - until redis-cli -h finovara-report-redis -p 6379 ping | grep -q PONG; do echo waiting for redis; sleep 3; done
+      containers:
+        - name: report-app
+          image: finovara-report-app:1.0
+          imagePullPolicy: Never
+          ports:
+            - name: https
+              containerPort: 8083
+            - name: metrics
+              containerPort: 9105
+          envFrom:
+            - secretRef:
+                name: report-env
+          env:
+            - name: REDIS_HOST
+              value: finovara-report-redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: FINANCE_BACKEND_URL
+              value: https://finovara-finance-app:8087
+            - name: ACTIVITY_LOG_BACKEND_URL
+              value: https://finovara-activity-app:8082
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=60
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9105
+            periodSeconds: 5
+            failureThreshold: 60
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9105
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              memory: 384Mi
+            limits:
+              memory: 640Mi
+          volumeMounts:
+            - name: cert
+              mountPath: /app/localhost.p12
+              subPath: localhost.p12
+              readOnly: true
+      volumes:
+        - name: cert
+          secret:
+            secretName: localhost-p12
