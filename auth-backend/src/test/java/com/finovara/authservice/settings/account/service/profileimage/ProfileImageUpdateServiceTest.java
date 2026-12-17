@@ -71,12 +71,12 @@ class ProfileImageUpdateServiceTest {
         @Test
         void shouldResetImageAndReturnPreviousPathWhenCustomImageExists() {
             when(userManagerService.getUserByIdOrThrow(1L)).thenReturn(user);
-            when(writer.reset(eq(1L), eq("images\\UserProf.png"), any())).thenReturn("old.png");
+            when(writer.reset(eq(1L), eq("images/UserProf.png"), any())).thenReturn("old.png");
 
             String result = service.resetProfileImage(1L, request, "code", "event");
 
             assertEquals("old.png", result);
-            verify(writer).reset(eq(1L), eq("images\\UserProf.png"), any());
+            verify(writer).reset(eq(1L), eq("images/UserProf.png"), any());
         }
 
         @Test
