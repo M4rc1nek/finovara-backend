@@ -22,6 +22,7 @@ import java.util.Date;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -104,9 +105,9 @@ class JwtServiceTest {
         @Test
         void shouldReturnFalseWhenTokenIsExpired() {
             String token = expiredToken();
-            when(jwtBlacklistService.isBlacklisted(token)).thenReturn(false);
 
             assertFalse(jwtService.isTokenValid(token));
+            verifyNoInteractions(jwtBlacklistService);
         }
     }
 
