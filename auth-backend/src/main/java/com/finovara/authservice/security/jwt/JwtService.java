@@ -57,7 +57,12 @@ public class JwtService {
     }
 
     public boolean isTokenValid(String token) {
-        return !jwtBlacklistService.isBlacklisted(token) && !isTokenExpired(token);
+        try {
+            extractAllClaims(token);
+            return !jwtBlacklistService.isBlacklisted(token);
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private <T> T extractClaim(String token, Function<Claims, T> resolver) {
