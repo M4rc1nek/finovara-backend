@@ -1,7 +1,6 @@
 package com.finovara.authservice.util.profile;
 
 import lombok.experimental.UtilityClass;
-import java.nio.file.Paths;
 
 @UtilityClass
 public class ProfileImageUrlBuilder {
@@ -15,7 +14,8 @@ public class ProfileImageUrlBuilder {
             return profileImagePath;
         }
 
-        String filename = Paths.get(profileImagePath).getFileName().toString();
+        int lastSeparator = Math.max(profileImagePath.lastIndexOf('/'), profileImagePath.lastIndexOf('\\'));
+        String filename = profileImagePath.substring(lastSeparator + 1);
 
         boolean isDefault = "UserProf.png".equals(filename);
 
