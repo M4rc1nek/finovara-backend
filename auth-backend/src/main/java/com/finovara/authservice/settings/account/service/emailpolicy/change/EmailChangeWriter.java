@@ -8,7 +8,6 @@ import com.finovara.authservice.settings.account.service.verification.Verificati
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.settings.account.AccountSettingsManager;
 import com.finovara.authservice.util.user.service.UserManagerService;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
