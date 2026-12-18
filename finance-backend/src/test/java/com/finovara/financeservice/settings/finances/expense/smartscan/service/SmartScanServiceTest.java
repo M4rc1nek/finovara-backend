@@ -2,7 +2,6 @@ package com.finovara.financeservice.settings.finances.expense.smartscan.service;
 
 import com.finovara.contracts.user.authorization.additionalcode.resolver.AdditionalAuthorizationCodeResolver;
 import com.finovara.financeservice.exception.conflict.ConfirmationRequiredException;
-import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.expense.dto.ExpenseScanData;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import com.finovara.financeservice.feignclient.AuthBackendClient;
@@ -26,7 +25,6 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.IntStream;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;

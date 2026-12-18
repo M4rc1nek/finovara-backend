@@ -3,7 +3,6 @@ package com.finovara.financeservice.expense.service;
 import com.finovara.contracts.util.model.ExpenseCategory;
 import com.finovara.financeservice.expense.dto.ExpenseDto;
 import com.finovara.financeservice.expense.mapper.ExpenseMapper;
-import com.finovara.financeservice.expense.model.Expense;
 import com.finovara.financeservice.expense.repository.ExpenseRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;

@@ -1,11 +1,9 @@
 package com.finovara.authservice.sharedaccount.service.deletion;
 
-import com.finovara.authservice.sharedaccount.model.SharedAccountMember;
 import com.finovara.authservice.sharedaccount.repository.SharedAccountMemberRepository;
 import com.finovara.authservice.user.model.User;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
 import com.finovara.authservice.util.deletion.AccountRemovalTemplate;
-import com.finovara.authservice.util.deletion.SharedAccountRemovalResult;
 import com.finovara.authservice.util.user.service.UserManagerService;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;

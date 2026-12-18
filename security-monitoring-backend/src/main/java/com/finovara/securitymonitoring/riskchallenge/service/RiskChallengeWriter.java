@@ -1,6 +1,5 @@
 package com.finovara.securitymonitoring.riskchallenge.service;
 
-import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.securitymonitoring.exception.conflict.RiskOperationStateException;
 import com.finovara.securitymonitoring.riskchallenge.dto.ChallengeConfirmationResponse;
 import com.finovara.securitymonitoring.riskengine.model.RiskOperation;

@@ -1,6 +1,5 @@
 package com.finovara.financeservice.sharedaccount.settings.factory;
 
-import com.finovara.financeservice.sharedaccount.settings.SharedAccountSettingsRepository;
 import com.finovara.financeservice.util.sharedaccount.settings.SharedSettingsManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
