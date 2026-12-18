@@ -1,6 +1,5 @@
 package com.finovara.financeservice.settings.factory;
 
-import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.util.PeriodType;
 import com.finovara.contracts.util.model.RecurringType;
 import com.finovara.financeservice.settings.finances.expense.model.ExpenseSettings;
