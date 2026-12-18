@@ -2,7 +2,6 @@ package com.finovara.financeservice.piggybank.service;
 
 import static com.finovara.contracts.mainaccount.activity.model.TransactionType.DEPOSIT;
 import static com.finovara.contracts.mainaccount.activity.model.TransactionType.WITHDRAWAL;
-import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.EXPENSE;
 import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.PIGGY_BANK_CONTRIBUTION;
 import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.PIGGY_BANK_RECURRING_SAVING;
 import static com.finovara.contracts.mainaccount.activity.model.WalletTransactionReason.PIGGY_BANK_WITHDRAWAL;
@@ -39,7 +38,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
