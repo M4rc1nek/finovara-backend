@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - activity/app.yaml
+  - activity/infra.yaml
+  - auth/app.yaml
+  - auth/infra.yaml
+  - finance/app.yaml
+  - finance/infra.yaml
+  - gateway/app.yaml
+  - gateway/infra.yaml
+  - notification/app.yaml
+  - notification/infra.yaml
+  - report/app.yaml
+  - report/infra.yaml
+  - security-monitoring/app.yaml
+  - security-monitoring/infra.yaml
+  - kafka/kafka.yaml
+  - monitoring/grafana.yaml
+  - monitoring/prometheus.yaml
