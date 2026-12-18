@@ -3,7 +3,6 @@ package com.finovara.authservice.user.service;
 import com.finovara.authservice.util.confirmationpassword.service.PasswordValidator;
 import com.finovara.contracts.exception.notfound.RequestedEntityNotFoundException;
 import com.finovara.contracts.user.authorization.dto.ConfirmPasswordDto;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
