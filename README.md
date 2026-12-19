@@ -49,6 +49,7 @@ The platform is built as a set of independent services, each responsible for a s
 - **Monitoring** - metrics collection with Prometheus and dashboards in Grafana.
 - **Containerization** - the whole infrastructure is containerized with Docker and Docker Compose, with separate production and test database environments.
 - **Kubernetes** - deployment manifests for the microservices and supporting infrastructure, including PostgreSQL, Redis, Kafka, Prometheus and Grafana.
+- **CI/CD** - a Jenkins pipeline builds and tests the project, then builds Docker images and deploys them to Kubernetes DEV; PROD deployments require manual approval.
 
 ---
 
@@ -88,6 +89,7 @@ The auth service requires `TWO_FACTOR_ENCRYPTION_SECRET` and `TWO_FACTOR_ENCRYPT
 
 - **Docker** and **Docker Compose** - containerization and local infrastructure
 - **Kubernetes** - manifests grouped by service under `k8s/`; resources are configured for the `finovara` namespace
+- **Jenkins** - CI/CD pipeline for automated builds, tests and Kubernetes deployments
 - **Prometheus** - metrics collection
 - **Grafana** - dashboards and visualization
 - **@InvocationTimeLogger** - custom annotation for measuring the execution time of selected API endpoints. It logs each invocation's duration and the average duration across calls.
