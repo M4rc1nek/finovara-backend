@@ -41,6 +41,7 @@ spring:
             proto-append: false
             port-append: false
           httpclient:
+            connect-timeout: 2000
             ssl:
               use-insecure-trust-manager: true
           routes:
@@ -48,30 +49,86 @@ spring:
               uri: ${ACTIVITY_LOG_BACKEND_URL}
               predicates:
                 - Path=/api/account-activity/**,/api/shared-accounts/activity/**,/api/activity-log/refresh/**,/api/archive-activities/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: activity
+                    fallbackUri: forward:/fallback/activity
+                    statusCodes: [502, 503, 504]
 
             - id: notification-backend
               uri: ${NOTIFICATION_BACKEND_URL}
               predicates:
                 - Path=/api/notification-settings/**,/api/notifications/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: notification
+                    fallbackUri: forward:/fallback/notification
+                    statusCodes: [502, 503, 504]
 
             - id: report-backend
               uri: ${REPORT_BACKEND_URL}
               predicates:
                 - Path=/api/reports/**,/api/shared-accounts/reports/**,/api/shared-accounts/report-cache/**,/api/report-cache/**,/api/finance-health-score,/api/pdf/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: report
+                    fallbackUri: forward:/fallback/report
+                    statusCodes: [502, 503, 504]
             - id: auth_backend
               uri: ${AUTH_BACKEND_URL}
               predicates:
                 - Path=/api/auth/**,/api/account-management/**,/api/profile-image/**,/profile-images/**,/api/password-reset/**,/api/contact,/oauth2/**,/login/oauth2/**,/api/account-settings/**,/api/security-settings/**,/api/email-change/**,/api/shared-accounts/users/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: auth
+                    fallbackUri: forward:/fallback/auth
+                    statusCodes: [502, 503, 504]
 
             - id: security-monitoring-backend
               uri: ${SECURITY_MONITORING_BACKEND_URL}
               predicates:
                 - Path=/api/security-monitoring/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: security-monitoring
+                    fallbackUri: forward:/fallback/security-monitoring
+                    statusCodes: [502, 503, 504]
 
             - id: finance_backend
               uri: ${FINANCE_BACKEND_URL}
               predicates:
                 - Path=/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: finance
+                    fallbackUri: forward:/fallback/finance
+                    statusCodes: [502, 503, 504]
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 5s
+    instances:
+      report:
+        timeoutDuration: 20s
+      auth:
+        timeoutDuration: 10s
 
 server:
   port: 8888
