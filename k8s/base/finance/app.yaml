@@ -50,8 +50,6 @@ spec:
               value: https://finovara-auth-app:8443
             - name: SECURITY_MONITORING_BACKEND_URL
               value: https://finovara-security-monitoring-app:8085
-            - name: SECURITY_MONITORING_URL
-              value: https://finovara-security-monitoring-app:8085
             - name: DEV_IP_OVERRIDE_ENABLED
               value: "true"
             - name: DEV_IP_RANDOM_ENABLED
