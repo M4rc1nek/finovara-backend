@@ -29,6 +29,9 @@ spring:
   kafka:
     bootstrap-servers: finovara-kafka:9092
 
+internal:
+  api-token: ${INTERNAL_API_TOKEN}
+
 server:
   port: 8082
   forward-headers-strategy: framework

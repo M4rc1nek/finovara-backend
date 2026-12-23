@@ -185,7 +185,6 @@ security:
     - /oauth2/**
     - /login/oauth2/**
     - /api/security-monitoring/confirm-email-code/**
-    - /internal/**
 
 rate-limit:
   endpoints:

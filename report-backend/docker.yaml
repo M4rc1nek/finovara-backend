@@ -5,8 +5,8 @@ services:
     build: .
     container_name: finovara-report-app
     ports:
-      - "8083:8083"
-      - "9105:9105"
+      - "127.0.0.1:8083:8083"
+      - "127.0.0.1:9105:9105"
     environment:
       FINANCE_BACKEND_URL: https://finovara-finance-app:8087
       ACTIVITY_LOG_BACKEND_URL: https://finovara-activity-app:8082
@@ -14,6 +14,7 @@ services:
       REDIS_HOST: finovara-report-redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
     volumes:
       - ../localhost.p12:/app/localhost.p12
     restart: always
@@ -30,7 +31,7 @@ services:
     restart: always
     command: redis-server --requirepass ${REDIS_PASSWORD} --port 6379
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: [ "CMD", "redis-cli", "-p", "6379", "-a", "${REDIS_PASSWORD}", "ping" ]
       interval: 5s

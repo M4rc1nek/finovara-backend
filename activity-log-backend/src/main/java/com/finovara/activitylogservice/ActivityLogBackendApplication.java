@@ -13,7 +13,7 @@ import java.util.TimeZone;
 @EnableFeignClients
 @EnableCaching
 @EnableAspectJAutoProxy
-@SpringBootApplication(scanBasePackages = {"com.finovara.activitylogservice", "com.finovara.contracts.cache", "com.finovara.contracts.logging", "com.finovara.contracts.exception.lock"})
+@SpringBootApplication(scanBasePackages = {"com.finovara.activitylogservice", "com.finovara.contracts.cache", "com.finovara.contracts.logging", "com.finovara.contracts.exception.lock", "com.finovara.contracts.internal"})
 public class ActivityLogBackendApplication {
 
     public static void main(String[] args) {

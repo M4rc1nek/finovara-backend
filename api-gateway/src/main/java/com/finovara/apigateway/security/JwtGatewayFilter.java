@@ -6,6 +6,7 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.server.PathContainer;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -22,31 +23,42 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String path = exchange.getRequest().getPath().value();
+        ServerHttpRequest sanitizedRequest = exchange.getRequest().mutate()
+                .headers(headers -> {
+                    headers.remove("X-User-Id");
+                    headers.remove("X-Internal-Token");
+                })
+                .build();
+        ServerWebExchange sanitizedExchange = exchange.mutate().request(sanitizedRequest).build();
+        String path = sanitizedRequest.getPath().value();
 
+        if (containsInternalSegment(sanitizedRequest.getPath())) {
+            sanitizedExchange.getResponse().setStatusCode(HttpStatus.NOT_FOUND);
+            return sanitizedExchange.getResponse().setComplete();
+        }
         if (isWhitelisted(path)) {
-            return chain.filter(exchange);
+            return chain.filter(sanitizedExchange);
         }
 
-        String token = resolveToken(exchange.getRequest());
+        String token = resolveToken(sanitizedRequest);
         if (token == null) {
-            exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-            return exchange.getResponse().setComplete();
+            sanitizedExchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+            return sanitizedExchange.getResponse().setComplete();
         }
 
         return jwtService.isTokenValid(token)
                 .flatMap(valid -> {
                     if (!valid) {
-                        exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-                        return exchange.getResponse().setComplete();
+                        sanitizedExchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                        return sanitizedExchange.getResponse().setComplete();
                     }
 
                     Long userId = jwtService.extractUserId(token);
-                    ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
-                            .header("X-User-Id", userId.toString())
+                    ServerHttpRequest authenticatedRequest = sanitizedRequest.mutate()
+                            .headers(headers -> headers.set("X-User-Id", userId.toString()))
                             .build();
 
-                    return chain.filter(exchange.mutate().request(mutatedRequest).build());
+                    return chain.filter(sanitizedExchange.mutate().request(authenticatedRequest).build());
                 });
     }
 
@@ -58,6 +70,13 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
     private boolean isWhitelisted(String path) {
         return securityProperties.getWhitelist().stream()
                 .anyMatch(pattern -> pathMatcher.match(pattern, path));
+    }
+
+    private boolean containsInternalSegment(PathContainer path) {
+        return path.elements().stream()
+                .filter(PathContainer.PathSegment.class::isInstance)
+                .map(PathContainer.PathSegment.class::cast)
+                .anyMatch(segment -> "internal".equalsIgnoreCase(segment.valueToMatch()));
     }
 
     private String resolveToken(ServerHttpRequest request) {

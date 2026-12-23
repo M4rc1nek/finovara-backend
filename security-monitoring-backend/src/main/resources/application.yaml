@@ -34,6 +34,9 @@ spring:
             enable: true
             trust: smtp.gmail.com
 
+internal:
+  api-token: ${INTERNAL_API_TOKEN}
+
 server:
   port: 8085
   forward-headers-strategy: framework
