@@ -29,6 +29,9 @@ spring:
   kafka:
     bootstrap-servers: finovara-kafka:9092
 
+internal:
+  api-token: ${INTERNAL_API_TOKEN}
+
 cache:
   ttl-minutes:
     "[wallet:user]": 1
@@ -83,7 +86,7 @@ auth-backend:
   url: ${AUTH_BACKEND_URL}
 
 security-monitoring-backend:
-  url: ${SECURITY_MONITORING_URL}
+  url: ${SECURITY_MONITORING_BACKEND_URL}
 
 scheduler:
   delete-all-expenses: "0 0 1 ? * MON"
