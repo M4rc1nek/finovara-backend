@@ -6,7 +6,7 @@ services:
     container_name: finovara-gateway
     ports:
       - "443:8888"
-      - "9100:9100"
+      - "127.0.0.1:9100:9100"
     environment:
       FINANCE_BACKEND_URL: https://finovara-finance-app:8087
       AUTH_BACKEND_URL: https://finovara-auth-app:8443
@@ -35,7 +35,7 @@ services:
     restart: always
     command: redis-server --requirepass ${REDIS_PASSWORD} --port 6381
     ports:
-      - "6381:6381"
+      - "127.0.0.1:6381:6381"
     healthcheck:
       test: [ "CMD", "redis-cli", "-p", "6381", "-a", "${REDIS_PASSWORD}", "ping" ]
       interval: 5s
