@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "5437:5432"
+      - "127.0.0.1:5437:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
       interval: 5s
@@ -25,8 +25,8 @@ services:
       notification-db:
         condition: service_healthy
     ports:
-      - "8086:8086"
-      - "9104:9104"
+      - "127.0.0.1:8086:8086"
+      - "127.0.0.1:9104:9104"
     environment:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -37,6 +37,7 @@ services:
       AUTH_BACKEND_URL: https://finovara-auth-app:8443
       FINANCE_BACKEND_URL: https://finovara-finance-app:8087
       ACTIVITY_LOG_BACKEND_URL: https://finovara-activity-app:8082
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
     volumes:
       - ../localhost.p12:/app/localhost.p12
     healthcheck:
