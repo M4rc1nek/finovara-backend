@@ -15,7 +15,7 @@ import java.util.TimeZone;
 @EnableCaching
 @EnableAspectJAutoProxy
 @SpringBootApplication(exclude = {DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, LiquibaseAutoConfiguration.class},
-        scanBasePackages = {"com.finovara.reportservice", "com.finovara.contracts.cache", "com.finovara.contracts.logging"}
+        scanBasePackages = {"com.finovara.reportservice", "com.finovara.contracts.cache", "com.finovara.contracts.logging", "com.finovara.contracts.internal"}
 )
 
 public class ReportServiceApplication {
